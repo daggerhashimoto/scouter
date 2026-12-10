@@ -54,6 +54,9 @@ class LabActions(
     val openOverlaySettings: () -> Unit,
     val openAccessibilitySettings: () -> Unit,
     val openAppInfo: () -> Unit,
+    /** Opens the design backdrop: light variant, fake screen set (`jup`, `set`, `clear`), queries to open as a HUD. */
+    val backdrop: (light: Boolean, screen: String?, hud: String?) -> Unit = { _, _, _ -> },
+    val copy: (String) -> Unit = {},
 )
 
 @Composable
@@ -131,6 +134,31 @@ private fun LabBody(
                 Toggle("Pill opens default-affinity sheet", state.defaultAffinitySheet, viewModel::setDefaultAffinitySheet)
             }
 
+            Section("6 · Design harness") {
+                Text(
+                    "Generic chat backdrops for judging the pill, HUD and sheet. Turn the pill on first to see it react.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMuted,
+                )
+                Buttons {
+                    OutlinedButton(onClick = { actions.backdrop(false, null, null) }) { Text("Backdrop dark") }
+                    OutlinedButton(onClick = { actions.backdrop(true, null, null) }) { Text("Backdrop light") }
+                    OutlinedButton(onClick = { actions.backdrop(false, "jup", null) }) { Text("Fake detection \$JUP") }
+                    OutlinedButton(onClick = { actions.backdrop(false, "set", null) }) { Text("Fake on-screen set") }
+                    OutlinedButton(onClick = { actions.backdrop(false, "clear", null) }) { Text("Clear on-screen set") }
+                    OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_CA) }) { Text("Copy test CA") }
+                    OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_MESSAGE) }) { Text("Copy test message") }
+                }
+                SectionLabel("Open HUD")
+                Buttons {
+                    OutlinedButton(onClick = { actions.backdrop(false, null, BONK) }) { Text("BONK") }
+                    OutlinedButton(onClick = { actions.backdrop(false, null, DesignBackdropActivity.TEST_CA) }) { Text("Fake TSLAx") }
+                    OutlinedButton(onClick = { actions.backdrop(false, null, COPYCAT_WIF) }) { Text("Copycat \$WIF") }
+                    OutlinedButton(onClick = { actions.backdrop(false, null, DANGER_XV) }) { Text("Danger (no pool)") }
+                    OutlinedButton(onClick = { actions.backdrop(false, null, MESSAGE_QUERIES) }) { Text("Test message") }
+                }
+            }
+
             // The store flavor declares no accessibility service, so there is nothing to test.
             if (BuildConfig.HAS_SCANNER) {
                 Section("5 · Accessibility spike") {
@@ -145,6 +173,16 @@ private fun LabBody(
         LogPanel(lines, Modifier.weight(0.8f))
     }
 }
+
+private const val BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+/** A live \$WIF copycat (COPYCAT, and DANGER like every live copycat seen so far). */
+private const val COPYCAT_WIF = "HSwBnbLRMeyxfYGwjwLegCYViHGjSDzkt3oZ4MhYpump"
+
+/** "Tesla XV": DANGER without being a copycat (no pool, concentrated holders). */
+private const val DANGER_XV = "2ocZgMY4MsdphQVKBegLAqXBtLvjTmMLbyaSifjtpump"
+
+private const val MESSAGE_QUERIES = "\$JUP,\$WIF,\$TSLAx,${DesignBackdropActivity.TEST_CA}"
 
 @Composable
 private fun LogPanel(lines: List<String>, modifier: Modifier = Modifier) {

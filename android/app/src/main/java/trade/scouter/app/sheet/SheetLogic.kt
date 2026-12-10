@@ -8,6 +8,7 @@ import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
 import trade.scouter.app.data.WorkerException
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.ScreenTokens
 import trade.scouter.app.scanner.TokenExtractor
 
 /**
@@ -38,6 +39,21 @@ fun clipboardPick(text: CharSequence?): Detected? {
     if (text.isNullOrBlank()) return null
     val found = TokenExtractor.extract(text.take(MAX_SCOUT_TEXT))
     return found.firstOrNull { it is Detected.Mint } ?: found.firstOrNull { it is Detected.Cashtag }
+}
+
+/** Every token in copied text, in text order, capped at [ScreenTokens.MAX_TOKENS]. One opens straight away; several open the list. */
+fun clipboardTokens(text: CharSequence?): List<Detected> {
+    if (text.isNullOrBlank()) return emptyList()
+    return TokenExtractor.extract(text.take(MAX_SCOUT_TEXT)).take(ScreenTokens.MAX_TOKENS)
+}
+
+/**
+ * The candidate a token-list row shows: the queried mint itself, or a ticker's best match
+ * (whatever its check, so a COPYCAT-only ticker still shows as one), else the top candidate.
+ */
+fun rowCandidate(resolve: ResolveResponse, token: Detected): Candidate? = when (token) {
+    is Detected.Mint -> resolve.candidates.firstOrNull { it.mint == token.address }
+    is Detected.Cashtag -> resolve.best ?: resolve.candidates.firstOrNull()
 }
 
 /** Search box input as a sheet query: a bare word is treated as a ticker. */

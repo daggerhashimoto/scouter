@@ -101,8 +101,8 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 | Path | What |
 |---|---|
 | `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity "Scouter"), the Ktor client, `ScouterApi`, settings, the detections flow, the overlay controller |
-| `MainActivity`, `ui/` | The Home, Sandbox, Spotted and Settings tabs, and the "Obsidian Glass" theme |
-| `sheet/` | `SheetActivity`: the translucent half-sheet. It has its own `taskAffinity`, is the share target, and runs the clipboard scout |
+| `MainActivity`, `ui/` | The Home, Sandbox, Spotted and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
+| `sheet/` | `SheetActivity`: one activity with two modes, the compact **HUD** card (`Hud.kt`) and the full **trade sheet** (`TradeSheet.kt`), morphed by `SheetHost`. It has its own `taskAffinity`, is the share target, and runs the clipboard scout |
 | `scanner/` | `TokenExtractor`, `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`) |
 | `overlay/` | `PillService` (host), `OverlayController`, `PillState` (label and tap timing) and the draggable edge pill |
 | `ui/home/` | Home, plus the setup card and `SetupViewModel` shared with Settings (grants, pill toggle) |
@@ -110,17 +110,33 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 | `data/SpottedStore`, `ui/spotted/` | The Spotted log: `spotted.json` (last 200, one entry per mint) written when the sheet loads a token, and the tab listing it with "% since spotted" from `/v1/prices` |
 | `swap/` | Conversion between UI amounts and base units |
 | `wallet/` | `walletMessage()`: maps a Seeker Connect failure to a user message, with a `cancelled` flag |
-| `src/debug/` | The Lab and `DefaultAffinitySheetActivity`. Neither is in release builds |
+| `src/debug/` | The Lab, `DefaultAffinitySheetActivity` and `DesignBackdropActivity`. None is in release builds |
 
 ### The pill
 
 `PillService` hosts the pill in both flavors. It is a `specialUse` foreground service with a "Scouter pill is on" notification and a Stop action; Stop also turns the saved "Start pill" setting off. The window is a `TYPE_APPLICATION_OVERLAY`, so the overlay permission is the only grant the pill needs. Notifications are optional: the service runs without them.
 
 - **Start:** only from a visible activity (the Home or Settings toggle, or the Lab). `MainActivity.onResume` restarts it if "Start pill" is on and the overlay grant is present. After a reboot it stays off until Scouter is opened.
-- **Label:** the latest detection shows for 8 s, then the pill tucks to a bare edge tab. It hides while a sheet is open.
-- **Tap:** a detection under 60 s old opens the sheet for it. 60 s is `DetectionGate`'s dedupe window, so a token still on screen stays reachable. Otherwise the tap opens the sheet in **clipboard mode**.
-- **Detections:** in `scanner`, the accessibility service emits into `ScouterApp.detections` and the pill collects them. It never hosts a window. In `store` nothing emits.
+- **Label:** the pill follows `ScreenTokensHub.state`, the tokens on screen now (up to 8). New tokens extend the label (`$JUP`, or `$JUP +2` for several) for 8 s, then it tucks to an edge handle with a count. It hides while the HUD or sheet is open.
+- **Tap:** with tokens on screen, opens the HUD for that set; with none, opens the HUD in **clipboard mode**.
+- **Detections:** in `scanner`, the accessibility service publishes into `ScreenTokensHub`. It never hosts a window. In `store` nothing publishes.
+- **HUD:** the pill, the share sheet and the Sandbox open the compact HUD next to the pill. Several tokens show a picker first. **Swipe to Trade** expands the same activity and view model into the trade sheet, so nothing reloads. Search and Spotted open the sheet directly. Swipe to Trade never signs.
 
-Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged`, because Android only lets the focused app read it. Clips marked sensitive are skipped. The text goes to `clipboardPick` (the first mint, else the first `$TICKER`) and is then dropped; it is never logged. Only a pill tap arms the read, so another app can't use the exported sheet to trigger one. If nothing is found, the sheet shows a search box.
+Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged`, because Android only lets the focused app read it. Clips marked sensitive are skipped. The text goes to `clipboardTokens` (every mint and `$TICKER` in it, up to 8) and is then dropped; it is never logged. Only a pill tap arms the read, so another app can't use the exported sheet to trigger one. If nothing is found, the sheet shows a search box.
 
 Privacy: the accessibility service only reads Telegram and X. It matches text on the phone and discards the text right away. Only the matched `$TICKER` or mint leaves the service.
+
+## Design harness (debug)
+
+Lab section **6 · Design harness** opens `DesignBackdropActivity`, a fake chat in dark or light, and can publish a fake on-screen token set, copy a test CA or message, and open the HUD for BONK (verified), the fake TSLAx (copycat, danger) and a WIF copycat. From adb:
+
+```sh
+adb shell am start -n trade.scouter.app/.lab.DesignBackdropActivity --ez light true --es hud BONK
+adb shell am start -n trade.scouter.app/.lab.DesignBackdropActivity --ez pill true --es screen set
+```
+
+Extras: `light`, `pill` (start the pill), `copy` (`ca`, `message`), `source` (a package name), `screen` (`jup`, `set`, `clear`), `hud` (comma-separated queries), `sheet` (open expanded), `fixture=loading`.
+
+## Fonts
+
+The UI uses [Inter](https://rsms.me/inter/) 4.1 (`res/font/inter_*.ttf`) under the SIL Open Font License 1.1; the license text is in `app/src/main/assets/licenses/Inter-OFL.txt`.

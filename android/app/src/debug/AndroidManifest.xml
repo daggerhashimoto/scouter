@@ -9,6 +9,14 @@
             android:label="Scouter Lab"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Design harness: a generic fake chat to judge the overlay over dark and light content.
+             Exported (debug builds only) so adb can drive it with extras. -->
+        <activity
+            android:name=".lab.DesignBackdropActivity"
+            android:exported="true"
+            android:label="Scouter design backdrop"
+            android:launchMode="singleTop" />
+
         <!-- Same sheet with the DEFAULT taskAffinity, to compare task routing on device. -->
         <activity
             android:name=".sheet.DefaultAffinitySheetActivity"

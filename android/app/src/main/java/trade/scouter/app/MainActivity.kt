@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier,
                         )
                         Tab.Sandbox -> SandboxScreen(
-                            onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX) },
+                            onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
                             modifier = modifier,
                         )
                         Tab.Spotted -> SpottedScreen(
@@ -159,8 +159,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openSheet(query: String, source: String) {
-        startActivity(SheetActivity.intent(this, query, source))
+    /** Search and Spotted open the trade sheet directly; the Sandbox opens the HUD, like the pill. */
+    private fun openSheet(query: String, source: String, hud: Boolean = false) {
+        startActivity(SheetActivity.intent(this, query, source, hud = hud))
     }
 
     // The Lab lives in the debug source set only, so it is referenced by name.

@@ -2,26 +2,77 @@ package trade.scouter.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import trade.scouter.app.R
+
+/** Inter 4.1 (SIL OFL 1.1, `assets/licenses/Inter-OFL.txt`), bundled as four static weights. */
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+)
+
+/** Tight line boxes: Inter's ascent is tall, and the default padding misaligns text against icons. */
+private val Trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+
+private fun inter(size: Float, line: Float, weight: FontWeight = FontWeight.Normal, tracking: Float = 0f) = TextStyle(
+    fontFamily = Inter,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp,
+    lineHeightStyle = Trim,
+)
 
 val Typography = Typography(
-    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.2.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+    headlineSmall = inter(24f, 30f, FontWeight.SemiBold, -0.2f),
+    titleLarge = inter(20f, 26f, FontWeight.SemiBold, -0.1f),
+    titleMedium = inter(16f, 22f, FontWeight.SemiBold),
+    titleSmall = inter(14f, 20f, FontWeight.SemiBold),
+    bodyLarge = inter(16f, 24f),
+    bodyMedium = inter(14f, 20f),
+    bodySmall = inter(12f, 16f),
+    labelLarge = inter(14f, 20f, FontWeight.Medium),
+    labelMedium = inter(12f, 16f, FontWeight.Medium, 0.2f),
+    labelSmall = inter(11f, 14f, FontWeight.Medium, 0.4f),
 )
 
 /** Every price, percent and amount uses tabular numerals so columns don't jitter as values tick. */
-val Numeric = TextStyle(
-    fontFamily = FontFamily.Default,
-    fontWeight = FontWeight.Medium,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
-    fontFeatureSettings = "tnum",
-)
+val Numeric = inter(16f, 22f, FontWeight.Medium).copy(fontFeatureSettings = "tnum")
 
 /** Addresses, logs and other machine strings. */
 val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp)
+
+/** The overlay's type scale: few sizes, tight, every figure tabular. */
+object HudType {
+    /** The hero price. */
+    val Price = inter(34f, 38f, FontWeight.SemiBold, -0.6f).copy(fontFeatureSettings = "tnum")
+
+    /** Pair title on the trade sheet ("BONK / SOL"). */
+    val Title = inter(20f, 24f, FontWeight.SemiBold, -0.2f)
+
+    /** Symbol in the HUD header. */
+    val Symbol = inter(15f, 20f, FontWeight.SemiBold, 0f)
+
+    val Body = inter(14f, 18f, FontWeight.Normal)
+    val BodyStrong = inter(14f, 18f, FontWeight.Medium)
+    val Change = inter(15f, 20f, FontWeight.SemiBold).copy(fontFeatureSettings = "tnum")
+
+    /** Metric values and chip labels. */
+    val Value = inter(13f, 16f, FontWeight.Medium).copy(fontFeatureSettings = "tnum")
+    val ValueStrong = inter(13f, 16f, FontWeight.SemiBold).copy(fontFeatureSettings = "tnum")
+
+    /** Muted labels: metric names, tabs, footers. */
+    val Label = inter(12f, 16f, FontWeight.Medium, 0.15f).copy(fontFeatureSettings = "tnum")
+    val Caption = inter(11f, 14f, FontWeight.Medium, 0.3f)
+
+    /** Badge text: uppercase, tracked. */
+    val Badge = inter(10f, 12f, FontWeight.Bold, 0.8f)
+
+    val Cta = inter(15f, 20f, FontWeight.SemiBold, 0f).copy(fontFeatureSettings = "tnum")
+}

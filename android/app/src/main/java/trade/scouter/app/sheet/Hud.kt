@@ -1,0 +1,471 @@
+package trade.scouter.app.sheet
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.ResolveResponse
+import trade.scouter.app.data.Verification
+import trade.scouter.app.scanner.Detected
+import trade.scouter.app.ui.components.BadgeKind
+import trade.scouter.app.ui.components.ChevronGlyph
+import trade.scouter.app.ui.components.CoinGeckoAttribution
+import trade.scouter.app.ui.components.GlassChip
+import trade.scouter.app.ui.components.GlassDivider
+import trade.scouter.app.ui.components.MetricStrip
+import trade.scouter.app.ui.components.Skeleton
+import trade.scouter.app.ui.components.Sparkline
+import trade.scouter.app.ui.components.StatusBadge
+import trade.scouter.app.ui.components.SwipeToTrade
+import trade.scouter.app.ui.components.formatCompactUsd
+import trade.scouter.app.ui.components.glassInset
+import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.components.tone
+import trade.scouter.app.ui.theme.Amber
+import trade.scouter.app.ui.theme.Crimson
+import trade.scouter.app.ui.theme.GlassTone
+import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.Mint
+import trade.scouter.app.ui.theme.SurfaceRaised
+import trade.scouter.app.ui.theme.TextMuted
+import trade.scouter.app.ui.theme.TextPrimary
+import trade.scouter.app.ui.theme.TextSecondary
+
+/** Callbacks from the HUD card. */
+class HudActions(
+    val onExpand: () -> Unit = {},
+    val onPickRow: (Detected) -> Unit = {},
+    val onBack: () -> Unit = {},
+    val onPickCandidate: (Candidate) -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onSearch: (String) -> Unit = {},
+)
+
+/** The tone of the HUD's glass for the current state. */
+fun hudTone(request: SheetRequest, intel: IntelState): GlassTone =
+    if (request.token == null || intel.hud == null) GlassTone.Neutral else statusBadge(intel)?.tone() ?: GlassTone.Neutral
+
+/**
+ * The compact HUD card (ref 9), drawn inside its glass by the host. States: clipboard check,
+ * empty clipboard, token list, resolving, ambiguous ticker, error, details.
+ */
+@Composable
+fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions) {
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp)) {
+        HudStates(request, intel, list, actions)
+    }
+}
+
+/** The HUD's states without padding; the trade sheet reuses them until a token is ready to trade. */
+@Composable
+fun ColumnScope.HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions) {
+    run {
+        when {
+            request.readClipboard -> HudSkeleton("Checking your clipboard…")
+            request.listing -> TokenList(request, list, actions.onPickRow)
+            request.token == null -> NothingToScout(request.source == SheetRequest.SOURCE_CLIPBOARD, actions.onSearch)
+            intel.resolving || (intel.hud == null && intel.loading) -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
+            intel.picking && intel.resolve != null -> CandidatePicker(intel.resolve, request.tokens.size > 1, actions)
+            intel.error != null && intel.hud == null -> HudError(queryLabel(request.token), intel.error, request.tokens.size > 1, actions)
+            intel.hud != null -> HudDetails(request, intel, actions)
+            else -> HudSkeleton(queryLabel(request.token))
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, actions: HudActions) {
+    val hud = intel.hud ?: return
+    val badge = statusBadge(intel)
+    val change = hud.change.h24
+    TokenHeader(
+        symbol = displaySymbol(hud.symbol ?: intel.selected?.symbol),
+        name = hud.name ?: intel.selected?.name,
+        image = intel.selected?.icon ?: hud.image,
+        badge = badge,
+        xStock = showsXStockTag(intel),
+        onBack = actions.onBack.takeIf { request.tokens.size > 1 },
+    )
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        BasicText(
+            hudPriceText(hud.priceUsd),
+            Modifier.weight(1f, fill = false),
+            style = HudType.Price.copy(color = TextPrimary),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = HudType.Price.fontSize, stepSize = 1.sp),
+        )
+        Text(
+            signedPercent(change),
+            // End padding keeps a gap to the sparkline when a long price squeezes the row.
+            Modifier.padding(start = 10.dp, end = 10.dp, bottom = 5.dp),
+            style = HudType.Change,
+            color = changeColor(change),
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(0.01f))
+        Sparkline(sparkValues(hud), changeColor(change).takeIf { change != null } ?: TextMuted, Modifier.padding(bottom = 4.dp).size(width = 76.dp, height = 30.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    MetricStrip(hudMetrics(hud))
+    // A "Your bag" row slots in here once the wallet endpoint exists.
+    reasonLine(intel)?.let { reason ->
+        Spacer(Modifier.height(10.dp))
+        ReasonLine(reason, if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Crimson, maxLines = 2)
+    }
+    Spacer(Modifier.height(14.dp))
+    GlassDivider()
+    Spacer(Modifier.height(14.dp))
+    val loud = badge == BadgeKind.DANGER || badge == BadgeKind.COPYCAT_DANGER || badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION
+    SwipeToTrade(
+        label = if (loud) "Swipe to review" else "Swipe to Trade",
+        tone = if (loud) badge?.tone() ?: GlassTone.Danger else GlassTone.Verified,
+        onComplete = actions.onExpand,
+    )
+    Spacer(Modifier.height(10.dp))
+    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+/** Symbol · name, the status badge, and the optional back chevron and xStock tag. */
+@Composable
+fun TokenHeader(
+    symbol: String?,
+    name: String?,
+    image: String?,
+    badge: BadgeKind?,
+    xStock: Boolean,
+    onBack: (() -> Unit)?,
+    pairQuote: String? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) BackButton(onBack)
+        TokenLogo(image, symbol, if (pairQuote != null) 26 else 22)
+        Spacer(Modifier.width(8.dp))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (pairQuote != null) {
+                Text(
+                    "${symbol ?: "?"} / $pairQuote",
+                    style = HudType.Title,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            } else {
+                Text(symbol ?: "?", style = HudType.Symbol, color = TextPrimary, maxLines = 1)
+                if (!name.isNullOrBlank() && name != symbol) {
+                    Text(
+                        " · $name",
+                        style = HudType.Body.copy(fontSize = 13.sp),
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
+        }
+        if (xStock) {
+            Spacer(Modifier.width(6.dp))
+            StatusBadge(BadgeKind.XSTOCK)
+        }
+        badge?.let {
+            Spacer(Modifier.width(6.dp))
+            StatusBadge(it)
+        }
+    }
+}
+
+@Composable
+fun BackButton(onBack: () -> Unit) {
+    Box(
+        Modifier
+            .padding(end = 6.dp)
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onBack)
+            .semantics { contentDescription = "Back to the list" },
+        contentAlignment = Alignment.Center,
+    ) {
+        ChevronGlyph(TextSecondary, Modifier.size(width = 7.dp, height = 12.dp), flip = true, stroke = 1.8.dp)
+    }
+}
+
+@Composable
+fun TokenLogo(image: String?, symbol: String?, sizeDp: Int) {
+    val size = sizeDp.dp
+    Box(Modifier.size(size).clip(CircleShape).background(SurfaceRaised), contentAlignment = Alignment.Center) {
+        Text(symbol?.take(1)?.uppercase().orEmpty(), style = HudType.Caption, color = TextMuted)
+        if (image != null) AsyncImage(image, null, Modifier.size(size).clip(CircleShape))
+    }
+}
+
+@Composable
+fun ReasonLine(text: String, color: Color, maxLines: Int = 1) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(top = 5.dp).size(6.dp).background(color, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = HudType.Label.copy(fontSize = 12.5.sp), color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Loading: the details layout in skeleton, under the query being looked up. */
+@Composable
+private fun ColumnScope.HudSkeleton(title: String, showBack: Boolean = false, onBack: () -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showBack) BackButton(onBack)
+        Skeleton(Modifier.size(22.dp), CircleShape)
+        Spacer(Modifier.width(8.dp))
+        Text(title, style = HudType.Symbol, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Spacer(Modifier.height(14.dp))
+    Row(verticalAlignment = Alignment.Bottom) {
+        Skeleton(Modifier.size(width = 150.dp, height = 32.dp))
+        Spacer(Modifier.width(10.dp))
+        Skeleton(Modifier.size(width = 48.dp, height = 16.dp))
+        Spacer(Modifier.weight(1f))
+        Skeleton(Modifier.size(width = 76.dp, height = 30.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+    Skeleton(Modifier.size(width = 230.dp, height = 12.dp))
+    Spacer(Modifier.height(16.dp))
+    GlassDivider()
+    Spacer(Modifier.height(14.dp))
+    Skeleton(Modifier.fillMaxWidth().height(52.dp), CircleShape)
+    Spacer(Modifier.height(10.dp))
+    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+@Composable
+private fun HudError(title: String, message: String, showBack: Boolean, actions: HudActions) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showBack) BackButton(actions.onBack)
+        Text(title, style = HudType.Symbol, color = TextPrimary)
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(message, style = HudType.Body, color = TextSecondary)
+    Spacer(Modifier.height(14.dp))
+    GlassChip("Retry", selected = false, onClick = actions.onRetry)
+}
+
+/** Empty clipboard (or a share with nothing in it): say how it works, and offer a search. */
+@Composable
+private fun NothingToScout(clipboard: Boolean, onSearch: (String) -> Unit) {
+    Text(if (clipboard) "Nothing to scout" else "No token found", style = HudType.Symbol, color = TextPrimary)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        if (clipboard) "Copy a contract address or \$TICKER, then tap the handle." else "Share a message with a \$TICKER or a contract address.",
+        style = HudType.Body,
+        color = TextMuted,
+    )
+    if (!clipboard) return
+    Spacer(Modifier.height(14.dp))
+    SearchField(onSearch)
+}
+
+@Composable
+fun SearchField(onSearch: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val submit = { if (input.isNotBlank()) onSearch(input) }
+    Row(
+        Modifier.fillMaxWidth().glassInset(CircleShape).padding(start = 16.dp, end = 5.dp).height(46.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (input.isEmpty()) Text("\$TICKER or contract address", style = HudType.Body, color = TextMuted)
+            BasicTextField(
+                value = input,
+                onValueChange = { input = it.take(64) },
+                singleLine = true,
+                textStyle = HudType.Body.copy(color = TextPrimary),
+                cursorBrush = SolidColor(Mint),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        GlassChip("Scout", selected = input.isNotBlank(), onClick = submit, modifier = Modifier.height(36.dp))
+    }
+}
+
+/** First step for several tokens: one row each, resolved progressively, then priced in one batch. */
+@Composable
+private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, onPick: (Detected) -> Unit) {
+    Text(listHeader(request.tokens.size, request.source), style = HudType.Symbol, color = TextPrimary)
+    Spacer(Modifier.height(2.dp))
+    Text("Pick one for the details", style = HudType.Caption, color = TextMuted)
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        list.rows.forEachIndexed { i, row ->
+            if (i > 0) GlassDivider()
+            TokenRowItem(row, list.pricesLoaded, onPick)
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+@Composable
+private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected) -> Unit) {
+    val c = row.candidate
+    val symbol = displaySymbol(c?.symbol) ?: (row.token as? Detected.Cashtag)?.symbol
+    val isMint = row.token is Detected.Mint
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedRow)
+            .clickable(role = Role.Button) { onPick(row.token) }
+            .padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (row.resolving) Skeleton(Modifier.size(30.dp), CircleShape) else TokenLogo(c?.icon, symbol, 30)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            // A contract address shows under its resolved symbol, so "$TSLAx" next to "$TSLAx"
+            // reads as the same ticker with two very different badges.
+            val ca = (row.token as? Detected.Mint)?.address?.let { "CA " + it.shortAddress() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        symbol != null -> "$$symbol"
+                        ca != null -> ca
+                        else -> "?"
+                    },
+                    Modifier.weight(1f, fill = false),
+                    style = HudType.BodyStrong,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                rowBadge(c)?.let {
+                    Spacer(Modifier.width(8.dp))
+                    StatusBadge(it)
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            when {
+                row.resolving -> Skeleton(Modifier.size(width = 110.dp, height = 10.dp))
+                row.failed -> Text(listOfNotNull(ca, "couldn't look this up").joinToString(" · "), style = HudType.Caption, color = TextMuted)
+                c == null -> Text(listOfNotNull(ca, "unknown to Jupiter").joinToString(" · "), style = HudType.Caption, color = TextMuted)
+                else -> Text(
+                    listOfNotNull(if (isMint && symbol != null) ca else null, c.name).joinToString(" · "),
+                    style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (!pricesLoaded && row.mint != null) {
+                Skeleton(Modifier.size(width = 64.dp, height = 12.dp))
+                Spacer(Modifier.height(5.dp))
+                Skeleton(Modifier.size(width = 40.dp, height = 10.dp))
+            } else {
+                Text(hudPriceText(row.priceUsd), style = HudType.Value, color = TextPrimary, maxLines = 1)
+                Spacer(Modifier.height(3.dp))
+                Text(signedPercent(row.change24h), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(row.change24h))
+            }
+        }
+    }
+}
+
+private val RoundedRow = RoundedCornerShape(10.dp)
+
+/** An ambiguous ticker: the real candidates first, copycats behind a toggle. */
+@Composable
+fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, actions: HudActions) {
+    var showClones by remember { mutableStateOf(false) }
+    val (clones, others) = resolve.candidates.partition { it.scouterCheck == Verification.COPYCAT }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showBack) BackButton(actions.onBack)
+        Text("Which \$${resolve.query.value.removePrefix("$")}?", style = HudType.Symbol, color = TextPrimary)
+    }
+    Spacer(Modifier.height(2.dp))
+    Text(
+        if (resolve.clonesFiltered > 0) "${resolve.clonesFiltered} copycats filtered out" else "No verified match: pick carefully",
+        style = HudType.Caption,
+        color = if (resolve.clonesFiltered > 0) Amber else TextMuted,
+    )
+    Spacer(Modifier.height(6.dp))
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        if (resolve.candidates.isEmpty()) Text("No matches.", style = HudType.Body, color = TextMuted)
+        (others + if (showClones) clones else emptyList()).forEachIndexed { i, candidate ->
+            if (i > 0) GlassDivider()
+            CandidateRow(candidate, actions.onPickCandidate)
+        }
+        if (clones.isNotEmpty()) {
+            Text(
+                if (showClones) "Hide copycats" else "Show ${clones.size} copycats",
+                Modifier.clip(RoundedRow).clickable { showClones = !showClones }.padding(vertical = 10.dp),
+                style = HudType.Label,
+                color = TextSecondary,
+            )
+        }
+    }
+    if (resolve.partial) Text("Jupiter is unavailable; showing Scouter's built-in list.", style = HudType.Caption, color = TextMuted)
+    Spacer(Modifier.height(8.dp))
+    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+@Composable
+private fun CandidateRow(candidate: Candidate, onPick: (Candidate) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedRow).clickable { onPick(candidate) }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TokenLogo(candidate.icon, candidate.symbol, 28)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${displaySymbol(candidate.symbol) ?: "?"} · ${candidate.name}", style = HudType.BodyStrong, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${candidate.mint.shortAddress()} · liq ${formatCompactUsd(candidate.liquidityUsd)}",
+                style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                color = TextMuted,
+            )
+        }
+        rowBadge(candidate)?.let { StatusBadge(it) }
+    }
+}

@@ -1,55 +1,80 @@
 package trade.scouter.app.overlay
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import trade.scouter.app.scanner.Detected
-import trade.scouter.app.scanner.Detection
+import trade.scouter.app.scanner.ScreenTokens
 
 class PillStateTest {
-    private val bonk = Detection(Detected.Cashtag("BONK"), "org.telegram.messenger")
+    private val jup = Detected.Cashtag("JUP")
+    private val wif = Detected.Cashtag("WIF")
+    private val mint = Detected.Mint(BONK_MINT)
+
+    private fun snap(tokens: List<Detected>, new: List<Detected> = tokens) =
+        ScreenTokens("org.telegram.messenger", tokens, new, atMillis = 0)
 
     @Test
-    fun `no detection means tucked and a clipboard scout`() {
+    fun `nothing on screen means tucked and a clipboard scout`() {
         val state = PillState()
         assertNull(state.label(now = 0))
-        assertEquals(PillTarget.Clipboard, state.target(now = 0))
+        assertEquals(0, state.count)
+        assertEquals(PillTarget.Clipboard, state.target())
     }
 
     @Test
-    fun `label shows until the tuck, then hides`() {
-        val state = PillState(labelMs = 8_000, freshMs = 60_000)
-        state.onDetection(bonk, now = 1_000)
-        assertEquals("\$BONK", state.label(now = 1_000))
-        assertEquals("\$BONK", state.label(now = 8_999))
-        assertNull(state.label(now = 9_000))
-    }
-
-    @Test
-    fun `a tucked detection stays tappable until it goes stale`() {
-        val state = PillState(labelMs = 8_000, freshMs = 60_000)
-        state.onDetection(bonk, now = 0)
-        assertEquals(PillTarget.Token(bonk), state.target(now = 30_000))
-        assertEquals(PillTarget.Clipboard, state.target(now = 60_000))
-    }
-
-    @Test
-    fun `a newer detection replaces the older one and restarts the clock`() {
-        val state = PillState(labelMs = 8_000, freshMs = 60_000)
-        val mint = Detection(Detected.Mint(BONK_MINT), "com.twitter.android")
-        state.onDetection(bonk, now = 0)
-        state.onDetection(mint, now = 50_000)
-        assertEquals(PillTarget.Token(mint), state.target(now = 100_000))
-        assertEquals(BONK_MINT, state.label(now = 50_001))
-    }
-
-    @Test
-    fun `clear forgets the detection`() {
+    fun `one token labels as its cashtag, several as the topmost plus a count`() {
         val state = PillState()
-        state.onDetection(bonk, now = 0)
+        state.onSnapshot(snap(listOf(jup)), now = 0)
+        assertEquals("\$JUP", state.label(now = 0))
+        state.onSnapshot(snap(listOf(jup, wif, mint), new = listOf(mint)), now = 10)
+        assertEquals("\$JUP +2", state.label(now = 10))
+        assertEquals(3, state.count)
+    }
+
+    @Test
+    fun `a leading mint labels as a short address`() {
+        assertEquals("DezX…B263", pillLabel(listOf(mint)))
+    }
+
+    @Test
+    fun `label shows until the tuck, then hides while the count stays`() {
+        val state = PillState(labelMs = 8_000)
+        assertTrue(state.onSnapshot(snap(listOf(jup)), now = 1_000))
+        assertEquals("\$JUP", state.label(now = 8_999))
+        assertNull(state.label(now = 9_000))
+        assertEquals(1, state.count)
+    }
+
+    @Test
+    fun `a snapshot with nothing new keeps the tuck and doesn't glow`() {
+        val state = PillState(labelMs = 8_000)
+        state.onSnapshot(snap(listOf(jup)), now = 0)
+        assertFalse(state.onSnapshot(snap(listOf(wif, jup), new = emptyList()), now = 20_000))
+        assertNull(state.label(now = 20_000))
+    }
+
+    @Test
+    fun `a tap opens the current set, which follows the screen`() {
+        val state = PillState()
+        state.onSnapshot(snap(listOf(jup, wif)), now = 0)
+        assertEquals(PillTarget.Tokens(listOf(jup, wif), "org.telegram.messenger"), state.target())
+        state.onSnapshot(snap(listOf(wif), new = emptyList()), now = 5_000)
+        assertEquals(PillTarget.Tokens(listOf(wif), "org.telegram.messenger"), state.target())
+        state.onSnapshot(ScreenTokens.EMPTY, now = 6_000)
+        assertEquals(PillTarget.Clipboard, state.target())
+        assertNull(state.label(now = 6_000))
+    }
+
+    @Test
+    fun `clear forgets the set`() {
+        val state = PillState()
+        state.onSnapshot(snap(listOf(jup)), now = 0)
         state.clear()
         assertNull(state.label(now = 1))
-        assertEquals(PillTarget.Clipboard, state.target(now = 1))
+        assertEquals(PillTarget.Clipboard, state.target())
     }
 
     private companion object {

@@ -58,6 +58,13 @@ internal class PillWindow(
         windowManager.addView(view, params)
     }
 
+    /** The handle's vertical centre on screen in px, so the HUD can open beside it. */
+    fun anchorCenterY(): Int {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return location[1] + view.height / 2
+    }
+
     fun dismiss() {
         runCatching { windowManager.removeViewImmediate(view) }
         owner.destroy()

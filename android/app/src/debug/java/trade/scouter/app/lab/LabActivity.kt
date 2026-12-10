@@ -1,5 +1,7 @@
 package trade.scouter.app.lab
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -39,6 +41,11 @@ class LabActivity : ComponentActivity() {
                         openAccessibilitySettings = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                         openAppInfo = {
                             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+                        },
+                        backdrop = { light, screen, hud -> open(DesignBackdropActivity.intent(this, light, screen, hud)) },
+                        copy = { text ->
+                            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Scouter test", text))
+                            LabLog.log("Copied test text (${text.length} chars)")
                         },
                     ),
                 )

@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
@@ -19,15 +20,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.lab.LabLog
+import trade.scouter.app.scanner.ScreenTokensHub
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
+import trade.scouter.app.sheet.SheetRequest
 
 /**
  * Owns the edge pill: state, window and taps. [PillService] is its only host in both flavors:
  * the foreground service keeps the process alive, and the window is a `TYPE_APPLICATION_OVERLAY`
  * (needs the overlay permission, which is also the background-activity-launch exemption the
- * tap relies on). In the scanner flavor the accessibility service only emits into
- * [ScouterApp.detections]; it never hosts the window. Main thread only.
+ * tap relies on). The pill follows [ScreenTokensHub]: the scanner flavor's accessibility service
+ * publishes the tokens on screen there; in `store` only the debug Lab does. Main thread only.
  */
 class OverlayController(private val app: ScouterApp) {
 
@@ -39,12 +42,14 @@ class OverlayController(private val app: ScouterApp) {
 
     private val state = PillState()
     private var label by mutableStateOf<String?>(null)
+    private var count by mutableIntStateOf(0)
+    private var flash by mutableIntStateOf(0)
     private var pillY = 400
 
     private var host: Context? = null
     private var window: PillWindow? = null
     private var openSheets = 0
-    private var detectionsJob: Job? = null
+    private var tokensJob: Job? = null
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
     private val tuck = Runnable { refreshLabel() }
@@ -64,9 +69,9 @@ class OverlayController(private val app: ScouterApp) {
         }
         this.host = host
         _running.value = true
-        detectionsJob = scope.launch {
-            app.detections.collect {
-                state.onDetection(it, SystemClock.elapsedRealtime())
+        tokensJob = scope.launch {
+            ScreenTokensHub.state.collect {
+                if (state.onSnapshot(it, SystemClock.elapsedRealtime())) flash++
                 refreshLabel()
             }
         }
@@ -76,16 +81,17 @@ class OverlayController(private val app: ScouterApp) {
 
     fun stop() {
         _running.value = false
-        detectionsJob?.cancel()
+        tokensJob?.cancel()
         handler.removeCallbacks(tuck)
         detach()
         host = null
         openSheets = 0 // a sheet left alive in its hidden task (Home pressed) must not block the next start
         state.clear()
         label = null
+        count = 0
     }
 
-    /** Called by every sheet on open: the pill must not overlap the sheet or the wallet prompt. */
+    /** Called by every sheet (HUD or trade sheet) on open: the pill must not overlap it or the wallet prompt. */
     fun onSheetOpened() {
         openSheets++
         handler.removeCallbacks(launchWatchdog)
@@ -97,10 +103,11 @@ class OverlayController(private val app: ScouterApp) {
         if (_running.value && openSheets == 0) attach()
     }
 
-    /** Shows the latest detection's label and schedules the tuck. */
+    /** Shows the current label and count, and schedules the tuck. */
     private fun refreshLabel() {
         val now = SystemClock.elapsedRealtime()
         label = state.label(now)
+        count = state.count
         handler.removeCallbacks(tuck)
         if (label != null) handler.postDelayed(tuck, PillState.LABEL_MS)
     }
@@ -114,7 +121,7 @@ class OverlayController(private val app: ScouterApp) {
             return
         }
         val pill = PillWindow(host, TYPE_APPLICATION_OVERLAY, pillY, onMoved = { pillY = it }, onTap = ::openSheet) {
-            Pill(label)
+            Pill(label, count, flash)
         }
         try {
             pill.show()
@@ -132,16 +139,24 @@ class OverlayController(private val app: ScouterApp) {
     }
 
     private fun openSheet() {
-        val host = window?.host ?: return
-        val intent = when (val target = state.target(SystemClock.elapsedRealtime())) {
-            is PillTarget.Token -> {
-                LabLog.log("Pill tapped: ${sheetActivity.simpleName} for a fresh detection")
-                SheetActivity.intent(host, target.detection.detected.query, target.detection.sourcePackage, sheetActivity)
+        val pill = window ?: return
+        val host = pill.host
+        val anchorY = pill.anchorCenterY()
+        val intent = when (val target = state.target()) {
+            is PillTarget.Tokens -> {
+                LabLog.log("Pill tapped: ${sheetActivity.simpleName} for ${target.tokens.size} token(s) on screen")
+                SheetActivity.tokensIntent(
+                    host,
+                    target.tokens.map { it.query },
+                    target.sourcePackage ?: SheetRequest.SOURCE_SANDBOX,
+                    sheetActivity,
+                    anchorY,
+                )
             }
             PillTarget.Clipboard -> {
                 LabLog.log("Pill tapped: ${sheetActivity.simpleName} in clipboard mode")
                 app.armClipboardScout()
-                SheetActivity.clipboardIntent(host, sheetActivity)
+                SheetActivity.clipboardIntent(host, sheetActivity, anchorY)
             }
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

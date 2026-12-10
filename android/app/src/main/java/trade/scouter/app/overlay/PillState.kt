@@ -1,47 +1,65 @@
 package trade.scouter.app.overlay
 
-import trade.scouter.app.scanner.Detection
-import trade.scouter.app.scanner.query
+import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.ScreenTokens
+import trade.scouter.app.ui.components.shortAddress
 
 /** What a pill tap opens. */
 sealed interface PillTarget {
-    data class Token(val detection: Detection) : PillTarget
+    /** The tokens on screen right now, topmost first. */
+    data class Tokens(val tokens: List<Detected>, val sourcePackage: String?) : PillTarget
 
-    /** No fresh detection: the sheet reads the clipboard once it has focus. */
+    /** Nothing on screen: the sheet reads the clipboard once it has focus. */
     data object Clipboard : PillTarget
 }
 
 /**
- * The latest detection and its age. Pure, so the timing rules are unit-tested.
- * - The label shows for [labelMs] after a detection, then the pill tucks to a bare edge tab.
- * - A tap opens the detection for [freshMs]. That matches `DetectionGate`'s 60 s dedupe:
- *   a token still on screen isn't emitted again within it, so it must stay reachable.
- *   After that, a tap scouts the clipboard.
+ * The pill's view of [ScreenTokens]. Pure, so the timing rules are unit-tested.
+ * - The label ("$JUP", "$JUP +2") shows for [labelMs] after a snapshot with newly seen tokens,
+ *   then the pill tucks to the bare handle, which still shows how many tokens are on screen.
+ * - A tap opens the current set, so it follows the screen as the user scrolls. With nothing on
+ *   screen it scouts the clipboard.
  */
-class PillState(
-    private val labelMs: Long = LABEL_MS,
-    private val freshMs: Long = FRESH_MS,
-) {
-    private var latest: Detection? = null
-    private var at = 0L
+class PillState(private val labelMs: Long = LABEL_MS) {
+    private var snapshot = ScreenTokens.EMPTY
+    private var labelAt = Long.MIN_VALUE
 
-    fun onDetection(detection: Detection, now: Long) {
-        latest = detection
-        at = now
+    /** Takes the latest snapshot; true when it brought new tokens (the pill extends and glows). */
+    fun onSnapshot(next: ScreenTokens, now: Long): Boolean {
+        snapshot = next
+        val fresh = next.tokens.isNotEmpty() && next.newlySeen.isNotEmpty()
+        if (fresh) labelAt = now
+        return fresh
     }
 
     fun clear() {
-        latest = null
+        snapshot = ScreenTokens.EMPTY
+        labelAt = Long.MIN_VALUE
     }
 
-    /** The label to show, or null when the pill is tucked. */
-    fun label(now: Long): String? = latest?.takeIf { now - at < labelMs }?.detected?.query
+    /** Tokens on screen now. */
+    val count: Int get() = snapshot.tokens.size
 
-    fun target(now: Long): PillTarget =
-        latest?.takeIf { now - at < freshMs }?.let { PillTarget.Token(it) } ?: PillTarget.Clipboard
+    /** The label to show, or null when the pill is tucked. */
+    fun label(now: Long): String? {
+        if (snapshot.tokens.isEmpty() || labelAt == Long.MIN_VALUE || now - labelAt >= labelMs) return null
+        return pillLabel(snapshot.tokens)
+    }
+
+    fun target(): PillTarget =
+        if (snapshot.tokens.isEmpty()) PillTarget.Clipboard else PillTarget.Tokens(snapshot.tokens, snapshot.sourcePackage)
 
     companion object {
         const val LABEL_MS = 8_000L
-        const val FRESH_MS = 60_000L
     }
+}
+
+/** "$JUP", "$JUP +2", or a short mint for an address. */
+fun pillLabel(tokens: List<Detected>): String? {
+    val first = tokens.firstOrNull() ?: return null
+    val head = when (first) {
+        is Detected.Cashtag -> "$" + first.symbol
+        is Detected.Mint -> first.address.shortAddress()
+    }
+    return if (tokens.size > 1) "$head +${tokens.size - 1}" else head
 }

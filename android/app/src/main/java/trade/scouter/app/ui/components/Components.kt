@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.ui.theme.Hairline
+import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.TextMuted
 
 val CardShape = RoundedCornerShape(16.dp)
@@ -57,8 +58,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Required on every surface that shows CoinGecko market data. */
 @Composable
-fun CoinGeckoAttribution(modifier: Modifier = Modifier) {
-    Text("Data by CoinGecko API", modifier, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+fun CoinGeckoAttribution(modifier: Modifier = Modifier, suffix: String? = null) {
+    Text(
+        if (suffix == null) "Data by CoinGecko API" else "Data by CoinGecko API · $suffix",
+        modifier,
+        style = HudType.Caption,
+        color = TextMuted,
+    )
 }
 
 /** `Ho5v…bjfU` style shortening for addresses. */

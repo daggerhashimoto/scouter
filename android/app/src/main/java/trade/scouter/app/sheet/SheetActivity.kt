@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -35,6 +36,8 @@ open class SheetActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val presentation = SheetPresentation.from(intent)
+        viewModel.present(presentation.hud) // no-op on recreation: the ViewModel keeps the current mode
         if (savedInstanceState == null) {
             // Only a fresh launch may consume the pill's clipboard arm; a recreated sheet keeps its ViewModel.
             val request = SheetRequest.from(intent, scouterApp::consumeClipboardScout)
@@ -56,6 +59,16 @@ open class SheetActivity : ComponentActivity() {
             onRetry = vm::retry,
             onOpen = vm::open,
             onSearch = vm::search,
+            onBack = vm::backToList,
+            onPickRow = vm::pickFromList,
+        )
+        val hudActions = HudActions(
+            onExpand = vm::expand,
+            onPickRow = vm::pickFromList,
+            onBack = vm::backToList,
+            onPickCandidate = vm::pick,
+            onRetry = vm::retry,
+            onSearch = vm::search,
         )
         val swapActions = SwapActions(
             onSide = vm::setSide,
@@ -76,11 +89,18 @@ open class SheetActivity : ComponentActivity() {
                 val intel by vm.intel.collectAsStateWithLifecycle()
                 val swap by vm.swap.collectAsStateWithLifecycle()
                 val wallet by vm.walletAddress.collectAsStateWithLifecycle()
-                HalfSheet(onDismissed = ::finish) {
-                    SheetContent(request, intel, intelActions) {
-                        SwapSection(swap, intel.asset, wallet, swapActions)
-                    }
-                }
+                val list by vm.list.collectAsStateWithLifecycle()
+                val expanded by vm.expanded.collectAsStateWithLifecycle()
+                SheetHost(
+                    expanded = expanded,
+                    anchorY = presentation.anchorY,
+                    tone = hudTone(request, intel),
+                    onDismissed = ::finish,
+                    hud = { HudContent(request, intel, list, hudActions) },
+                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag) },
+                )
+                // Declared after the host's, so it wins: back from a token's details returns to its list.
+                BackHandler(enabled = request.token != null && request.tokens.size > 1) { vm.backToList() }
                 SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
         }
@@ -118,17 +138,36 @@ open class SheetActivity : ComponentActivity() {
     }
 
     companion object {
+        /** One token. [hud] opens the compact card (Sandbox); false opens the trade sheet (search, Spotted). */
         fun intent(
             context: Context,
             query: String,
             source: String,
             activity: Class<out Activity> = SheetActivity::class.java,
+            hud: Boolean = false,
         ): Intent = Intent(context, activity)
             .putExtra(SheetRequest.EXTRA_QUERY, query)
             .putExtra(SheetRequest.EXTRA_SOURCE, source)
+            .putExtra(SheetPresentation.EXTRA_PRESENTATION, if (hud) SheetPresentation.HUD else SheetPresentation.SHEET)
 
-        /** The pill with no fresh detection: the sheet scouts the clipboard. Arm it with [trade.scouter.app.ScouterApp.armClipboardScout]. */
-        fun clipboardIntent(context: Context, activity: Class<out Activity> = SheetActivity::class.java): Intent =
-            Intent(context, activity).putExtra(SheetRequest.EXTRA_SOURCE, SheetRequest.SOURCE_CLIPBOARD)
+        /** The tokens on screen, in order, as a HUD beside the pill at [anchorY] (px on screen). */
+        fun tokensIntent(
+            context: Context,
+            queries: List<String>,
+            source: String,
+            activity: Class<out Activity> = SheetActivity::class.java,
+            anchorY: Int? = null,
+        ): Intent = Intent(context, activity)
+            .putExtra(SheetRequest.EXTRA_QUERIES, queries.toTypedArray())
+            .putExtra(SheetRequest.EXTRA_SOURCE, source)
+            .putExtra(SheetPresentation.EXTRA_PRESENTATION, SheetPresentation.HUD)
+            .apply { anchorY?.let { putExtra(SheetPresentation.EXTRA_ANCHOR_Y, it) } }
+
+        /** The pill with nothing on screen: the HUD scouts the clipboard. Arm it with [trade.scouter.app.ScouterApp.armClipboardScout]. */
+        fun clipboardIntent(context: Context, activity: Class<out Activity> = SheetActivity::class.java, anchorY: Int? = null): Intent =
+            Intent(context, activity)
+                .putExtra(SheetRequest.EXTRA_SOURCE, SheetRequest.SOURCE_CLIPBOARD)
+                .putExtra(SheetPresentation.EXTRA_PRESENTATION, SheetPresentation.HUD)
+                .apply { anchorY?.let { putExtra(SheetPresentation.EXTRA_ANCHOR_Y, it) } }
     }
 }

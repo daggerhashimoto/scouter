@@ -26,6 +26,20 @@ fun formatUsd(value: Double?): String {
     return "$sign$$body"
 }
 
+/**
+ * A price split for subscript-zero display: `$0.000001872` → lead `$0.0`, 5 zeros, digits `1872`
+ * (read `$0.0₅1872`). Prices from $0.001 up use [formatUsd] whole, with no zero run.
+ */
+data class HudPriceParts(val lead: String, val zeros: Int = 0, val digits: String = "")
+
+fun hudPriceParts(value: Double?): HudPriceParts {
+    if (value == null || !value.isFinite() || value <= 0.0 || value >= 0.001) return HudPriceParts(formatUsd(value))
+    val plain = BigDecimal.valueOf(value).round(MathContext(4, RoundingMode.HALF_UP)).stripTrailingZeros().toPlainString()
+    val fraction = plain.substringAfter('.', "")
+    val zeros = fraction.takeWhile { it == '0' }.length
+    return HudPriceParts("$0.0", zeros, fraction.drop(zeros))
+}
+
 /** `$1.91M`, `$56.3K`, `$812`. */
 fun formatCompactUsd(value: Double?): String {
     if (value == null || !value.isFinite()) return DASH

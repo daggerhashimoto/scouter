@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.solanamobile.seekerconnect.SeekerConnectException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
+import trade.scouter.app.data.priceBatches
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.TokenExtractor
@@ -123,24 +126,102 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private val _request = MutableStateFlow(SheetRequest(null, SheetRequest.SOURCE_SEARCH))
     val request: StateFlow<SheetRequest> = _request.asStateFlow()
 
+    /** Display only: false = the compact HUD card, true = the full trade sheet. */
+    private val _expanded = MutableStateFlow(false)
+    val expanded: StateFlow<Boolean> = _expanded.asStateFlow()
+    private var presented = false
+
+    /** Several tokens found: one row each, resolved progressively. */
+    private val _list = MutableStateFlow(TokenListState())
+    val list: StateFlow<TokenListState> = _list.asStateFlow()
+    private var listJob: Job? = null
+
+    /** Sets the first presentation once; a recreated activity keeps the current one. */
+    fun present(hud: Boolean) {
+        if (presented) return
+        presented = true
+        _expanded.value = !hud
+    }
+
+    /** HUD → trade sheet ("Swipe to Trade" or a tap on the card). Never signs anything. */
+    fun expand() {
+        _expanded.value = true
+    }
+
     /** Starts once per ViewModel; a recreated activity keeps the loaded state. */
     fun start(request: SheetRequest) {
         if (started) return
         started = true
         _request.value = request
         request.token?.let(::open)
+        if (request.listing) loadList(request.tokens)
     }
 
     /**
      * Clipboard mode: called once, with the clipboard text, after the window gets focus.
-     * The text is only passed to [clipboardPick] and never kept or logged.
+     * The text is only passed to [clipboardTokens] and never kept or logged.
      */
     fun onClipboard(text: CharSequence?) {
         if (!_request.value.readClipboard) return
-        val token = clipboardPick(text)
-        LabLog.log("Clipboard scout: ${token?.let { it::class.simpleName } ?: "nothing found"}")
-        _request.update { it.copy(token = token, readClipboard = false) }
-        token?.let(::open)
+        val tokens = clipboardTokens(text)
+        LabLog.log("Clipboard scout: ${if (tokens.isEmpty()) "nothing found" else "${tokens.size} token(s)"}")
+        val next = SheetRequest.of(tokens, _request.value.source)
+        _request.value = next
+        next.token?.let(::open)
+        if (next.listing) loadList(next.tokens)
+    }
+
+    /** A row of the token list was tapped: show that token's details. */
+    fun pickFromList(token: Detected) {
+        _request.update { it.copy(token = token) }
+        open(token)
+    }
+
+    /** Back from a token's details to the list it came from. */
+    fun backToList() {
+        if (_request.value.tokens.size < 2) return
+        intelJob?.cancel()
+        quoteJob?.cancel()
+        _request.update { it.copy(token = null) }
+        _intel.value = IntelState()
+        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        _expanded.value = false
+    }
+
+    /** Resolves every row in parallel, updating each as it lands, then batches their CoinGecko prices. */
+    private fun loadList(tokens: List<Detected>) {
+        listJob?.cancel()
+        _list.value = TokenListState(tokens.map { TokenRow(it) })
+        listJob = viewModelScope.launch {
+            tokens.map { token ->
+                async {
+                    val row = try {
+                        val resolve = api.resolve(token.query)
+                        TokenRow(token, rowCandidate(resolve, token), resolving = false, clonesFiltered = resolve.clonesFiltered)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        LabLog.error("List resolve", e)
+                        TokenRow(token, resolving = false, failed = true)
+                    }
+                    _list.update { s -> s.copy(rows = s.rows.map { if (it.token.key == token.key) row else it }) }
+                }
+            }.awaitAll()
+            val mints = _list.value.rows.mapNotNull { it.mint }
+            for (batch in priceBatches(mints)) {
+                try {
+                    val prices = api.prices(batch).prices
+                    _list.update { s ->
+                        s.copy(rows = s.rows.map { row -> prices[row.mint]?.let { row.copy(priceUsd = it.usd, change24h = it.change24h) } ?: row }, pricesLoaded = true)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LabLog.error("List prices", e)
+                }
+            }
+            _list.update { it.copy(pricesLoaded = true) }
+        }
     }
 
     /** The sheet's own search box (clipboard mode with nothing found). */
