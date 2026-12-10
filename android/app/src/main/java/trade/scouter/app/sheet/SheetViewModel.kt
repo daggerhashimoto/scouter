@@ -111,6 +111,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private var intelJob: Job? = null
     private var quoteJob: Job? = null
 
+    /** Mints already logged to Spotted by this sheet. Main thread only. */
+    private val recordedMints = mutableSetOf<String>()
+
     init {
         // The sheet can open from the share sheet without MainActivity ever running.
         viewModelScope.launch { runCatching { seekerConnect.restore() } }
@@ -228,11 +231,31 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         try {
             val hud = api.token(mint, _intel.value.timeframe)
             _intel.update { it.copy(hud = hud, loading = false) }
+            recordSpotted(mint, hud, candidate)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             LabLog.error("Sheet token", e)
             _intel.update { it.copy(loading = false, error = loadErrorMessage(e)) }
+        }
+    }
+
+    /**
+     * Logs the token in the Spotted feed once per sheet: a timeframe change or retry reloads the
+     * same mint and must not count as another sighting. Runs in the app scope, so closing the
+     * sheet doesn't cancel the write.
+     */
+    private fun recordSpotted(mint: String, hud: TokenHud, candidate: Candidate?) {
+        if (!recordedMints.add(mint)) return
+        val sighting = spottedSighting(mint, _request.value.source, hud, candidate, System.currentTimeMillis()) ?: return
+        app.scope.launch {
+            try {
+                app.spotted.record(sighting)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Spotted record", e)
+            }
         }
     }
 

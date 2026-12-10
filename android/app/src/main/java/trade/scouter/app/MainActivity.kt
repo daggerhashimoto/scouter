@@ -106,7 +106,10 @@ class MainActivity : ComponentActivity() {
                             onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX) },
                             modifier = modifier,
                         )
-                        Tab.Spotted -> SpottedScreen(modifier)
+                        Tab.Spotted -> SpottedScreen(
+                            onOpen = { openSheet(it, SheetRequest.SOURCE_SPOTTED) },
+                            modifier = modifier,
+                        )
                         Tab.Settings -> SettingsScreen(
                             setup = setupState,
                             actions = setupActions,

@@ -68,6 +68,22 @@ fun formatAge(isoTimestamp: String?, now: Instant = Instant.now()): String? {
     }
 }
 
+/** `just now`, `5m ago`, `2h ago`, `3d ago`, `5w ago`, `4mo ago`, `2y ago`. A future time reads as `just now`. */
+fun formatTimeAgo(thenMillis: Long, nowMillis: Long): String {
+    val minutes = (nowMillis - thenMillis).coerceAtLeast(0) / 60_000
+    val hours = minutes / 60
+    val days = hours / 24
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "${minutes}m ago"
+        hours < 24 -> "${hours}h ago"
+        days < 7 -> "${days}d ago"
+        days < 30 -> "${days / 7}w ago"
+        days < 365 -> "${days / 30}mo ago"
+        else -> "${days / 365}y ago"
+    }
+}
+
 /** Hours since an ISO-8601 timestamp, or null. */
 fun ageHours(isoTimestamp: String?, now: Instant = Instant.now()): Long? =
     isoTimestamp?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let { Duration.between(it, now).toHours() }

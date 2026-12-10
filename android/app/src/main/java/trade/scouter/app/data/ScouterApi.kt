@@ -62,7 +62,7 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         client.get("$baseUrl/v1/token/${mint.encodeURLPathPart()}") { parameter("tf", timeframe) }.body()
     }
 
-    /** USD spot prices for 1–30 mints. */
+    /** USD spot prices for 1–[MAX_PRICE_MINTS] mints. Split longer lists with [priceBatches]. */
     suspend fun prices(mints: Collection<String>): PricesResponse = call {
         client.get("$baseUrl/v1/prices") { parameter("mints", mints.distinct().joinToString(",")) }.body()
     }
@@ -94,6 +94,12 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         throw e.toWorkerException()
     }
 }
+
+/** `/v1/prices` accepts at most this many mints per call (worker/API.md). */
+const val MAX_PRICE_MINTS = 30
+
+/** Distinct, non-empty batches of at most [size] mints, in order. No batches for no mints (0 mints is a 400). */
+fun priceBatches(mints: Collection<String>, size: Int = MAX_PRICE_MINTS): List<List<String>> = mints.distinct().chunked(size)
 
 private suspend fun ResponseException.toWorkerException(): WorkerException {
     val status = response.status.value

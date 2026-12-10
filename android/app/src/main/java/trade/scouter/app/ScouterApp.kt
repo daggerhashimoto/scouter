@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import trade.scouter.app.data.ScouterApi
 import trade.scouter.app.data.SettingsStore
+import trade.scouter.app.data.SpottedStore
 import trade.scouter.app.data.createHttpClient
 import trade.scouter.app.overlay.OverlayController
 import trade.scouter.app.scanner.Detection
@@ -46,6 +47,9 @@ class ScouterApp : Application() {
 
     /** Simulated fills from the sheet's default Paper executor. */
     val paperFills by lazy { PaperFillStore(File(filesDir, "paper_fills.json")) }
+
+    /** Tokens the sheet loaded intel for, with the price at first sight (the Spotted tab). */
+    val spotted by lazy { SpottedStore(File(filesDir, "spotted.json")) }
 
     /** App-lifetime work that must outlive a service or activity (e.g. the pill's Stop action persisting). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

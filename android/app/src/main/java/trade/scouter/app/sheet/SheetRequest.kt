@@ -20,6 +20,9 @@ data class SheetRequest(val token: Detected?, val source: String, val readClipbo
         const val SOURCE_SEARCH = "search"
         const val SOURCE_CLIPBOARD = "clipboard"
 
+        /** Re-opened from a Spotted row: not a new sighting, so it isn't recorded again. */
+        const val SOURCE_SPOTTED = "spotted"
+
         private val SAFE_SOURCE = Regex("[A-Za-z0-9._-]{1,64}")
 
         /**

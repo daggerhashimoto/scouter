@@ -2,6 +2,9 @@ package trade.scouter.app.sheet
 
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
+import trade.scouter.app.data.SpottedEntry
+import trade.scouter.app.data.SpottedSource
+import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
 import trade.scouter.app.data.WorkerException
 import trade.scouter.app.scanner.Detected
@@ -60,4 +63,24 @@ fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: 
     val before = confirmed.minOutAmount ?: return false
     val after = refreshed.minOutAmount ?: return false
     return confirmed.inAmount == refreshed.inAmount && after >= before
+}
+
+/**
+ * The Spotted log entry for a token the sheet just loaded, or null when it shouldn't be recorded
+ * (re-opened from Spotted itself). The price is CoinGecko's ([TokenHud.priceUsd]) only, never
+ * Jupiter's candidate price, so "% since spotted" compares like with like against `/v1/prices`.
+ */
+fun spottedSighting(mint: String, source: String, hud: TokenHud, candidate: Candidate?, nowMillis: Long): SpottedEntry? {
+    if (source == SheetRequest.SOURCE_SPOTTED) return null
+    return SpottedEntry(
+        mint = mint,
+        symbol = displaySymbol(hud.symbol ?: candidate?.symbol),
+        name = hud.name ?: candidate?.name,
+        imageUrl = hud.image ?: candidate?.icon,
+        firstSeenMillis = nowMillis,
+        firstPriceUsd = hud.priceUsd?.takeIf { it.isFinite() && it > 0.0 },
+        verdict = hud.scouterCheck?.verdict,
+        source = SpottedSource.fromRequestSource(source),
+        lastSeenMillis = nowMillis,
+    )
 }

@@ -442,6 +442,7 @@ private fun sourceLabel(source: String) = when (source) {
     SheetRequest.SOURCE_SHARE -> "Share sheet"
     SheetRequest.SOURCE_SEARCH -> "Search"
     SheetRequest.SOURCE_CLIPBOARD -> "Clipboard"
+    SheetRequest.SOURCE_SPOTTED -> "Spotted"
     else -> source
 }
 
