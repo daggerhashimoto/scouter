@@ -1,0 +1,17 @@
+{
+  "available": true,
+  "tokens": [
+    { "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "symbol": "Bonk", "name": "Bonk", "decimals": 5, "amount": 0.76421,
+      "priceUsd": 0.000001877669306, "valueUsd": 0.00000143493366033826, "change24h": 1.2, "image": null,
+      "avgBuyPriceUsd": 0.00002790802835815172, "realizedPnlUsd": -238033.54923133267,
+      "unrealizedPnlUsd": -0.000019892660691244866, "pnlPct": -93.2719385192557 }
+  ],
+  "totalValueUsd": 12.5,
+  "totalHoldings": 3,
+  "truncated": true,
+  "pnlAvailable": true,
+  "asOf": "2026-12-10T22:39:09Z",
+  "stale": true,
+  "mode": "analyst",
+  "attribution": "Data by CoinGecko API"
+}

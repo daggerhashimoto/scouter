@@ -82,6 +82,7 @@ open class SheetActivity : ComponentActivity() {
             onConfirm = { vm.confirmSeedVault(this) },
             onCancelConfirm = vm::cancelConfirm,
             onDismissReceipt = vm::dismissReceipt,
+            onMax = vm::setMax,
         )
         setContent {
             ScouterTheme {
@@ -91,13 +92,14 @@ open class SheetActivity : ComponentActivity() {
                 val wallet by vm.walletAddress.collectAsStateWithLifecycle()
                 val list by vm.list.collectAsStateWithLifecycle()
                 val expanded by vm.expanded.collectAsStateWithLifecycle()
+                val bag by vm.bag.collectAsStateWithLifecycle()
                 SheetHost(
                     expanded = expanded,
                     anchorY = presentation.anchorY,
                     tone = hudTone(request, intel),
                     onDismissed = ::finish,
-                    hud = { HudContent(request, intel, list, hudActions) },
-                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag) },
+                    hud = { HudContent(request, intel, list, hudActions, bag) },
+                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag) },
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.
                 BackHandler(enabled = request.token != null && request.tokens.size > 1) { vm.backToList() }

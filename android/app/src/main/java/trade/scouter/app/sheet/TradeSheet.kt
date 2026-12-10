@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.FairPrice
@@ -59,9 +61,12 @@ import trade.scouter.app.scanner.Detected
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PRESETS_USD
 import trade.scouter.app.swap.QuoteAsset
+import trade.scouter.app.swap.SOL_FEE_RESERVE_LAMPORTS
+import trade.scouter.app.swap.SOL_MINT
 import trade.scouter.app.swap.Side
 import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.swap.SwapTicket
+import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.CoinGeckoAttribution
@@ -124,6 +129,7 @@ class SwapActions(
     val onConfirm: () -> Unit = {},
     val onCancelConfirm: () -> Unit = {},
     val onDismissReceipt: () -> Unit = {},
+    val onMax: () -> Unit = {},
 )
 
 /**
@@ -141,6 +147,7 @@ fun TradeSheetContent(
     intelActions: IntelActions,
     swapActions: SwapActions,
     dragHandle: Modifier,
+    bag: WalletBag? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         // Pinned above the scroll area, so the sheet can still be dragged down after scrolling.
@@ -149,7 +156,7 @@ fun TradeSheetContent(
             Spacer(Modifier.height(10.dp))
             Text("Scouter", style = HudType.Caption, color = TextMuted)
         }
-        TradeSheetBody(request, intel, list, swap, walletAddress, intelActions, swapActions)
+        TradeSheetBody(request, intel, list, swap, walletAddress, intelActions, swapActions, bag)
     }
 }
 
@@ -162,6 +169,7 @@ private fun TradeSheetBody(
     walletAddress: String?,
     intelActions: IntelActions,
     swapActions: SwapActions,
+    bag: WalletBag?,
 ) {
     Column(
         Modifier
@@ -184,7 +192,7 @@ private fun TradeSheetBody(
                     HudStates(request, intel, list, hudActions)
                 }
             }
-            else -> Trade(request, intel, intel.hud, swap, walletAddress, intelActions, swapActions)
+            else -> Trade(request, intel, intel.hud, swap, walletAddress, intelActions, swapActions, bag)
         }
     }
     swap.confirming?.let { ConfirmDialog(it, swapActions.onConfirm, swapActions.onCancelConfirm) }
@@ -199,6 +207,7 @@ private fun ColumnScope.Trade(
     walletAddress: String?,
     intelActions: IntelActions,
     swapActions: SwapActions,
+    bag: WalletBag?,
 ) {
     val token = intel.asset
     val badge = statusBadge(intel)
@@ -278,7 +287,22 @@ private fun ColumnScope.Trade(
     // Amount chips
     var customOpen by rememberSaveable { mutableStateOf(false) }
     val custom = customOpen || swap.customText.isNotEmpty()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // MAX only with a connected wallet and a known balance to spend (see maxSpend).
+    if (maxSpend(walletAddress, bag, swap.side, token, pay) != null) {
+        MaxChipRow(
+            swap = swap,
+            custom = custom,
+            onPreset = { usd ->
+                customOpen = false
+                swapActions.onPreset(usd)
+            },
+            onCustom = { customOpen = true },
+            onMax = {
+                customOpen = false
+                swapActions.onMax()
+            },
+        )
+    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PRESETS_USD.forEach { usd ->
             GlassChip(
                 "$${usd.toPlainString()}",
@@ -304,6 +328,9 @@ private fun ColumnScope.Trade(
     Spacer(Modifier.height(10.dp))
 
     QuoteStrip(swap, pay)
+    if (swap.max && spendAsset(swap.side, token, pay).mint == SOL_MINT) {
+        Note("MAX keeps ${SOL_FEE_RESERVE_LAMPORTS.toUiAmount(9).toPlainString()} SOL for network fees and account rent.", TextMuted)
+    }
     Notes(swap, swapActions)
 
     reasonLine(intel)?.let { reason ->
@@ -399,6 +426,49 @@ private fun CustomAmount(text: String, actions: SwapActions) {
     }
 }
 
+/**
+ * The amount chips with MAX at the end (ref 8). Each chip gets its natural width plus an even
+ * share of what's left, so "Custom" and "MAX" never clip where the row fits (any phone from about
+ * 340 dp). On a narrower screen the gaps tighten first, then every chip gives up the same width.
+ */
+@Composable
+private fun MaxChipRow(swap: SwapUiState, custom: Boolean, onPreset: (BigDecimal) -> Unit, onCustom: () -> Unit, onMax: () -> Unit) {
+    Layout(
+        content = {
+            PRESETS_USD.forEach { usd ->
+                GlassChip("$${usd.toPlainString()}", selected = !custom && !swap.max && swap.usd == usd, onClick = { onPreset(usd) })
+            }
+            GlassChip(
+                if (custom && swap.usd != null && swap.customText.isNotEmpty()) "$${swap.usd.toPlainString()}" else "Custom",
+                selected = custom,
+                onClick = onCustom,
+            )
+            GlassChip("MAX", selected = swap.max && !custom, onClick = onMax)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val n = measurables.size
+        val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val minGap = 4.dp.roundToPx()
+        val gap = ((width - natural.sum()) / (n - 1)).coerceIn(minGap, 8.dp.roundToPx())
+        val spare = width - natural.sum() - gap * (n - 1)
+        val share = spare / n // negative only when even the tight row doesn't fit
+        val placeables = measurables.mapIndexed { i, m ->
+            val w = (natural[i] + share).coerceAtLeast(0)
+            m.measure(Constraints(minWidth = w, maxWidth = w))
+        }
+        val height = placeables.maxOf { it.height }
+        layout(width, height) {
+            var x = 0
+            placeables.forEach {
+                it.placeRelative(x, (height - it.height) / 2)
+                x += it.width + gap
+            }
+        }
+    }
+}
+
 /** One line: "Receive ~0.377 NVDAx · Impact 0.04%", or the state the quote is in. Jupiter is named on the empty state. */
 @Composable
 private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
@@ -412,7 +482,14 @@ private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
             }
             ticket != null -> Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = TextMuted)) { append(if (ticket.side == Side.BUY) "Receive " else "Get ") }
+                    if (swap.max) {
+                        // MAX: the exact amount spent, then what it buys.
+                        withStyle(SpanStyle(color = TextMuted)) { append("MAX ") }
+                        append(amountText(ticket.inAmount, ticket.input))
+                        withStyle(SpanStyle(color = TextMuted)) { append(" → ") }
+                    } else {
+                        withStyle(SpanStyle(color = TextMuted)) { append(if (ticket.side == Side.BUY) "Receive " else "Get ") }
+                    }
                     append("~" + amountText(ticket.outAmount, ticket.output))
                     withStyle(SpanStyle(color = TextFaint)) { append("  ·  ") }
                     withStyle(SpanStyle(color = TextMuted)) { append("Impact ") }
@@ -423,7 +500,7 @@ private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
                 overflow = TextOverflow.Ellipsis,
             )
             swap.unavailable != null -> Text(swap.unavailable, style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            swap.usd == null -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            swap.usd == null && !swap.max -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             else -> Text("No quote yet", style = HudType.Label, color = TextMuted)
         }
     }
@@ -483,6 +560,11 @@ private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, sym
 }
 
 private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset): String {
+    if (swap.max) {
+        // The exact amount is in the quote strip just above; the CTA keeps the pair readable.
+        val output = if (swap.side == Side.BUY) token.symbol else pay.asset.symbol
+        return "Seed Vault · Swap MAX ${spendAsset(swap.side, token, pay).symbol} → $output"
+    }
     val usd = swap.usd?.let { "$" + it.stripTrailingZeros().toPlainString() + " " }.orEmpty()
     return if (swap.side == Side.BUY) {
         "Seed Vault · Swap $usd${pay.asset.symbol} → ${token.symbol}"

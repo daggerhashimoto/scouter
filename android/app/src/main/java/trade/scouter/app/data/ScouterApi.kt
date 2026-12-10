@@ -68,6 +68,17 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
     }
 
     /**
+     * "Your bag": [address]'s balances and P&L for up to [MAX_WALLET_MINTS] [mints] (Analyst only;
+     * `available: false` otherwise). The address goes in the path; never log the URL or this call's exceptions' messages.
+     */
+    suspend fun wallet(address: String, mints: Collection<String>): WalletResponse = call {
+        client.get("$baseUrl/v1/wallet/${address.encodeURLPathPart()}") {
+            val distinct = mints.distinct().take(MAX_WALLET_MINTS)
+            if (distinct.isNotEmpty()) parameter("mints", distinct.joinToString(","))
+        }.body()
+    }
+
+    /**
      * Jupiter swap order plus the Worker's fair-price check. Without [taker] it is a quote only
      * (`transaction` is null); with it, the order carries the unsigned transaction to sign.
      */
@@ -94,6 +105,9 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         throw e.toWorkerException()
     }
 }
+
+/** `/v1/wallet` accepts at most this many mints per call (worker/API.md). */
+const val MAX_WALLET_MINTS = 10
 
 /** `/v1/prices` accepts at most this many mints per call (worker/API.md). */
 const val MAX_PRICE_MINTS = 30

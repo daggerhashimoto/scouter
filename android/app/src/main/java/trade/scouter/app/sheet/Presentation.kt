@@ -20,14 +20,18 @@ import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.Metric
 import trade.scouter.app.ui.components.ageHours
 import trade.scouter.app.ui.components.formatAge
+import trade.scouter.app.ui.components.formatAmount
 import trade.scouter.app.ui.components.formatCompactUsd
+import trade.scouter.app.ui.components.formatUsd
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
+import java.math.BigDecimal
 import java.util.Locale
+import kotlin.math.abs
 
 // Display mapping for the HUD and the trade sheet. Pure functions over the payloads; nothing here
 // fetches, and nothing is shown that the payload doesn't carry.
@@ -154,6 +158,50 @@ fun changeColor(change: Double?): Color = when {
     change >= 0 -> Mint
     else -> Crimson
 }
+
+/**
+ * The HUD's "Your bag" line: [holding] is `1,234.5 JUP · $512.40`, [pnl] is `+$42.10 (+8.9%)`
+ * (null when CoinGecko has no P&L for the token). [pnlColor] follows the P&L's sign.
+ */
+data class BagLine(val holding: String, val pnl: String? = null, val pnlColor: Color = TextMuted, val stale: Boolean = false)
+
+/**
+ * The bag line for the viewed token, or null to hide the row: no bag (no wallet, public mode,
+ * an error), or the token isn't held (absent, amount null or 0). [symbol] is the token payload's.
+ */
+fun bagLine(bag: WalletBag?, symbol: String?): BagLine? {
+    val token = bag?.token ?: return null
+    val amount = token.amount?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+    val sym = displaySymbol(symbol) ?: displaySymbol(token.symbol)
+    val holding = listOfNotNull(
+        listOfNotNull(formatBagAmount(amount), sym).joinToString(" "),
+        token.valueUsd?.takeIf { it.isFinite() }?.let(::formatBagUsd),
+    ).joinToString(" · ")
+    val pnlUsd = token.unrealizedPnlUsd?.takeIf { it.isFinite() }
+    val pnlPct = token.pnlPct?.takeIf { it.isFinite() }
+    val pnl = pnlUsd?.let { usd -> signedUsd(usd) + (pnlPct?.let { " (${signedPercent1(it)})" } ?: "") }
+    return BagLine(holding, pnl, changeColor(pnlPct ?: pnlUsd), bag.stale)
+}
+
+/** Bag amounts: `1,234.5`, `0.76421`; from a million up, compact (`201.47M`) so the row fits. */
+fun formatBagAmount(amount: Double): String = when {
+    amount >= 1e9 -> String.format(Locale.US, "%.2fB", amount / 1e9)
+    amount >= 1e6 -> String.format(Locale.US, "%.2fM", amount / 1e6)
+    else -> formatAmount(BigDecimal.valueOf(amount))
+}
+
+/** `$512.40`, `$0.0001435`; from $100K up, compact (`$38.88M`). */
+private fun formatBagUsd(value: Double): String = if (abs(value) >= 100_000) formatCompactUsd(value) else formatUsd(value)
+
+/** `+$42.10` / `−$3.07` with a true minus; zero has no sign. */
+private fun signedUsd(value: Double): String = when {
+    value > 0.0 -> "+" + formatBagUsd(value)
+    value < 0.0 -> "\u2212" + formatBagUsd(-value)
+    else -> formatBagUsd(0.0)
+}
+
+/** `+8.9%` / `−93.3%`, one decimal, true minus. */
+private fun signedPercent1(value: Double): String = String.format(Locale.US, "%+.1f%%", value).replace('-', '\u2212')
 
 /** Small tinted label, used by the Spotted tab. */
 @Composable

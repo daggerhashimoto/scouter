@@ -1,0 +1,43 @@
+{
+  "available": true,
+  "tokens": [
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "symbol": "JUP",
+      "name": "Jupiter",
+      "decimals": 6,
+      "amount": 201464325.257765,
+      "priceUsd": 0.1960071738,
+      "valueUsd": 39488453.0152985,
+      "change24h": -3.43129587936137,
+      "image": "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+      "unrealizedPnlUsd": null,
+      "realizedPnlUsd": null,
+      "avgBuyPriceUsd": null,
+      "pnlPct": null
+    },
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "symbol": "SOL",
+      "name": "Solana",
+      "decimals": 9,
+      "amount": 1.018536793,
+      "priceUsd": 58.8484041808,
+      "valueUsd": 59.9392648674798,
+      "change24h": -5.18188166578618,
+      "image": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+      "unrealizedPnlUsd": null,
+      "realizedPnlUsd": null,
+      "avgBuyPriceUsd": null,
+      "pnlPct": null
+    }
+  ],
+  "totalValueUsd": 39490500.1104092,
+  "totalHoldings": 82,
+  "truncated": false,
+  "pnlAvailable": true,
+  "asOf": "2026-12-10T22:39:09Z",
+  "stale": false,
+  "mode": "analyst",
+  "attribution": "Data by CoinGecko API"
+}

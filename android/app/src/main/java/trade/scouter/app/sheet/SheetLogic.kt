@@ -6,10 +6,21 @@ import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
 import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
+import trade.scouter.app.data.WalletResponse
+import trade.scouter.app.data.WalletToken
 import trade.scouter.app.data.WorkerException
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.ScreenTokens
 import trade.scouter.app.scanner.TokenExtractor
+import trade.scouter.app.swap.Asset
+import trade.scouter.app.swap.QuoteAsset
+import trade.scouter.app.swap.SOL_MINT
+import trade.scouter.app.swap.Side
+import trade.scouter.app.swap.USDC_MINT
+import trade.scouter.app.swap.planMaxSwap
+import trade.scouter.app.swap.spendAsset
+import java.math.BigInteger
+import java.time.Instant
 
 /**
  * The candidate to show without asking: the queried mint itself, or a verified `best` for a
@@ -99,4 +110,68 @@ fun spottedSighting(mint: String, source: String, hud: TokenHud, candidate: Cand
         source = SpottedSource.fromRequestSource(source),
         lastSeenMillis = nowMillis,
     )
+}
+
+// --- "Your bag": the connected wallet's balances for the viewed token and both pay assets ---
+
+/**
+ * One `/v1/wallet` answer for [wallet], fetched for the viewed [mint] plus SOL and USDC.
+ * [holdings] has only what the wallet holds; a mint that is absent is not held, or unknown when
+ * the scan was truncated. Either way it shows no row and no MAX.
+ */
+data class WalletBag(
+    val wallet: String,
+    val mint: String,
+    val holdings: Map<String, WalletToken>,
+    val stale: Boolean = false,
+    /** When CoinGecko last updated these balances; null if not given or unparseable. */
+    val asOfMillis: Long? = null,
+) {
+    /** The viewed token's holding, or null when not held (or not known to be held). */
+    val token: WalletToken? get() = held(mint)
+
+    /** A held balance in UI units, or null when it is unknown or 0. */
+    fun amountOf(mint: String): Double? = held(mint)?.amount
+
+    private fun held(mint: String) = holdings[mint]?.takeIf { (it.amount ?: 0.0) > 0.0 }
+}
+
+/** The mints one `/v1/wallet` call asks for: the viewed token, then SOL and USDC (deduplicated). */
+fun bagMints(mint: String): List<String> = listOf(mint, SOL_MINT, USDC_MINT).distinct()
+
+/** The bag in a wallet answer, or null when the Worker can't tell (`available: false`, i.e. public mode). */
+fun walletBag(wallet: String, mint: String, response: WalletResponse): WalletBag? {
+    if (!response.available) return null
+    val asOf = response.asOf?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+    return WalletBag(wallet, mint, response.tokens.filter { it.mint.isNotEmpty() }.associateBy { it.mint }, response.stale, asOf)
+}
+
+/**
+ * The bag the sheet may show for the viewed [mint]: none without a connected [wallet], and none
+ * that belongs to another wallet or token. No bag means no "Your bag" row and no MAX chip.
+ */
+fun visibleBag(wallet: String?, mint: String?, bag: WalletBag?): WalletBag? =
+    bag?.takeIf { wallet != null && it.wallet == wallet && it.mint == mint }
+
+/**
+ * After a real swap at [swappedAtMillis], only a bag CoinGecko updated since then is current: the
+ * Worker caches each wallet for 30 s, so the first answers still hold the pre-swap balances.
+ */
+fun bagIsCurrent(bag: WalletBag, swappedAtMillis: Long?): Boolean =
+    swappedAtMillis == null || (bag.asOfMillis != null && bag.asOfMillis >= swappedAtMillis)
+
+/**
+ * The MAX amount for the current form, in base units of the asset it spends; null hides the chip.
+ * Needs a connected [wallet] and its [bag] for this token (see [visibleBag]).
+ */
+fun maxSpend(
+    wallet: String?,
+    bag: WalletBag?,
+    side: Side,
+    token: Asset,
+    pay: QuoteAsset,
+): BigInteger? {
+    val visible = visibleBag(wallet, token.mint, bag) ?: return null
+    val leg = planMaxSwap(side, token, pay, visible.amountOf(spendAsset(side, token, pay).mint))
+    return leg?.amount
 }

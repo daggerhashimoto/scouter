@@ -10,10 +10,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -23,6 +27,7 @@ import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
+import trade.scouter.app.data.WorkerException
 import trade.scouter.app.data.priceBatches
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scanner.Detected
@@ -39,8 +44,11 @@ import trade.scouter.app.swap.SwapProblem
 import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.swap.SwapTicket
 import trade.scouter.app.swap.TransactionSigner
+import trade.scouter.app.swap.legUsdEstimate
 import trade.scouter.app.swap.parseUsd
+import trade.scouter.app.swap.planMaxSwap
 import trade.scouter.app.swap.planSwap
+import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.wallet.WalletMessage
 import trade.scouter.app.wallet.logWalletFailure
 import trade.scouter.app.wallet.walletMessage
@@ -90,6 +98,8 @@ data class SwapUiState(
     val confirming: SwapTicket? = null,
     val filling: Boolean = false,
     val receipt: SwapReceipt? = null,
+    /** MAX: spend the whole wallet balance of the input asset (less a SOL reserve) instead of [usd]. */
+    val max: Boolean = false,
 )
 
 class SheetViewModel(application: Application) : AndroidViewModel(application) {
@@ -135,6 +145,40 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private val _list = MutableStateFlow(TokenListState())
     val list: StateFlow<TokenListState> = _list.asStateFlow()
     private var listJob: Job? = null
+
+    /** Last bag loaded; the UI reads [bag], which drops it when it isn't this wallet's or this token's. */
+    private val _bag = MutableStateFlow<WalletBag?>(null)
+
+    /** "Your bag" for the token on screen: null without a wallet, in public mode, on errors, or while loading. */
+    val bag: StateFlow<WalletBag?> = combine(walletAddress, _intel, _bag) { wallet, intel, bag -> visibleBag(wallet, intel.mint, bag) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Bags by mint for the sheet's lifetime, so going back and forth between tokens doesn't refetch. Main thread only. */
+    private val bagCache = mutableMapOf<String, WalletBag>()
+
+    /** Set when a real swap lands: older balances are pre-swap and aren't shown. */
+    private var swappedAtMillis: Long? = null
+    private val bagReload = MutableStateFlow(0)
+
+    init {
+        // Beside the token load, never in front of it: keyed on (wallet, mint), so it also starts
+        // when restore() brings the wallet back after the token is already showing.
+        viewModelScope.launch {
+            combine(walletAddress, _intel.map { it.mint }.distinctUntilChanged(), bagReload) { wallet, mint, _ -> wallet to mint }
+                .collectLatest { (wallet, mint) -> if (wallet != null && mint != null) loadBag(wallet, mint) }
+        }
+        // A real swap changed the balances: drop them (so MAX can't overspend) and fetch them again.
+        viewModelScope.launch {
+            _swap.map { it.receipt }.distinctUntilChanged().collect { receipt ->
+                if (receipt != null && !receipt.paper) {
+                    swappedAtMillis = receipt.timeMillis
+                    bagCache.clear()
+                    _bag.value = null
+                    bagReload.update { it + 1 }
+                }
+            }
+        }
+    }
 
     /** Sets the first presentation once; a recreated activity keeps the current one. */
     fun present(hud: Boolean) {
@@ -351,13 +395,46 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Loads the bag for [mint] from the cache or the Worker. After a real swap the Worker's 30 s
+     * cache still answers with the old balances, so it polls until CoinGecko's `asOf` passes the swap.
+     * Every failure only hides the row. The address is never logged.
+     */
+    private suspend fun loadBag(wallet: String, mint: String) {
+        bagCache[mint]?.takeIf { it.wallet == wallet }?.let {
+            _bag.value = it
+            return
+        }
+        repeat(BAG_ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(BAG_RETRY_MS)
+            val response = try {
+                api.wallet(wallet, bagMints(mint))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Not LabLog.error: an exception's message can carry the request URL, and so the address.
+                LabLog.log("Wallet bag failed: ${(e as? WorkerException)?.code ?: e::class.simpleName}")
+                return
+            }
+            val loaded = walletBag(wallet, mint, response) ?: return // public mode: no bag
+            if (bagIsCurrent(loaded, swappedAtMillis)) {
+                bagCache[mint] = loaded
+                _bag.value = loaded
+                return
+            }
+        }
+    }
+
     // --- Swap form ---
 
     fun setSide(side: Side) = updateForm { it.copy(side = side) }
 
     fun setQuoteAsset(asset: QuoteAsset) = updateForm { it.copy(quoteAsset = asset) }
 
-    fun setPreset(usd: BigDecimal) = updateForm { it.copy(usd = usd, customText = "") }
+    fun setPreset(usd: BigDecimal) = updateForm { it.copy(usd = usd, customText = "", max = false) }
+
+    /** MAX: the whole balance of what this trade spends, in exact base units. Shown only when that balance is known. */
+    fun setMax() = updateForm { it.copy(max = true, usd = null, customText = "") }
 
     fun setCustomText(text: String) {
         _swap.update { it.copy(customText = text.take(MAX_CUSTOM_CHARS)) }
@@ -369,7 +446,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             _swap.update { it.copy(unavailable = "Enter an amount from $0.01 to $10,000.", ticket = null) }
             return
         }
-        updateForm { it.copy(usd = usd) }
+        updateForm { it.copy(usd = usd, max = false) }
     }
 
     /** Any form change invalidates the quote and fetches a new one when an amount is set. */
@@ -380,7 +457,8 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     fun quote() {
         val form = _swap.value
-        val usd = form.usd ?: return
+        val usd = form.usd
+        if (usd == null && !form.max) return
         val intel = _intel.value
         val token = intel.asset
         if (token == null) {
@@ -394,7 +472,18 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         quoteJob = viewModelScope.launch {
             _swap.update { it.copy(quoting = true, ticket = null, problem = null, walletNote = null, unavailable = null) }
             if (_swap.value.quotePrices[quoteAsset.mint] == null) loadQuotePrices()
-            val leg = planSwap(form.side, token, intel.priceUsd, quoteAsset, _swap.value.quotePrices[quoteAsset.mint], usd)
+            val quotePrice = _swap.value.quotePrices[quoteAsset.mint]
+            val leg = if (usd != null) {
+                planSwap(form.side, token, intel.priceUsd, quoteAsset, quotePrice, usd)
+            } else {
+                planMaxSwap(form.side, token, quoteAsset, bag.value?.amountOf(spendAsset(form.side, token, quoteAsset).mint))
+            }
+            if (leg == null && usd == null) {
+                val spend = spendAsset(form.side, token, quoteAsset).symbol
+                val why = if (bag.value == null) "Wallet balance isn't loaded." else "Not enough $spend in your wallet for MAX."
+                _swap.update { it.copy(quoting = false, unavailable = why) }
+                return@launch
+            }
             if (leg == null) {
                 val missing = if (form.side == Side.SELL) "${token.symbol} price" else "${quoteAsset.asset.symbol} price"
                 _swap.update { it.copy(quoting = false, unavailable = "Can't size this trade: $missing unavailable.") }
@@ -402,7 +491,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 val order = api.swapOrder(leg.input.mint, leg.output.mint, leg.amount)
-                val ticket = SwapTicket(form.side, token, leg.input, leg.output, usd, intel.priceUsd, order)
+                // A MAX ticket has no typed amount: carry the input's estimated USD value instead.
+                val ticketUsd = usd ?: legUsdEstimate(leg, if (form.side == Side.BUY) quotePrice else intel.priceUsd)
+                val ticket = SwapTicket(form.side, token, leg.input, leg.output, ticketUsd, intel.priceUsd, order)
                 val problem = if (ticket.outAmount == null || ticket.outAmount?.signum() == 0) SwapErrors.forOrderError(order.errorCodeInt) else null
                 _swap.update { it.copy(quoting = false, ticket = ticket.takeIf { problem == null }, problem = problem) }
             } catch (e: CancellationException) {
@@ -475,7 +566,8 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissReceipt() {
-        _swap.update { it.copy(receipt = null) }
+        // MAX is never carried into the next trade: the balance it was sized from just changed.
+        _swap.update { it.copy(receipt = null, max = false) }
     }
 
     private fun seedVaultExecutor(host: ComponentActivity): SwapExecutor? {
@@ -521,6 +613,10 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         val TIMEFRAMES = listOf("15m", "1h", "4h", "1d")
         private const val MAX_CUSTOM_CHARS = 10
+
+        /** Bag fetches per load: one normally; after a real swap, polls until the balances move (about 2 min). */
+        private const val BAG_ATTEMPTS = 8
+        private const val BAG_RETRY_MS = 15_000L
     }
 }
 

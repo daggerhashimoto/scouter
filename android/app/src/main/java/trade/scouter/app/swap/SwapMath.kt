@@ -69,3 +69,75 @@ fun planSwap(
         Side.SELL -> usdToBaseUnits(usd, tokenPriceUsd, token.decimals)?.let { SwapLeg(token, quote.asset, it) }
     }
 }
+
+// --- MAX: spend a wallet balance in exact base units, beside the USD path above ---
+
+/**
+ * SOL that MAX never spends: 0.01 SOL (10,000,000 lamports). A swap from SOL pays the network
+ * fee and Jupiter's priority fee (well under 0.001 SOL), may pay rent for the output token's
+ * account (about 0.00204 SOL, more for Token-2022) and for a temporary wSOL account (refunded
+ * after the swap), and the wallet must keep enough SOL to stay rent-exempt and pay for its next
+ * transaction, such as selling back. 0.01 SOL covers all of that with margin; spending the last
+ * lamport would make the order fail instead.
+ */
+val SOL_FEE_RESERVE_LAMPORTS: BigInteger = BigInteger.valueOf(10_000_000)
+
+/** Below this many base units a float balance converts exactly (its error stays under half a unit). */
+private val EXACT_UNITS_LIMIT: BigDecimal = BigDecimal(BigInteger.ONE.shiftLeft(51))
+
+/** Above [EXACT_UNITS_LIMIT], this many ulps-worth of base units are held back so a float can't overshoot. */
+private val INEXACT_MARGIN_DIVISOR: BigDecimal = BigDecimal(BigInteger.ONE.shiftLeft(50))
+
+/**
+ * A balance in UI units, as the Worker's float `amount`, → integer base units. No USD round trip.
+ * Exact up to 2^51 base units (2.2 billion at 6 decimals): the float's relative error is under
+ * 2^-52, so rounding to the nearest unit recovers the integer balance. Above that the float can't
+ * hold every unit, so it rounds down and holds back about 2^-50 of the balance: a little dust, but
+ * an order never asks for more than the wallet has. Null when unknown, not finite, or not positive.
+ */
+fun balanceToBaseUnits(amount: Double?, decimals: Int?): BigInteger? {
+    if (amount == null || !amount.isFinite() || amount <= 0.0 || decimals == null || decimals < 0) return null
+    val scaled = BigDecimal.valueOf(amount).movePointRight(decimals)
+    val units = if (scaled < EXACT_UNITS_LIMIT) {
+        scaled.setScale(0, RoundingMode.HALF_UP).toBigIntegerExact()
+    } else {
+        val margin = scaled.divide(INEXACT_MARGIN_DIVISOR, 0, RoundingMode.CEILING)
+        scaled.subtract(margin).setScale(0, RoundingMode.DOWN).toBigIntegerExact()
+    }
+    return units.takeIf { it.signum() > 0 }
+}
+
+/**
+ * The most of [input] a MAX swap spends from a [balance] in UI units: all of it, less
+ * [SOL_FEE_RESERVE_LAMPORTS] when [input] is SOL. Converts with [input]'s decimals. Null when
+ * the balance is unknown or nothing is left to spend.
+ */
+fun maxSpendUnits(input: Asset, balance: Double?): BigInteger? {
+    val units = balanceToBaseUnits(balance, input.decimals) ?: return null
+    val spendable = if (input.mint == SOL_MINT) units - SOL_FEE_RESERVE_LAMPORTS else units
+    return spendable.takeIf { it.signum() > 0 }
+}
+
+/** The asset a trade spends: the quote asset on a Buy, the token on a Sell. */
+fun spendAsset(side: Side, token: Asset, quote: QuoteAsset): Asset = if (side == Side.BUY) quote.asset else token
+
+/**
+ * Plans a MAX order: a Buy spends the [quote] balance, a Sell the [token] balance (decimals from
+ * [token], i.e. the token payload). [balance] is that spent asset's balance in UI units. Null when
+ * it is unknown or too small, or [token] is the quote asset itself.
+ */
+fun planMaxSwap(side: Side, token: Asset, quote: QuoteAsset, balance: Double?): SwapLeg? {
+    if (token.mint == quote.mint) return null
+    val input = spendAsset(side, token, quote)
+    val units = maxSpendUnits(input, balance) ?: return null
+    return when (side) {
+        Side.BUY -> SwapLeg(quote.asset, token, units)
+        Side.SELL -> SwapLeg(token, quote.asset, units)
+    }
+}
+
+/** USD value of a leg's input at [inputPriceUsd], for a MAX ticket (it has no typed USD amount). Zero when unpriced. */
+fun legUsdEstimate(leg: SwapLeg, inputPriceUsd: Double?): BigDecimal {
+    if (inputPriceUsd == null || !inputPriceUsd.isFinite() || inputPriceUsd <= 0.0) return BigDecimal.ZERO
+    return leg.amount.toUiAmount(leg.input.decimals).multiply(BigDecimal.valueOf(inputPriceUsd)).setScale(2, RoundingMode.DOWN)
+}

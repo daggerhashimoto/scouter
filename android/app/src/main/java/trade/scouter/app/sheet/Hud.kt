@@ -91,15 +91,15 @@ fun hudTone(request: SheetRequest, intel: IntelState): GlassTone =
  * empty clipboard, token list, resolving, ambiguous ticker, error, details.
  */
 @Composable
-fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions) {
+fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions, bag: WalletBag? = null) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp)) {
-        HudStates(request, intel, list, actions)
+        HudStates(request, intel, list, actions, bag)
     }
 }
 
 /** The HUD's states without padding; the trade sheet reuses them until a token is ready to trade. */
 @Composable
-fun ColumnScope.HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions) {
+fun ColumnScope.HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions, bag: WalletBag? = null) {
     run {
         when {
             request.readClipboard -> HudSkeleton("Checking your clipboard…")
@@ -108,14 +108,14 @@ fun ColumnScope.HudStates(request: SheetRequest, intel: IntelState, list: TokenL
             intel.resolving || (intel.hud == null && intel.loading) -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
             intel.picking && intel.resolve != null -> CandidatePicker(intel.resolve, request.tokens.size > 1, actions)
             intel.error != null && intel.hud == null -> HudError(queryLabel(request.token), intel.error, request.tokens.size > 1, actions)
-            intel.hud != null -> HudDetails(request, intel, actions)
+            intel.hud != null -> HudDetails(request, intel, actions, bag)
             else -> HudSkeleton(queryLabel(request.token))
         }
     }
 }
 
 @Composable
-private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, actions: HudActions) {
+private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, actions: HudActions, bag: WalletBag?) {
     val hud = intel.hud ?: return
     val badge = statusBadge(intel)
     val change = hud.change.h24
@@ -149,7 +149,10 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     }
     Spacer(Modifier.height(10.dp))
     MetricStrip(hudMetrics(hud))
-    // A "Your bag" row slots in here once the wallet endpoint exists.
+    bagLine(bag, hud.symbol ?: intel.selected?.symbol)?.let { line ->
+        Spacer(Modifier.height(8.dp))
+        BagRow(line)
+    }
     reasonLine(intel)?.let { reason ->
         Spacer(Modifier.height(10.dp))
         ReasonLine(reason, if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Crimson, maxLines = 2)
@@ -165,6 +168,27 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     )
     Spacer(Modifier.height(10.dp))
     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+/**
+ * "Your bag  1,234.5 JUP · $512.40  +$42.10 (+8.9%)", in the metric strip's type. The P&L is
+ * measured first and never clipped; the holding ellipsizes if a long amount runs out of room.
+ */
+@Composable
+private fun BagRow(line: BagLine) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Your bag", style = HudType.Label, color = TextMuted, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(8.dp))
+        Text(line.holding, Modifier.weight(1f, fill = false), style = HudType.Label, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        line.pnl?.let {
+            Spacer(Modifier.width(8.dp))
+            Text(it, style = HudType.Label, color = line.pnlColor, maxLines = 1, softWrap = false)
+        }
+        if (line.stale) {
+            Spacer(Modifier.width(6.dp))
+            Text("delayed", style = HudType.Caption, color = TextMuted, maxLines = 1, softWrap = false)
+        }
+    }
 }
 
 /** Symbol · name, the status badge, and the optional back chevron and xStock tag. */
