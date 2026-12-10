@@ -4,10 +4,12 @@
  *   quoteValueOutUsd = outAmount / 10^outDecimals * cgOutputUsd
  *   spreadBps = (quoteValueInUsd - quoteValueOutUsd) / quoteValueInUsd * 10_000
  * Positive spread = you receive less USD value than you give (quote worse than CG spot).
- * Negative spread = quote is better than CG spot. warning = spreadBps > 100.
+ * Negative spread = quote is better than CG spot. warning = spreadBps > 300.
+ * 300 bps, not 100: two CoinGecko spot prices can each lag Jupiter's live route by ~0.5-1%,
+ * so a healthy SOL -> BONK quote showed 140 bps on the device (2026-12-11).
  */
 
-export const FAIR_PRICE_WARN_BPS = 100;
+export const FAIR_PRICE_WARN_BPS = 300;
 
 export interface FairPrice {
   cgInputUsd: number;

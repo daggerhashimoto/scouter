@@ -461,7 +461,7 @@ fairPrice: {
   quoteValueInUsd: number,   // inAmount/10^inDecimals * cgInputUsd
   quoteValueOutUsd: number,  // outAmount/10^outDecimals * cgOutputUsd
   spreadBps: number,         // (in - out) / in * 10000. Positive = quote worse than CG spot; negative = better.
-  warning: boolean,          // spreadBps > 100
+  warning: boolean,          // spreadBps > 300
   label: "Scouter fair-price check",
   mode: Mode, attribution: "Data by CoinGecko API"
 } | null                     // null when CG prices/decimals are unavailable or only stale; the order itself still succeeds

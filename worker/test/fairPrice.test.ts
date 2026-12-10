@@ -29,11 +29,12 @@ describe("fair-price math", () => {
     expect(fp.warning).toBe(false);
   });
 
-  it("warns when the quote is > 100 bps worse than spot", () => {
-    const fp = computeFairPrice({ inAmount: "1000000", outAmount: "980000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
-    expect(fp.spreadBps).toBeCloseTo(200, 6);
+  it("warns when the quote is > 300 bps worse than spot", () => {
+    const fp = computeFairPrice({ inAmount: "1000000", outAmount: "960000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
+    expect(fp.spreadBps).toBeCloseTo(400, 6);
     expect(fp.warning).toBe(true);
-    const ok = computeFairPrice({ inAmount: "1000000", outAmount: "995000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
+    // 140 bps: the healthy SOL -> BONK quote that used to trip the old 100 bps line
+    const ok = computeFairPrice({ inAmount: "1000000", outAmount: "986000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
     expect(ok.warning).toBe(false);
   });
 

@@ -47,7 +47,7 @@ data class FairPrice(
     val quoteValueOutUsd: Double? = null,
     /** Positive = quote worse than CoinGecko spot; negative = better. */
     val spreadBps: Double? = null,
-    /** spreadBps > 100. */
+    /** spreadBps > 300 (the Worker decides). */
     val warning: Boolean = false,
     val label: String = "Scouter fair-price check",
     val mode: String? = null,
