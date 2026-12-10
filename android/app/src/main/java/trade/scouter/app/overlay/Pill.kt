@@ -26,21 +26,29 @@ import trade.scouter.app.ui.theme.TextPrimary
 
 private val EdgeShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
 
-/** The edge tab: flush with the right screen edge, a mint dot and the latest match. */
+/**
+ * The edge tab: flush with the right screen edge. Tucked ([label] null) it is a bare mint dot;
+ * after a detection it widens to show the match.
+ */
 @Composable
-internal fun Pill(label: String) {
+internal fun Pill(label: String?) {
     ScouterTheme {
         Row(
             modifier = Modifier
                 .padding(vertical = 4.dp)
                 .background(Surface, EdgeShape)
                 .border(1.dp, Hairline, EdgeShape)
-                .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                .padding(
+                    start = 12.dp,
+                    end = if (label == null) 10.dp else 14.dp,
+                    top = if (label == null) 14.dp else 8.dp,
+                    bottom = if (label == null) 14.dp else 8.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(8.dp).background(Mint, CircleShape))
-            Text(
+            if (label != null) Text(
                 text = label,
                 modifier = Modifier.widthIn(max = 120.dp),
                 style = MaterialTheme.typography.labelLarge,
@@ -55,3 +63,7 @@ internal fun Pill(label: String) {
 @Preview
 @Composable
 private fun PillPreview() = Pill("\$BONK")
+
+@Preview
+@Composable
+private fun PillTuckedPreview() = Pill(null)

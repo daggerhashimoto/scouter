@@ -1,45 +1,63 @@
 package trade.scouter.app.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ui.components.GlassCard
 import trade.scouter.app.ui.components.ScreenColumn
 import trade.scouter.app.ui.components.SectionLabel
+import trade.scouter.app.ui.home.SCANNER_PRIVACY_NOTE
+import trade.scouter.app.ui.home.SetupActions
+import trade.scouter.app.ui.home.SetupState
+import trade.scouter.app.ui.home.ToggleRow
 import trade.scouter.app.ui.theme.Mono
 import trade.scouter.app.ui.theme.TextMuted
 
-/** [onOpenLab] is null in release builds, which hides the Lab entry. */
+/**
+ * Switches show what is actually running: a missing Android grant turns the switch off and
+ * offers the link that fixes it. [onOpenLab] is null in release builds, which hides the Lab entry.
+ */
 @Composable
 fun SettingsScreen(
-    scanEnabled: Boolean,
-    onScanEnabledChange: (Boolean) -> Unit,
+    setup: SetupState,
+    actions: SetupActions,
     onOpenLab: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     ScreenColumn("Settings", modifier) {
         GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Scan Telegram and X", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Matching runs on this phone. Chat text is never stored or uploaded.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted,
-                    )
+            ToggleRow(
+                title = "Pill",
+                body = if (setup.grants.overlay) {
+                    "An edge tab over other apps. Tap it to scout a token."
+                } else {
+                    "Needs permission to display over other apps."
+                },
+                checked = setup.pillOn,
+                enabled = setup.grants.overlay,
+                onCheckedChange = actions.onPillChange,
+            )
+            if (!setup.grants.overlay) {
+                OutlinedButton(onClick = actions.onAllowOverlay, Modifier.padding(top = 12.dp)) { Text("Allow") }
+            }
+        }
+        if (setup.hasScanner) {
+            GlassCard {
+                ToggleRow(
+                    title = "Scan Telegram and X",
+                    body = if (setup.grants.scanner) SCANNER_PRIVACY_NOTE else "Off in Android settings. Turn on Scouter token scanner.",
+                    checked = setup.scanOn,
+                    enabled = setup.grants.scanner,
+                    onCheckedChange = actions.onScanChange,
+                )
+                if (!setup.grants.scanner) {
+                    OutlinedButton(onClick = actions.onOpenAccessibility, Modifier.padding(top = 12.dp)) { Text("Open settings") }
                 }
-                Switch(checked = scanEnabled, onCheckedChange = onScanEnabledChange)
             }
         }
         GlassCard {

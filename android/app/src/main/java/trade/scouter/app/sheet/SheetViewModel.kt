@@ -23,6 +23,7 @@ import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verification
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.TokenExtractor
 import trade.scouter.app.scanner.query
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PaperExecutor
@@ -115,10 +116,34 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { runCatching { seekerConnect.restore() } }
     }
 
+    /** What the sheet shows; starts from the intent and changes after a clipboard read or a search. */
+    private val _request = MutableStateFlow(SheetRequest(null, SheetRequest.SOURCE_SEARCH))
+    val request: StateFlow<SheetRequest> = _request.asStateFlow()
+
     /** Starts once per ViewModel; a recreated activity keeps the loaded state. */
-    fun start(token: Detected?) {
-        if (started || token == null) return
+    fun start(request: SheetRequest) {
+        if (started) return
         started = true
+        _request.value = request
+        request.token?.let(::open)
+    }
+
+    /**
+     * Clipboard mode: called once, with the clipboard text, after the window gets focus.
+     * The text is only passed to [clipboardPick] and never kept or logged.
+     */
+    fun onClipboard(text: CharSequence?) {
+        if (!_request.value.readClipboard) return
+        val token = clipboardPick(text)
+        LabLog.log("Clipboard scout: ${token?.let { it::class.simpleName } ?: "nothing found"}")
+        _request.update { it.copy(token = token, readClipboard = false) }
+        token?.let(::open)
+    }
+
+    /** The sheet's own search box (clipboard mode with nothing found). */
+    fun search(input: String) {
+        val token = TokenExtractor.extract(searchQuery(input)).firstOrNull() ?: return
+        _request.value = SheetRequest(token, SheetRequest.SOURCE_SEARCH)
         open(token)
     }
 

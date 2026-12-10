@@ -21,6 +21,20 @@ class SettingsStore(context: Context) {
         store.edit { it[SCAN_ENABLED] = enabled }
     }
 
+    /** Whether the user wants the edge pill. Restored on app start when the overlay grant is present. */
+    val pillEnabled: Flow<Boolean> = store.data.map { it[PILL_ENABLED] ?: false }
+
+    suspend fun setPillEnabled(enabled: Boolean) {
+        store.edit { it[PILL_ENABLED] = enabled }
+    }
+
+    /** The Home setup card was hidden by the user. */
+    val onboardingDismissed: Flow<Boolean> = store.data.map { it[ONBOARDING_DISMISSED] ?: false }
+
+    suspend fun setOnboardingDismissed() {
+        store.edit { it[ONBOARDING_DISMISSED] = true }
+    }
+
     /** Last connected wallet address, for the Home chip; null after disconnect. */
     val walletAddress: Flow<String?> = store.data.map { it[WALLET_ADDRESS] }
 
@@ -51,6 +65,8 @@ class SettingsStore(context: Context) {
 
     private companion object {
         val SCAN_ENABLED = booleanPreferencesKey("scan_enabled")
+        val PILL_ENABLED = booleanPreferencesKey("pill_enabled")
+        val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
         val WALLET_ADDRESS = stringPreferencesKey("wallet_address")
         val SIGNED_IN = booleanPreferencesKey("wallet_signed_in")
     }

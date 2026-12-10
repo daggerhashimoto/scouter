@@ -9,6 +9,9 @@ import com.solanamobile.seekerconnect.SeekerConnectConfig
 import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,13 +47,31 @@ class ScouterApp : Application() {
     /** Simulated fills from the sheet's default Paper executor. */
     val paperFills by lazy { PaperFillStore(File(filesDir, "paper_fills.json")) }
 
-    /** Tokens the accessibility service matched on screen. Hot; nothing is replayed or persisted. */
+    /** App-lifetime work that must outlive a service or activity (e.g. the pill's Stop action persisting). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /**
+     * Tokens the accessibility service (scanner flavor) matched on screen; the pill shows the
+     * latest. Never emits in the store flavor. Hot; nothing is replayed or persisted.
+     */
     val detections = MutableSharedFlow<Detection>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** The running accessibility service, or null while it is disabled. */
+    /** The running accessibility service (scanner flavor), or null while it is disabled. */
     val accessibilityService = MutableStateFlow<ScouterAccessibilityService?>(null)
 
     val overlay by lazy { OverlayController(this) }
+
+    /**
+     * One-shot permission for the next sheet to read the clipboard. Only the pill sets it, so
+     * another app can't use the exported sheet to trigger a clipboard read. Main thread only.
+     */
+    private var clipboardScoutArmed = false
+
+    fun armClipboardScout() {
+        clipboardScoutArmed = true
+    }
+
+    fun consumeClipboardScout(): Boolean = clipboardScoutArmed.also { clipboardScoutArmed = false }
 
     companion object {
         // Change the URI to the real domain once it hosts a Digital Asset Links file.

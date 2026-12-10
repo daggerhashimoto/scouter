@@ -1,12 +1,19 @@
 package trade.scouter.app
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -20,19 +27,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
-import kotlinx.coroutines.launch
-import trade.scouter.app.scanner.TokenExtractor
+import trade.scouter.app.lab.LabLog
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
+import trade.scouter.app.sheet.searchQuery
 import trade.scouter.app.ui.home.HomeScreen
+import trade.scouter.app.ui.home.SetupActions
+import trade.scouter.app.ui.home.SetupViewModel
 import trade.scouter.app.ui.sandbox.SandboxScreen
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedScreen
@@ -52,6 +61,16 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val setup: SetupViewModel by viewModels()
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Denied for good (or never asked twice): only the app's notification settings can change it now.
+        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            openNotificationSettings()
+        }
+        setup.refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -64,8 +83,7 @@ class MainActivity : ComponentActivity() {
             ScouterTheme {
                 val viewModel: MainViewModel = viewModel()
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
-                val scanEnabled by app.settings.scanEnabled.collectAsStateWithLifecycle(initialValue = true)
-                val scope = rememberCoroutineScope()
+                val setupState by setup.state.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Home) }
 
                 Scaffold(
@@ -75,6 +93,8 @@ class MainActivity : ComponentActivity() {
                     val modifier = Modifier.padding(innerPadding)
                     when (tab) {
                         Tab.Home -> HomeScreen(
+                            setup = setupState,
+                            setupActions = setupActions,
                             wallet = wallet,
                             onConnect = { viewModel.connect(this) },
                             onSignIn = { viewModel.signIn(this) },
@@ -88,8 +108,8 @@ class MainActivity : ComponentActivity() {
                         )
                         Tab.Spotted -> SpottedScreen(modifier)
                         Tab.Settings -> SettingsScreen(
-                            scanEnabled = scanEnabled,
-                            onScanEnabledChange = { scope.launch { app.settings.setScanEnabled(it) } },
+                            setup = setupState,
+                            actions = setupActions,
                             onOpenLab = if (BuildConfig.DEBUG) ::openLab else null,
                             modifier = modifier,
                         )
@@ -97,6 +117,41 @@ class MainActivity : ComponentActivity() {
                 }
                 SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
+        }
+    }
+
+    /** Grants can change in Android settings while Scouter is away: re-read them every time it is shown. */
+    override fun onResume() {
+        super.onResume()
+        setup.refresh()
+    }
+
+    private val setupActions by lazy {
+        SetupActions(
+            onAllowOverlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
+            onAllowNotifications = ::requestNotifications,
+            onOpenAccessibility = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            onPillChange = setup::setPill,
+            onScanChange = setup::setScanEnabled,
+            onDismiss = setup::dismissOnboarding,
+        )
+    }
+
+    private fun requestNotifications() {
+        val needsRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsRequest) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings()
+    }
+
+    private fun openNotificationSettings() {
+        open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
+    private fun open(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            LabLog.error("Open ${intent.action}", e)
         }
     }
 
@@ -113,10 +168,6 @@ class MainActivity : ComponentActivity() {
         const val LAB_ACTIVITY = "trade.scouter.app.lab.LabActivity"
     }
 }
-
-/** A bare word typed in search is treated as a ticker. */
-private fun searchQuery(input: String): String =
-    if (input.startsWith("$") || TokenExtractor.isAddress(input)) input else "$$input"
 
 @Composable
 private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {

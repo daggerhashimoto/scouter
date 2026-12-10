@@ -1,0 +1,38 @@
+package trade.scouter.app.ui.home
+
+/** Android grants the pill depends on, read fresh on every resume. */
+data class Grants(
+    /** "Display over other apps": required for the pill. */
+    val overlay: Boolean = false,
+    /** Lets the pill's "Scouter pill is on" notification show. The pill runs without it. */
+    val notifications: Boolean = false,
+    /** Scanner flavor: the accessibility service is switched on in Android settings. */
+    val scanner: Boolean = false,
+)
+
+/** Pill and onboarding state shared by the Home setup card and Settings. Pure, so it is unit-tested. */
+data class SetupState(
+    val hasScanner: Boolean,
+    val grants: Grants = Grants(),
+    /** The persisted "Start pill" wish. */
+    val pillEnabled: Boolean = false,
+    /** The pill service is actually showing the pill. */
+    val pillRunning: Boolean = false,
+    /** The persisted scanner switch (scanner flavor); it only matters while [Grants.scanner] is on. */
+    val scanEnabled: Boolean = true,
+    val onboardingDismissed: Boolean = false,
+) {
+    /** Toggles show what is running, never a wish that a missing grant blocks. */
+    val pillOn: Boolean get() = pillRunning
+
+    /** The scanner switch is on only when Android has the service enabled too. */
+    val scanOn: Boolean get() = hasScanner && grants.scanner && scanEnabled
+
+    val setupDone: Boolean
+        get() = grants.overlay && grants.notifications && (!hasScanner || grants.scanner) && pillOn
+
+    val showOnboarding: Boolean get() = !onboardingDismissed && !setupDone
+
+    /** On app start or resume: bring the pill back if the user left it on and the grant is still there. */
+    val shouldRestorePill: Boolean get() = pillEnabled && grants.overlay && !pillRunning
+}

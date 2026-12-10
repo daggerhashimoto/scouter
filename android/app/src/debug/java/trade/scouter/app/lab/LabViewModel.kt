@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.data.SwapOrder
+import trade.scouter.app.overlay.PillService
 import trade.scouter.app.scanner.ScouterAccessibilityService
 import trade.scouter.app.sheet.DefaultAffinitySheetActivity
 import trade.scouter.app.sheet.SheetActivity
@@ -40,7 +41,6 @@ data class LabUiState(
     val amount: String = "12000000",
     val busy: Boolean = false,
     val defaultAffinitySheet: Boolean = false,
-    val accessibilityWindowType: Boolean = false,
 )
 
 class LabViewModel(application: Application) : AndroidViewModel(application) {
@@ -50,7 +50,6 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(
         LabUiState(
             defaultAffinitySheet = app.overlay.sheetActivity == DefaultAffinitySheetActivity::class.java,
-            accessibilityWindowType = app.overlay.useAccessibilityWindowType,
         ),
     )
     val state: StateFlow<LabUiState> = _state.asStateFlow()
@@ -74,7 +73,7 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         )
         _state.update { it.copy(facts = facts) }
         LabLog.log(
-            "Device: ${facts.summary}; overlay=${facts.overlayGranted} a11yEnabled=${facts.accessibilityEnabled} " +
+            "Device: ${facts.summary}; flavor=${if (BuildConfig.HAS_SCANNER) "scanner" else "store"} overlay=${facts.overlayGranted} a11yEnabled=${facts.accessibilityEnabled} " +
                 "a11yConnected=${facts.accessibilityConnected} api=${BuildConfig.SCOUTER_API_BASE_URL}",
         )
     }
@@ -168,20 +167,20 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- 4. Overlay spike ---
 
+    /** Starts or stops [PillService], the pill's only host, and saves it as the "Start pill" setting. */
     fun setOverlay(on: Boolean) {
-        if (on) app.overlay.start() else app.overlay.stop()
+        app.scope.launch { app.settings.setPillEnabled(on) }
+        if (on) {
+            if (!PillService.start(app)) LabLog.log("PillService not started: overlay permission missing or start refused")
+        } else {
+            PillService.stop(app)
+        }
     }
 
     fun setDefaultAffinitySheet(on: Boolean) {
         app.overlay.sheetActivity = if (on) DefaultAffinitySheetActivity::class.java else SheetActivity::class.java
         _state.update { it.copy(defaultAffinitySheet = on) }
         LabLog.log("Pill opens ${app.overlay.sheetActivity.simpleName}")
-    }
-
-    fun setAccessibilityWindowType(on: Boolean) {
-        app.overlay.useAccessibilityWindowType = on
-        _state.update { it.copy(accessibilityWindowType = on) }
-        LabLog.log("Overlay window type: ${if (on) "ACCESSIBILITY_OVERLAY (when service connected)" else "APPLICATION_OVERLAY"}; restart overlay to apply")
     }
 
     // --- 5. Accessibility spike ---

@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
-import android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 import android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,57 +19,55 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.lab.LabLog
-import trade.scouter.app.scanner.ScouterAccessibilityService
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
 
 /**
- * Owns the edge pill. Hosting, without a foreground service:
- * - the accessibility service's context when it is connected: its binding keeps the process
- *   alive and exempts it from background-activity-launch limits;
- * - otherwise the application context, valid while the overlay permission is granted
- *   (a visible overlay window keeps the process perceptible, and the permission is itself
- *   a background-launch exemption).
- * Window type is `TYPE_APPLICATION_OVERLAY` (needs the overlay permission) unless
- * [useAccessibilityWindowType] asks for `TYPE_ACCESSIBILITY_OVERLAY`, which needs only the
- * accessibility service. Main thread only.
+ * Owns the edge pill: state, window and taps. [PillService] is its only host in both flavors:
+ * the foreground service keeps the process alive, and the window is a `TYPE_APPLICATION_OVERLAY`
+ * (needs the overlay permission, which is also the background-activity-launch exemption the
+ * tap relies on). In the scanner flavor the accessibility service only emits into
+ * [ScouterApp.detections]; it never hosts the window. Main thread only.
  */
 class OverlayController(private val app: ScouterApp) {
 
     /** Activity the pill opens; the Lab swaps in a default-affinity variant to compare task behavior. */
     var sheetActivity: Class<out Activity> = SheetActivity::class.java
-    var useAccessibilityWindowType = false
 
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
-    private var label by mutableStateOf(IDLE_LABEL)
-    private var lastQuery: String? = null
-    private var lastSource: String? = null
+    private val state = PillState()
+    private var label by mutableStateOf<String?>(null)
     private var pillY = 400
 
+    private var host: Context? = null
     private var window: PillWindow? = null
     private var openSheets = 0
     private var detectionsJob: Job? = null
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
+    private val tuck = Runnable { refreshLabel() }
     private val launchWatchdog = Runnable {
-        if (openSheets == 0) LabLog.log("Pill: no sheet onCreate within 2 s. Background launch likely blocked.")
+        if (openSheets == 0) {
+            app.consumeClipboardScout() // the launch failed: don't leave the clipboard arm for a later intent
+            LabLog.log("Pill: no sheet onCreate within 2 s. Background launch likely blocked.")
+        }
     }
 
-    /** Shows the pill; returns false when no host can draw it. */
-    fun start(): Boolean {
+    /** Shows the pill in [host]'s context; returns false without the overlay permission. */
+    fun start(host: Context): Boolean {
         if (_running.value) return true
-        if (app.accessibilityService.value == null && !Settings.canDrawOverlays(app)) {
-            LabLog.log("Overlay: needs the overlay permission or the accessibility service")
+        if (!Settings.canDrawOverlays(app)) {
+            LabLog.log("Overlay: needs the overlay permission")
             return false
         }
+        this.host = host
         _running.value = true
         detectionsJob = scope.launch {
             app.detections.collect {
-                lastQuery = it.detected.query
-                lastSource = it.sourcePackage
-                label = it.detected.query
+                state.onDetection(it, SystemClock.elapsedRealtime())
+                refreshLabel()
             }
         }
         if (openSheets == 0) attach()
@@ -79,11 +77,12 @@ class OverlayController(private val app: ScouterApp) {
     fun stop() {
         _running.value = false
         detectionsJob?.cancel()
+        handler.removeCallbacks(tuck)
         detach()
+        host = null
         openSheets = 0 // a sheet left alive in its hidden task (Home pressed) must not block the next start
-        label = IDLE_LABEL
-        lastQuery = null
-        lastSource = null
+        state.clear()
+        label = null
     }
 
     /** Called by every sheet on open: the pill must not overlap the sheet or the wallet prompt. */
@@ -98,38 +97,29 @@ class OverlayController(private val app: ScouterApp) {
         if (_running.value && openSheets == 0) attach()
     }
 
-    fun onAccessibilityServiceGone(service: ScouterAccessibilityService) {
-        if (window?.host !== service) return
-        detach()
-        if (_running.value && openSheets == 0) attach()
+    /** Shows the latest detection's label and schedules the tuck. */
+    private fun refreshLabel() {
+        val now = SystemClock.elapsedRealtime()
+        label = state.label(now)
+        handler.removeCallbacks(tuck)
+        if (label != null) handler.postDelayed(tuck, PillState.LABEL_MS)
     }
 
     private fun attach() {
         if (window != null) return
-        val service = app.accessibilityService.value
-        val canOverlay = Settings.canDrawOverlays(app)
-        val host: Context
-        val type: Int
-        when {
-            service != null && (useAccessibilityWindowType || !canOverlay) -> {
-                host = service
-                type = TYPE_ACCESSIBILITY_OVERLAY
-            }
-            canOverlay -> {
-                host = service ?: app
-                type = TYPE_APPLICATION_OVERLAY
-            }
-            else -> {
-                LabLog.log("Overlay: no host available, stopping")
-                stop()
-                return
-            }
+        val host = host ?: return
+        if (!Settings.canDrawOverlays(app)) {
+            LabLog.log("Overlay: permission revoked, stopping the pill")
+            PillService.stop(app)
+            return
         }
-        val pill = PillWindow(host, type, pillY, onMoved = { pillY = it }, onTap = ::openSheet) { Pill(label) }
+        val pill = PillWindow(host, TYPE_APPLICATION_OVERLAY, pillY, onMoved = { pillY = it }, onTap = ::openSheet) {
+            Pill(label)
+        }
         try {
             pill.show()
             window = pill
-            LabLog.log("Overlay attached: host=${if (host === app) "app" else "a11y service"} type=${typeName(type)}")
+            LabLog.log("Overlay attached: type=APPLICATION_OVERLAY")
         } catch (e: RuntimeException) {
             pill.dismiss()
             LabLog.error("Overlay attach", e)
@@ -143,23 +133,22 @@ class OverlayController(private val app: ScouterApp) {
 
     private fun openSheet() {
         val host = window?.host ?: return
-        val query = lastQuery ?: TEST_QUERY
-        val intent = SheetActivity.intent(host, query, lastSource ?: SOURCE_OVERLAY_TEST, sheetActivity)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        LabLog.log("Pill tapped: starting ${sheetActivity.simpleName} query=$query")
+        val intent = when (val target = state.target(SystemClock.elapsedRealtime())) {
+            is PillTarget.Token -> {
+                LabLog.log("Pill tapped: ${sheetActivity.simpleName} for a fresh detection")
+                SheetActivity.intent(host, target.detection.detected.query, target.detection.sourcePackage, sheetActivity)
+            }
+            PillTarget.Clipboard -> {
+                LabLog.log("Pill tapped: ${sheetActivity.simpleName} in clipboard mode")
+                app.armClipboardScout()
+                SheetActivity.clipboardIntent(host, sheetActivity)
+            }
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             host.startActivity(intent)
             handler.postDelayed(launchWatchdog, 2_000)
         } catch (e: RuntimeException) {
             LabLog.error("Pill startActivity", e)
         }
-    }
-
-    private fun typeName(type: Int) = if (type == TYPE_ACCESSIBILITY_OVERLAY) "ACCESSIBILITY_OVERLAY" else "APPLICATION_OVERLAY"
-
-    private companion object {
-        const val IDLE_LABEL = "Scouter"
-        const val TEST_QUERY = "\$BONK"
-        const val SOURCE_OVERLAY_TEST = "overlay-test"
     }
 }

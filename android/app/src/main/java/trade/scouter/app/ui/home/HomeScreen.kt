@@ -34,6 +34,8 @@ import trade.scouter.app.ui.theme.TextMuted
 
 @Composable
 fun HomeScreen(
+    setup: SetupState,
+    setupActions: SetupActions,
     wallet: WalletUiState,
     onConnect: () -> Unit,
     onSignIn: () -> Unit,
@@ -42,6 +44,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     ScreenColumn("Scouter", modifier) {
+        if (setup.showOnboarding) SetupCard(setup, setupActions)
         WalletCard(wallet, onConnect, onSignIn, onDisconnect)
         SearchCard(onSearch)
     }
@@ -114,13 +117,18 @@ private fun SearchCard(onSearch: (String) -> Unit) {
 @Preview
 @Composable
 private fun HomeDisconnectedPreview() {
-    ScouterTheme { HomeScreen(WalletUiState(), {}, {}, {}, {}) }
+    ScouterTheme { HomeScreen(SetupState(hasScanner = false), SetupActions(), WalletUiState(), {}, {}, {}, {}) }
 }
 
 @Preview
 @Composable
 private fun HomeConnectedPreview() {
     ScouterTheme {
-        HomeScreen(WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"), {}, {}, {}, {})
+        HomeScreen(
+            SetupState(hasScanner = false, onboardingDismissed = true),
+            SetupActions(),
+            WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
+            {}, {}, {}, {},
+        )
     }
 }

@@ -5,6 +5,7 @@ import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.Verification
 import trade.scouter.app.data.WorkerException
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.TokenExtractor
 
 /**
  * The candidate to show without asking: the queried mint itself, or a verified `best` for a
@@ -25,3 +26,22 @@ fun loadErrorMessage(e: Throwable): String = when ((e as? WorkerException)?.code
 
 /** Jupiter writes some symbols with a `$` (`$WIF`); show them bare. */
 fun displaySymbol(symbol: String?): String? = symbol?.trim()?.removePrefix("$")?.takeIf { it.isNotEmpty() }
+
+/**
+ * The token a clipboard scout opens: the first mint, else the first `$TICKER`, else null.
+ * A copied contract address is the most specific thing the user can mean.
+ */
+fun clipboardPick(text: CharSequence?): Detected? {
+    if (text.isNullOrBlank()) return null
+    val found = TokenExtractor.extract(text.take(MAX_SCOUT_TEXT))
+    return found.firstOrNull { it is Detected.Mint } ?: found.firstOrNull { it is Detected.Cashtag }
+}
+
+/** Search box input as a sheet query: a bare word is treated as a ticker. */
+fun searchQuery(input: String): String {
+    val trimmed = input.trim()
+    return if (trimmed.startsWith("$") || TokenExtractor.isAddress(trimmed)) trimmed else "$$trimmed"
+}
+
+/** Cap on untrusted text (share extras, clipboard) handed to [TokenExtractor]. */
+const val MAX_SCOUT_TEXT = 10_000

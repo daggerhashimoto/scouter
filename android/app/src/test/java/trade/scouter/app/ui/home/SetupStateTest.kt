@@ -1,0 +1,59 @@
+package trade.scouter.app.ui.home
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SetupStateTest {
+    private val allGrants = Grants(overlay = true, notifications = true, scanner = true)
+
+    @Test
+    fun `store setup is done without the scanner grant`() {
+        val state = SetupState(hasScanner = false, grants = allGrants.copy(scanner = false), pillEnabled = true, pillRunning = true)
+        assertTrue(state.setupDone)
+        assertFalse(state.showOnboarding)
+    }
+
+    @Test
+    fun `scanner setup needs the accessibility grant`() {
+        val state = SetupState(hasScanner = true, grants = allGrants.copy(scanner = false), pillEnabled = true, pillRunning = true)
+        assertFalse(state.setupDone)
+        assertTrue(state.showOnboarding)
+    }
+
+    @Test
+    fun `setup is not done until the pill actually runs`() {
+        val state = SetupState(hasScanner = false, grants = allGrants, pillEnabled = true, pillRunning = false)
+        assertFalse(state.setupDone)
+        assertFalse(state.pillOn)
+    }
+
+    @Test
+    fun `dismissed hides the card even when not done`() {
+        assertFalse(SetupState(hasScanner = false, onboardingDismissed = true).showOnboarding)
+    }
+
+    @Test
+    fun `the pill restores only when wanted, granted and not already running`() {
+        assertTrue(SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = true).shouldRestorePill)
+        assertFalse(SetupState(hasScanner = false, grants = Grants(overlay = false), pillEnabled = true).shouldRestorePill)
+        assertFalse(SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = false).shouldRestorePill)
+        assertFalse(
+            SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = true, pillRunning = true).shouldRestorePill,
+        )
+    }
+
+    @Test
+    fun `the scan switch is off without the Android grant`() {
+        assertFalse(SetupState(hasScanner = true, grants = Grants(scanner = false), scanEnabled = true).scanOn)
+        assertTrue(SetupState(hasScanner = true, grants = Grants(scanner = true), scanEnabled = true).scanOn)
+        assertFalse(SetupState(hasScanner = false, grants = Grants(scanner = true), scanEnabled = true).scanOn)
+    }
+
+    @Test
+    fun `notifications are a checklist item, not a pill blocker`() {
+        val state = SetupState(hasScanner = false, grants = Grants(overlay = true, notifications = false), pillEnabled = true)
+        assertTrue(state.shouldRestorePill)
+        assertFalse(state.setupDone)
+    }
+}

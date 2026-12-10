@@ -1,6 +1,8 @@
 package trade.scouter.app.sheet
 
 import android.app.Activity
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -33,15 +35,18 @@ open class SheetActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        val request = SheetRequest.from(intent)
         if (savedInstanceState == null) {
+            // Only a fresh launch may consume the pill's clipboard arm; a recreated sheet keeps its ViewModel.
+            val request = SheetRequest.from(intent, scouterApp::consumeClipboardScout)
             scouterApp.overlay.onSheetOpened()
             LabLog.log(
-                "Sheet opened: ${javaClass.simpleName} task=$taskId root=$isTaskRoot " +
-                    "source=${request.source} token=${request.token?.key ?: "none"}",
+                "Sheet opened: ${javaClass.simpleName} task=$taskId root=$isTaskRoot source=${request.source} " +
+                    "token=${request.token?.key ?: "none"} readClipboard=${request.readClipboard}",
             )
+            viewModel.start(request)
+        } else {
+            viewModel.start(SheetRequest.from(intent)) // no-op unless the process was recreated
         }
-        viewModel.start(request.token)
         val app = scouterApp
         val vm = viewModel
         val intelActions = IntelActions(
@@ -50,6 +55,7 @@ open class SheetActivity : ComponentActivity() {
             onTimeframe = vm::setTimeframe,
             onRetry = vm::retry,
             onOpen = vm::open,
+            onSearch = vm::search,
         )
         val swapActions = SwapActions(
             onSide = vm::setSide,
@@ -66,6 +72,7 @@ open class SheetActivity : ComponentActivity() {
         )
         setContent {
             ScouterTheme {
+                val request by vm.request.collectAsStateWithLifecycle()
                 val intel by vm.intel.collectAsStateWithLifecycle()
                 val swap by vm.swap.collectAsStateWithLifecycle()
                 val wallet by vm.walletAddress.collectAsStateWithLifecycle()
@@ -77,6 +84,29 @@ open class SheetActivity : ComponentActivity() {
                 SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
         }
+    }
+
+    /**
+     * Clipboard mode reads the clipboard here, once: Android only lets the app whose window has
+     * focus read it. Never in the background, never on a timer, never logged.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && viewModel.request.value.readClipboard) viewModel.onClipboard(readClipboardText())
+    }
+
+    private fun readClipboardText(): CharSequence? = try {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        val description = clipboard?.primaryClipDescription
+        // Skip anything the source app marked sensitive (passwords, OTPs; Android 13+).
+        if (description?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) {
+            null
+        } else {
+            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.take(MAX_SCOUT_TEXT)
+        }
+    } catch (e: SecurityException) { // no focus after all, or a restricted profile
+        LabLog.log("Clipboard read refused: ${e::class.simpleName}")
+        null
     }
 
     override fun onDestroy() {
@@ -96,5 +126,9 @@ open class SheetActivity : ComponentActivity() {
         ): Intent = Intent(context, activity)
             .putExtra(SheetRequest.EXTRA_QUERY, query)
             .putExtra(SheetRequest.EXTRA_SOURCE, source)
+
+        /** The pill with no fresh detection: the sheet scouts the clipboard. Arm it with [trade.scouter.app.ScouterApp.armClipboardScout]. */
+        fun clipboardIntent(context: Context, activity: Class<out Activity> = SheetActivity::class.java): Intent =
+            Intent(context, activity).putExtra(SheetRequest.EXTRA_SOURCE, SheetRequest.SOURCE_CLIPBOARD)
     }
 }

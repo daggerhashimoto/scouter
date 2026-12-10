@@ -1,5 +1,3 @@
 <resources>
     <string name="app_name">Scouter</string>
-    <string name="accessibility_service_label">Scouter token scanner</string>
-    <string name="accessibility_service_description">Scouter reads the text on screen in Telegram and X only, to spot $TICKERs and Solana token addresses. Matching happens on this phone: the text is checked and discarded right away, and is never stored or uploaded. Only the token it finds is used, to show you a pill you can tap.</string>
 </resources>

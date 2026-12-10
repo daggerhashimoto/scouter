@@ -22,6 +22,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * Matches `$TICKER`s and mint addresses in Telegram and X, on device. Node text is read into a
  * local buffer, run through [TokenExtractor], and dropped; only the matches leave this class.
  * The package allowlist lives in `res/xml/accessibility_service_config.xml`.
+ *
+ * Declared only in the scanner flavor's manifest (`src/scanner`): Play Protect blocks
+ * tap-installs of any APK that declares an accessibility service. The class stays in `main`
+ * so shared code can reference it; in the store flavor it is never bound.
  */
 class ScouterAccessibilityService : AccessibilityService() {
     private val gate = DetectionGate(SystemClock::elapsedRealtime)
@@ -48,7 +52,6 @@ class ScouterAccessibilityService : AccessibilityService() {
         scope.cancel()
         val app = scouterApp
         if (app.accessibilityService.value === this) app.accessibilityService.value = null
-        app.overlay.onAccessibilityServiceGone(this)
         LabLog.log("A11y service destroyed")
         super.onDestroy()
     }

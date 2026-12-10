@@ -14,23 +14,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -68,6 +74,7 @@ class IntelActions(
     val onTimeframe: (String) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpen: (Detected) -> Unit = {},
+    val onSearch: (String) -> Unit = {},
 )
 
 /** Sheet body: header, then picker or intel (chart, Scouter check, safety grid), then the swap form. */
@@ -83,12 +90,18 @@ fun SheetContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (request.token == null) {
-            Text("Nothing to scout", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "No \$TICKER or mint address found. Share a message that contains one.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextMuted,
-            )
+            when {
+                request.readClipboard -> Loading("Checking your clipboard…")
+                request.source == SheetRequest.SOURCE_CLIPBOARD -> ClipboardSearch(actions.onSearch)
+                else -> {
+                    Text("Nothing to scout", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "No \$TICKER or mint address found. Share a message that contains one.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMuted,
+                    )
+                }
+            }
             return@Column
         }
         Header(request, intel, actions)
@@ -107,6 +120,29 @@ fun SheetContent(
             }
         }
     }
+}
+
+/** Clipboard mode found nothing: say how the pill works, and offer a search box. */
+@Composable
+private fun ClipboardSearch(onSearch: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val submit = { if (input.isNotBlank()) onSearch(input) }
+    Text("Scout a token", style = MaterialTheme.typography.titleLarge)
+    Text(
+        "Copy a contract address or \$TICKER, then tap the pill.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = TextMuted,
+    )
+    OutlinedTextField(
+        value = input,
+        onValueChange = { input = it },
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text("\$TICKER or mint address") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { submit() }),
+    )
+    Button(onClick = submit, enabled = input.isNotBlank()) { Text("Scout") }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -405,6 +441,7 @@ private fun sourceLabel(source: String) = when (source) {
     SheetRequest.SOURCE_SANDBOX -> "Sandbox"
     SheetRequest.SOURCE_SHARE -> "Share sheet"
     SheetRequest.SOURCE_SEARCH -> "Search"
+    SheetRequest.SOURCE_CLIPBOARD -> "Clipboard"
     else -> source
 }
 

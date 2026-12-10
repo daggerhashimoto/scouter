@@ -29,6 +29,22 @@ android {
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
     }
 
+    // `store` has no accessibility service, so Play Protect lets judges tap-install it.
+    // `scanner` adds the Telegram/X scanner (adb install). Same applicationId and signing.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("store") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "HAS_SCANNER", "false")
+        }
+        create("scanner") {
+            dimension = "distribution"
+            versionNameSuffix = "-scanner"
+            buildConfigField("boolean", "HAS_SCANNER", "true")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

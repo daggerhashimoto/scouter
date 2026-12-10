@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.GlassCard
 import trade.scouter.app.ui.components.SectionLabel
@@ -128,14 +129,16 @@ private fun LabBody(
                 Buttons { OutlinedButton(onClick = actions.openOverlaySettings) { Text("Overlay permission") } }
                 Toggle("Pill running", overlayRunning, viewModel::setOverlay)
                 Toggle("Pill opens default-affinity sheet", state.defaultAffinitySheet, viewModel::setDefaultAffinitySheet)
-                Toggle("Use TYPE_ACCESSIBILITY_OVERLAY", state.accessibilityWindowType, viewModel::setAccessibilityWindowType)
             }
 
-            Section("5 · Accessibility spike") {
-                Buttons {
-                    OutlinedButton(onClick = actions.openAccessibilitySettings) { Text("Accessibility settings") }
-                    OutlinedButton(onClick = actions.openAppInfo) { Text("App info") }
-                    OutlinedButton(onClick = viewModel::dumpTrees) { Text("Dump trees") }
+            // The store flavor declares no accessibility service, so there is nothing to test.
+            if (BuildConfig.HAS_SCANNER) {
+                Section("5 · Accessibility spike") {
+                    Buttons {
+                        OutlinedButton(onClick = actions.openAccessibilitySettings) { Text("Accessibility settings") }
+                        OutlinedButton(onClick = actions.openAppInfo) { Text("App info") }
+                        OutlinedButton(onClick = viewModel::dumpTrees) { Text("Dump trees") }
+                    }
                 }
             }
         }
