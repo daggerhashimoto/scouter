@@ -18,6 +18,9 @@ sealed interface Detected {
     }
 }
 
+/** A detection and where it sits in the scanned text. */
+data class TokenMatch(val range: IntRange, val detected: Detected)
+
 /**
  * Finds `$TICKER` cashtags and Solana mint candidates in text, on-device only.
  * Pure Kotlin so it runs (and is tested) on the JVM.
@@ -33,16 +36,15 @@ object TokenExtractor {
     )
 
     /** Detections in order of first appearance, deduped by [Detected.key]. */
-    fun extract(text: CharSequence): List<Detected> {
-        val cashtags = cashtag.findAll(text).map { it.range.first to Detected.Cashtag(it.groupValues[1]) }
+    fun extract(text: CharSequence): List<Detected> = find(text).map { it.detected }.distinctBy { it.key }
+
+    /** Every match with its range in [text] (cashtag ranges include the `$`), in order, not deduped. */
+    fun find(text: CharSequence): List<TokenMatch> {
+        val cashtags = cashtag.findAll(text).map { TokenMatch(it.range, Detected.Cashtag(it.groupValues[1])) }
         val mints = mint.findAll(text)
             .filter { isAddress(it.value) }
-            .map { it.range.first to Detected.Mint(it.value) }
-        return (cashtags + mints)
-            .sortedBy { it.first }
-            .map { it.second }
-            .distinctBy { it.key }
-            .toList()
+            .map { TokenMatch(it.range, Detected.Mint(it.value)) }
+        return (cashtags + mints).sortedBy { it.range.first }.toList()
     }
 
     /** True when [candidate] is base58 for exactly 32 bytes. */

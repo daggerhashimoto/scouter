@@ -9,6 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
 import trade.scouter.app.ui.theme.ScouterTheme
@@ -20,6 +24,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
  * default-affinity variant used to compare task behavior on device.
  */
 open class SheetActivity : ComponentActivity() {
+
+    private val viewModel: SheetViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -35,9 +41,40 @@ open class SheetActivity : ComponentActivity() {
                     "source=${request.source} token=${request.token?.key ?: "none"}",
             )
         }
+        viewModel.start(request.token)
+        val app = scouterApp
+        val vm = viewModel
+        val intelActions = IntelActions(
+            onPick = vm::pick,
+            onShowPicker = vm::showPicker,
+            onTimeframe = vm::setTimeframe,
+            onRetry = vm::retry,
+            onOpen = vm::open,
+        )
+        val swapActions = SwapActions(
+            onSide = vm::setSide,
+            onQuoteAsset = vm::setQuoteAsset,
+            onPreset = vm::setPreset,
+            onCustomText = vm::setCustomText,
+            onSubmitCustom = vm::submitCustom,
+            onRequote = vm::quote,
+            onPaperFill = vm::paperFill,
+            onSeedVault = { vm.prepareSeedVault(this) },
+            onConfirm = { vm.confirmSeedVault(this) },
+            onCancelConfirm = vm::cancelConfirm,
+            onDismissReceipt = vm::dismissReceipt,
+        )
         setContent {
             ScouterTheme {
-                HalfSheet(onDismissed = ::finish) { SheetContent(request) }
+                val intel by vm.intel.collectAsStateWithLifecycle()
+                val swap by vm.swap.collectAsStateWithLifecycle()
+                val wallet by vm.walletAddress.collectAsStateWithLifecycle()
+                HalfSheet(onDismissed = ::finish) {
+                    SheetContent(request, intel, intelActions) {
+                        SwapSection(swap, intel.asset, wallet, swapActions)
+                    }
+                }
+                SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
         }
     }

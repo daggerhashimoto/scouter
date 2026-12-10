@@ -18,6 +18,8 @@ import trade.scouter.app.data.createHttpClient
 import trade.scouter.app.overlay.OverlayController
 import trade.scouter.app.scanner.Detection
 import trade.scouter.app.scanner.ScouterAccessibilityService
+import trade.scouter.app.swap.PaperFillStore
+import java.io.File
 
 /** App-scoped singletons. Everything is lazy: the base context isn't attached at construction. */
 class ScouterApp : Application() {
@@ -37,6 +39,9 @@ class ScouterApp : Application() {
     val httpClient by lazy { createHttpClient() }
     val api by lazy { ScouterApi(httpClient, BuildConfig.SCOUTER_API_BASE_URL) }
     val settings by lazy { SettingsStore(this) }
+
+    /** Simulated fills from the sheet's default Paper executor. */
+    val paperFills by lazy { PaperFillStore(File(filesDir, "paper_fills.json")) }
 
     /** Tokens the accessibility service matched on screen. Hot; nothing is replayed or persisted. */
     val detections = MutableSharedFlow<Detection>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)

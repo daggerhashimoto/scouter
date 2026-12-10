@@ -1,0 +1,360 @@
+package trade.scouter.app.sheet
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import trade.scouter.app.ScouterApp
+import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.ResolveResponse
+import trade.scouter.app.data.TokenHud
+import trade.scouter.app.data.Verification
+import trade.scouter.app.lab.LabLog
+import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.query
+import trade.scouter.app.swap.Asset
+import trade.scouter.app.swap.PaperExecutor
+import trade.scouter.app.swap.QuoteAsset
+import trade.scouter.app.swap.SeedVaultExecutor
+import trade.scouter.app.swap.Side
+import trade.scouter.app.swap.SwapErrors
+import trade.scouter.app.swap.SwapExecutor
+import trade.scouter.app.swap.SwapProblem
+import trade.scouter.app.swap.SwapReceipt
+import trade.scouter.app.swap.SwapTicket
+import trade.scouter.app.swap.TransactionSigner
+import trade.scouter.app.swap.parseUsd
+import trade.scouter.app.swap.planSwap
+import java.math.BigDecimal
+
+/** Intel half of the sheet: resolve → pick → token HUD. */
+data class IntelState(
+    val resolving: Boolean = false,
+    val resolve: ResolveResponse? = null,
+    /** Ambiguous ticker: the user picks from [resolve]'s candidates. */
+    val picking: Boolean = false,
+    val selected: Candidate? = null,
+    val mint: String? = null,
+    val hud: TokenHud? = null,
+    val loading: Boolean = false,
+    val timeframe: String = DEFAULT_TIMEFRAME,
+    val error: String? = null,
+) {
+    val isCopycat: Boolean get() = selected?.scouterCheck == Verification.COPYCAT
+
+    /** The scouted token as a swap side; null until symbol and decimals are known. */
+    val asset: Asset?
+        get() {
+            val mint = mint ?: return null
+            val symbol = displaySymbol(hud?.symbol ?: selected?.symbol) ?: return null
+            val decimals = hud?.decimals ?: selected?.decimals ?: return null
+            return Asset(mint, symbol, decimals)
+        }
+
+    val priceUsd: Double? get() = hud?.priceUsd ?: selected?.priceUsd
+}
+
+data class SwapUiState(
+    val side: Side = Side.BUY,
+    val quoteAsset: QuoteAsset = QuoteAsset.SOL,
+    val usd: BigDecimal? = null,
+    val customText: String = "",
+    val quotePrices: Map<String, Double?> = emptyMap(),
+    val quoting: Boolean = false,
+    val ticket: SwapTicket? = null,
+    val problem: SwapProblem? = null,
+    /** Hint when a quote can't be built at all (missing price or decimals). */
+    val unavailable: String? = null,
+    /** A Seed Vault order prepared with the wallet as taker, awaiting the user's confirm. */
+    val confirming: SwapTicket? = null,
+    val filling: Boolean = false,
+    val receipt: SwapReceipt? = null,
+)
+
+class SheetViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as ScouterApp
+    private val api = app.api
+    private val seekerConnect = app.seekerConnect
+
+    private val _intel = MutableStateFlow(IntelState())
+    val intel: StateFlow<IntelState> = _intel.asStateFlow()
+
+    private val _swap = MutableStateFlow(SwapUiState())
+    val swap: StateFlow<SwapUiState> = _swap.asStateFlow()
+
+    /** Connected wallet address; null means only Paper fill is offered. */
+    val walletAddress: StateFlow<String?> = seekerConnect.authorization
+        .map { it?.accounts?.firstOrNull()?.address }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var started = false
+    private var lastToken: Detected? = null
+    private var intelJob: Job? = null
+    private var quoteJob: Job? = null
+
+    init {
+        // The sheet can open from the share sheet without MainActivity ever running.
+        viewModelScope.launch { runCatching { seekerConnect.restore() } }
+    }
+
+    /** Starts once per ViewModel; a recreated activity keeps the loaded state. */
+    fun start(token: Detected?) {
+        if (started || token == null) return
+        started = true
+        open(token)
+    }
+
+    /** Resolves [token] from scratch, e.g. "See the verified token" from a copycat. */
+    fun open(token: Detected) {
+        lastToken = token
+        intelJob?.cancel()
+        quoteJob?.cancel()
+        _intel.value = IntelState(resolving = true)
+        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        intelJob = viewModelScope.launch {
+            val resolve = try {
+                api.resolve(token.query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Sheet resolve", e)
+                // A mint can still be scouted without Jupiter's view of it.
+                if (token is Detected.Mint) {
+                    loadToken(token.address, candidate = null)
+                } else {
+                    _intel.update { it.copy(resolving = false, error = loadErrorMessage(e)) }
+                }
+                return@launch
+            }
+            val pick = autoPick(resolve, token)
+            _intel.update { it.copy(resolving = false, resolve = resolve, picking = pick == null && token !is Detected.Mint) }
+            when {
+                pick != null -> loadToken(pick.mint, pick)
+                token is Detected.Mint -> loadToken(token.address, candidate = null)
+                resolve.candidates.isEmpty() -> _intel.update { it.copy(error = "No token found for ${token.query}.") }
+            }
+        }
+    }
+
+    fun pick(candidate: Candidate) {
+        intelJob?.cancel()
+        intelJob = viewModelScope.launch { loadToken(candidate.mint, candidate) }
+    }
+
+    /** Back to the candidate list from a picked token. */
+    fun showPicker() {
+        intelJob?.cancel()
+        quoteJob?.cancel()
+        _intel.update { it.copy(picking = true, selected = null, mint = null, hud = null, loading = false, error = null) }
+        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+    }
+
+    fun setTimeframe(timeframe: String) {
+        val mint = _intel.value.mint ?: return
+        if (timeframe == _intel.value.timeframe && _intel.value.hud != null) return
+        _intel.update { it.copy(timeframe = timeframe) }
+        intelJob?.cancel()
+        intelJob = viewModelScope.launch { loadToken(mint, _intel.value.selected) }
+    }
+
+    fun retry() {
+        val state = _intel.value
+        val mint = state.mint
+        if (mint != null) {
+            intelJob?.cancel()
+            intelJob = viewModelScope.launch { loadToken(mint, state.selected) }
+        } else {
+            lastToken?.let(::open)
+        }
+    }
+
+    private suspend fun loadToken(mint: String, candidate: Candidate?) {
+        val sameToken = _intel.value.mint == mint
+        _intel.update {
+            it.copy(
+                picking = false,
+                selected = candidate,
+                mint = mint,
+                hud = if (sameToken) it.hud else null,
+                loading = true,
+                error = null,
+            )
+        }
+        if (!sameToken) _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        if (_swap.value.quotePrices.isEmpty()) viewModelScope.launch { loadQuotePrices() }
+        try {
+            val hud = api.token(mint, _intel.value.timeframe)
+            _intel.update { it.copy(hud = hud, loading = false) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LabLog.error("Sheet token", e)
+            _intel.update { it.copy(loading = false, error = loadErrorMessage(e)) }
+        }
+    }
+
+    private suspend fun loadQuotePrices() {
+        try {
+            val prices = api.prices(QuoteAsset.entries.map { it.mint })
+            _swap.update { s -> s.copy(quotePrices = prices.prices.mapValues { it.value.usd }) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LabLog.error("Sheet prices", e)
+        }
+    }
+
+    // --- Swap form ---
+
+    fun setSide(side: Side) = updateForm { it.copy(side = side) }
+
+    fun setQuoteAsset(asset: QuoteAsset) = updateForm { it.copy(quoteAsset = asset) }
+
+    fun setPreset(usd: BigDecimal) = updateForm { it.copy(usd = usd, customText = "") }
+
+    fun setCustomText(text: String) {
+        _swap.update { it.copy(customText = text.take(MAX_CUSTOM_CHARS)) }
+    }
+
+    fun submitCustom() {
+        val usd = parseUsd(_swap.value.customText)
+        if (usd == null) {
+            _swap.update { it.copy(unavailable = "Enter an amount from $0.01 to $10,000.", ticket = null) }
+            return
+        }
+        updateForm { it.copy(usd = usd) }
+    }
+
+    /** Any form change invalidates the quote and fetches a new one when an amount is set. */
+    private fun updateForm(change: (SwapUiState) -> SwapUiState) {
+        _swap.update { change(it).copy(ticket = null, problem = null, unavailable = null, receipt = null, confirming = null) }
+        quote()
+    }
+
+    fun quote() {
+        val form = _swap.value
+        val usd = form.usd ?: return
+        val intel = _intel.value
+        val token = intel.asset
+        if (token == null) {
+            _swap.update { it.copy(unavailable = "Token details are still loading.") }
+            return
+        }
+        val quoteAsset = if (token.mint == form.quoteAsset.mint) QuoteAsset.entries.first { it.mint != token.mint } else form.quoteAsset
+        if (quoteAsset != form.quoteAsset) _swap.update { it.copy(quoteAsset = quoteAsset) }
+
+        quoteJob?.cancel()
+        quoteJob = viewModelScope.launch {
+            _swap.update { it.copy(quoting = true, ticket = null, problem = null, unavailable = null) }
+            if (_swap.value.quotePrices[quoteAsset.mint] == null) loadQuotePrices()
+            val leg = planSwap(form.side, token, intel.priceUsd, quoteAsset, _swap.value.quotePrices[quoteAsset.mint], usd)
+            if (leg == null) {
+                val missing = if (form.side == Side.SELL) "${token.symbol} price" else "${quoteAsset.asset.symbol} price"
+                _swap.update { it.copy(quoting = false, unavailable = "Can't size this trade: $missing unavailable.") }
+                return@launch
+            }
+            try {
+                val order = api.swapOrder(leg.input.mint, leg.output.mint, leg.amount)
+                val ticket = SwapTicket(form.side, token, leg.input, leg.output, usd, intel.priceUsd, order)
+                val problem = if (ticket.outAmount == null || ticket.outAmount?.signum() == 0) SwapErrors.forOrderError(order.errorCodeInt) else null
+                _swap.update { it.copy(quoting = false, ticket = ticket.takeIf { problem == null }, problem = problem) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Sheet quote", e)
+                _swap.update { it.copy(quoting = false, problem = SwapErrors.forThrowable(e)) }
+            }
+        }
+    }
+
+    /** Default path: record the quote as a simulated fill. Needs no wallet. */
+    fun paperFill() {
+        val ticket = _swap.value.ticket ?: return
+        val executor = PaperExecutor(app.paperFills)
+        viewModelScope.launch { fill(executor, ticket) }
+    }
+
+    /** Step 1 of Seed Vault: fetch the order with the wallet as taker and show it for confirmation. */
+    fun prepareSeedVault(host: ComponentActivity) {
+        val ticket = _swap.value.ticket ?: return
+        val executor = seedVaultExecutor(host) ?: return
+        host.lifecycleScope.launch {
+            _swap.update { it.copy(filling = true, problem = null) }
+            try {
+                val prepared = executor.prepare(ticket)
+                _swap.update { it.copy(filling = false, confirming = prepared) }
+            } catch (e: CancellationException) {
+                _swap.update { it.copy(filling = false) }
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Seed Vault prepare", e)
+                failed(e)
+            }
+        }
+    }
+
+    /** Step 2 of Seed Vault: the user confirmed the exact amounts; sign and submit. */
+    fun confirmSeedVault(host: ComponentActivity) {
+        val ticket = _swap.value.confirming ?: return
+        val executor = seedVaultExecutor(host) ?: return
+        _swap.update { it.copy(confirming = null) }
+        // Wallet calls run in the host's scope, as Seeker Connect expects.
+        host.lifecycleScope.launch { fill(executor, ticket) }
+    }
+
+    fun cancelConfirm() {
+        _swap.update { it.copy(confirming = null) }
+    }
+
+    fun dismissReceipt() {
+        _swap.update { it.copy(receipt = null) }
+    }
+
+    private fun seedVaultExecutor(host: ComponentActivity): SwapExecutor? {
+        val taker = walletAddress.value ?: return null
+        val signer = TransactionSigner { unsigned -> seekerConnect.signTransactions(host, listOf(unsigned)).single() }
+        return SeedVaultExecutor(api, taker, signer)
+    }
+
+    private suspend fun fill(executor: SwapExecutor, ticket: SwapTicket) {
+        _swap.update { it.copy(filling = true, problem = null) }
+        try {
+            val receipt = executor.execute(ticket)
+            LabLog.log("Fill ok: paper=${receipt.paper} in=${receipt.inAmount} out=${receipt.outAmount} sig=${receipt.signature}")
+            _swap.update { it.copy(filling = false, receipt = receipt, ticket = null) }
+        } catch (e: CancellationException) {
+            _swap.update { it.copy(filling = false) }
+            throw e
+        } catch (e: Exception) {
+            LabLog.error("Fill (paper=${executor.isPaper})", e)
+            failed(e)
+        }
+    }
+
+    /** A stale quote can't be filled again, so "price moved" drops it and offers a new one. */
+    private fun failed(e: Throwable) {
+        val problem = SwapErrors.forThrowable(e)
+        _swap.update {
+            it.copy(filling = false, problem = problem, ticket = it.ticket.takeIf { problem != SwapProblem.PRICE_MOVED })
+        }
+    }
+
+    companion object {
+        val TIMEFRAMES = listOf("15m", "1h", "4h", "1d")
+        private const val MAX_CUSTOM_CHARS = 10
+    }
+}
+
+private const val DEFAULT_TIMEFRAME = "1h"

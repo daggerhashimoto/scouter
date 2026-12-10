@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -15,6 +16,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import trade.scouter.app.BuildConfig
@@ -24,6 +26,7 @@ val ScouterJson = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
     isLenient = true
+    coerceInputValues = true // an unknown enum value or a null for a defaulted field falls back to the default
 }
 
 fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
@@ -36,25 +39,70 @@ fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
     defaultRequest { header(HttpHeaders.UserAgent, "Scouter-Android/${BuildConfig.VERSION_NAME}") }
 }
 
+/**
+ * A non-2xx Worker answer, decoded from its `{ "error": { "code", "message" } }` body.
+ * [code] is the Worker's code (`BAD_REQUEST`, `RATE_LIMITED`, `UPSTREAM_JUPITER_REJECTED`, ...),
+ * or `HTTP_<status>` when the body isn't the documented shape.
+ */
+class WorkerException(val status: Int, val code: String, message: String) : Exception("$status $code: $message")
+
 /** Client for the Scouter Cloudflare Worker, which holds every upstream API key. */
 class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
 
     /** Raw `/v1/health` body, for connectivity checks. */
     suspend fun health(): String = client.get("$baseUrl/v1/health").bodyAsText()
 
-    /** Jupiter swap order (quote + unsigned tx when [taker] is set) plus the Worker's fair-price check. */
-    suspend fun swapOrder(inputMint: String, outputMint: String, amount: BigInteger, taker: String): SwapOrder =
+    /** Ranks candidates for a `$TICKER` (the `$` is optional and dropped here) or a mint. */
+    suspend fun resolve(query: String): ResolveResponse = call {
+        client.get("$baseUrl/v1/resolve") { parameter("q", query.removePrefix("$")) }.body()
+    }
+
+    /** HUD payload for one token; [timeframe] is one of `5m`, `15m`, `1h`, `4h`, `1d`. */
+    suspend fun token(mint: String, timeframe: String? = null): TokenHud = call {
+        client.get("$baseUrl/v1/token/${mint.encodeURLPathPart()}") { parameter("tf", timeframe) }.body()
+    }
+
+    /** USD spot prices for 1–30 mints. */
+    suspend fun prices(mints: Collection<String>): PricesResponse = call {
+        client.get("$baseUrl/v1/prices") { parameter("mints", mints.distinct().joinToString(",")) }.body()
+    }
+
+    /**
+     * Jupiter swap order plus the Worker's fair-price check. Without [taker] it is a quote only
+     * (`transaction` is null); with it, the order carries the unsigned transaction to sign.
+     */
+    suspend fun swapOrder(inputMint: String, outputMint: String, amount: BigInteger, taker: String? = null): SwapOrder = call {
         client.get("$baseUrl/v1/swap/order") {
             parameter("inputMint", inputMint)
             parameter("outputMint", outputMint)
             parameter("amount", amount.toString())
-            parameter("taker", taker)
+            parameter("taker", taker) // a null value adds no parameter
         }.body()
+    }
 
     /** Submits a wallet-signed order transaction through Jupiter `/execute`. */
-    suspend fun swapExecute(signedTransaction: String, requestId: String): SwapExecution =
+    suspend fun swapExecute(signedTransaction: String, requestId: String): SwapExecution = call {
         client.post("$baseUrl/v1/swap/execute") {
             contentType(ContentType.Application.Json)
             setBody(SwapExecuteRequest(signedTransaction, requestId))
         }.body()
+    }
+
+    private suspend fun <T> call(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ResponseException) {
+        throw e.toWorkerException()
+    }
+}
+
+private suspend fun ResponseException.toWorkerException(): WorkerException {
+    val status = response.status.value
+    val text = runCatching { response.bodyAsText() }.getOrDefault("")
+    return parseWorkerError(status, text)
+}
+
+/** Decodes a Worker error body; falls back to `HTTP_<status>` for anything else (e.g. a Cloudflare page). */
+fun parseWorkerError(status: Int, body: String): WorkerException {
+    val detail = runCatching { ScouterJson.decodeFromString<ApiErrorBody>(body).error }.getOrNull()
+    return WorkerException(status, detail?.code ?: "HTTP_$status", detail?.message ?: "")
 }
