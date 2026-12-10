@@ -1,9 +1,9 @@
 # Scouter Worker API (v1)
 
-Base URL: `https://scouter-api.<subdomain>.workers.dev` (filled in after the first deploy; the
-deploy was blocked on 10 Dec by an unverified Cloudflare account email). The examples below are
-real responses captured on 2026-12-10 from the same code running under `wrangler dev` in
-**public** mode (GeckoTerminal + live Jupiter), trimmed where marked.
+Base URL: `https://scouter-api.cagindonmez.workers.dev` (deployed 2026-12-10, **analyst** mode).
+The examples below are real responses captured on 2026-12-10 from the same code running under
+`wrangler dev` in **public** mode (GeckoTerminal + live Jupiter), trimmed where marked. In analyst
+mode `topHolders` is an array instead of null.
 
 All responses are JSON (`content-type: application/json`). Every response carries the header
 `x-scouter-mode: public|analyst`. Data routes also send `x-scouter-cache: MISS|HIT-MEM|HIT-EDGE|STALE`

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke-test every Scouter Worker route.
-#   scripts/smoke.sh https://scouter-api.<subdomain>.workers.dev
+#   scripts/smoke.sh https://scouter-api.cagindonmez.workers.dev
 #   scripts/smoke.sh http://127.0.0.1:8787
 # Needs curl + jq. Pauses between upstream-backed calls: the Jupiter key allows ~10 req per window
 # and GeckoTerminal's public tier (no CoinGecko key) 429s after a handful of quick calls.

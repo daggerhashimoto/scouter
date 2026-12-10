@@ -46,7 +46,7 @@ npm run dev:local    # wrangler dev (local; fine for public mode: GeckoTerminal 
 ```sh
 npm test             # vitest in the Workers runtime; all upstream fetches are stubbed from test/fixtures
 npm run typecheck
-../scripts/smoke.sh https://scouter-api.<subdomain>.workers.dev   # live check of every route
+../scripts/smoke.sh https://scouter-api.cagindonmez.workers.dev   # live check of every route
 ```
 
 Tests override `JUPITER_API_KEY` with a dummy and turn caching off (`SCOUTER_CACHE=off`), so

@@ -12,7 +12,7 @@ val localProperties = Properties().apply {
 }
 val scouterApiBaseUrl: String = providers.gradleProperty("scouterApiBaseUrl").orNull
     ?: localProperties.getProperty("scouterApiBaseUrl")
-    ?: "https://scouter-api.invalid"
+    ?: "https://scouter-api.cagindonmez.workers.dev"
 
 android {
     namespace = "trade.scouter.app"

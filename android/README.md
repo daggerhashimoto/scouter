@@ -18,7 +18,7 @@ The app reaches every API through the Scouter Cloudflare Worker. Its base URL be
 
 1. `-PscouterApiBaseUrl=https://…` on the Gradle command line
 2. `scouterApiBaseUrl=https://…` in `android/local.properties` (git-ignored)
-3. the default `https://scouter-api.invalid`, which always fails
+3. the default `https://scouter-api.cagindonmez.workers.dev` (the deployed Worker)
 
 Write it without a trailing slash. Settings shows the URL the build was made with.
 
