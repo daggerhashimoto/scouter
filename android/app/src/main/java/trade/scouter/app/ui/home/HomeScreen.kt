@@ -1,15 +1,21 @@
 package trade.scouter.app.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,19 +24,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import trade.scouter.app.WalletUiState
-import trade.scouter.app.ui.components.GlassCard
-import trade.scouter.app.ui.components.ScreenColumn
-import trade.scouter.app.ui.components.SectionLabel
+import trade.scouter.app.ui.components.ArrowGlyph
+import trade.scouter.app.ui.components.GlassPanel
+import trade.scouter.app.ui.components.GlassScreen
+import trade.scouter.app.ui.components.GlassSwitch
+import trade.scouter.app.ui.components.PillMark
+import trade.scouter.app.ui.components.PrimaryCta
+import trade.scouter.app.ui.components.SmallGlassButton
+import trade.scouter.app.ui.components.TagBadge
+import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.theme.AppType
+import trade.scouter.app.ui.theme.GlassTone
+import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.Mint
-import trade.scouter.app.ui.theme.Mono
+import trade.scouter.app.ui.theme.OnMint
 import trade.scouter.app.ui.theme.ScouterTheme
+import trade.scouter.app.ui.theme.SurfaceRaised
+import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
+import trade.scouter.app.ui.theme.TextPrimary
+import trade.scouter.app.ui.theme.TextSecondary
 
 @Composable
 fun HomeScreen(
@@ -43,11 +69,58 @@ fun HomeScreen(
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ScreenColumn("Scouter", modifier) {
-        if (setup.showOnboarding) SetupCard(setup, setupActions)
-        WalletCard(wallet, onConnect, onSignIn, onDisconnect)
+    GlassScreen(modifier) {
+        Header()
+        val gap = Modifier.height(14.dp)
+        if (setup.showOnboarding) {
+            SetupCard(setup, setupActions)
+            Spacer(gap)
+        }
+        PillCard(setup, setupActions)
+        Spacer(gap)
         SearchCard(onSearch)
+        Spacer(gap)
+        WalletCard(wallet, onConnect, onSignIn, onDisconnect)
     }
+}
+
+@Composable
+private fun Header() {
+    Column(Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 24.dp)) {
+        Text("Scouter", style = AppType.Wordmark, color = TextPrimary)
+        Spacer(Modifier.height(8.dp))
+        Text("Check any token you see in a chat before you trade it.", style = AppType.Lede, color = TextMuted)
+    }
+}
+
+/** The pill's live state with its switch. Toggles show what is running, never a blocked wish. */
+@Composable
+private fun PillCard(setup: SetupState, actions: SetupActions) {
+    val on = setup.pillOn
+    GlassPanel(tone = if (on) GlassTone.Verified else GlassTone.Neutral) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PillMark(on)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pill", style = AppType.CardTitle, color = TextPrimary)
+                    Spacer(Modifier.width(8.dp))
+                    TagBadge(if (on) "On" else "Off", if (on) Mint else TextMuted)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(pillBody(setup), style = AppType.Body, color = TextMuted)
+            }
+            Spacer(Modifier.width(12.dp))
+            GlassSwitch(checked = on, onCheckedChange = { actions.requestPill(setup, it) })
+        }
+    }
+}
+
+private fun pillBody(setup: SetupState): String = when {
+    !setup.grants.overlay -> "Needs permission to display over other apps."
+    setup.pillOn && setup.hasScanner -> "On the screen edge. It lights up when a chat names a token."
+    setup.pillOn -> "On the screen edge. Copy a CA or \$TICKER, then tap it."
+    else -> "An edge tab over other apps. Tap it to scout a token."
 }
 
 @Composable
@@ -57,59 +130,104 @@ fun WalletCard(
     onSignIn: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    GlassCard {
-        SectionLabel("Wallet")
-        if (state.address == null) {
-            Text(
-                "Connect your Seeker wallet to sign in and swap.",
-                modifier = Modifier.padding(vertical = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextMuted,
-            )
-            SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(state.address.shortAddress(), style = Mono.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
-                Text(
-                    if (state.signedIn) "Signed in" else "Connected",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (state.signedIn) Mint else TextMuted,
-                )
+    GlassPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Wallet", style = AppType.CardTitle, color = TextPrimary)
+            Spacer(Modifier.width(8.dp))
+            when {
+                state.address == null -> TagBadge("Not connected", TextMuted)
+                state.signedIn -> TagBadge("Signed in", Mint)
+                else -> TagBadge("Connected", TextSecondary)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!state.signedIn) {
-                    Button(onClick = onSignIn, enabled = !state.isLoading) { Text("Sign in with Solana") }
+        }
+        if (state.address == null) {
+            Spacer(Modifier.height(4.dp))
+            Text("Connect your Seeker wallet to sign in and swap.", style = AppType.Body, color = TextMuted)
+            Spacer(Modifier.height(16.dp))
+            SeekerConnectButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading)
+        } else {
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AddressMark(state.address)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(state.address.shortAddress(), style = AppType.Symbol, color = TextPrimary, maxLines = 1)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        if (state.signedIn) "Signed in with Solana" else "Seeker wallet",
+                        style = HudType.Label,
+                        color = TextMuted,
+                        maxLines = 1,
+                    )
                 }
-                OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) { Text("Disconnect") }
+                Spacer(Modifier.width(8.dp))
+                SmallGlassButton("Disconnect", onDisconnect, enabled = !state.isLoading)
+            }
+            if (!state.signedIn) {
+                Spacer(Modifier.height(16.dp))
+                PrimaryCta("Sign in with Solana", onSignIn, enabled = !state.isLoading)
             }
         }
         state.message?.let {
-            Text(it, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+            Text(it, Modifier.padding(top = 12.dp), style = AppType.Body, color = TextSecondary)
         }
+    }
+}
+
+/** A neutral monogram for the connected address. */
+@Composable
+private fun AddressMark(address: String) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(SurfaceRaised)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(address.take(2), style = HudType.ValueStrong, color = TextSecondary)
     }
 }
 
 @Composable
 private fun SearchCard(onSearch: (String) -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
-    val submit = { if (input.isNotBlank()) onSearch(input.trim()) }
-    GlassCard {
-        SectionLabel("Scout a token")
-        OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            placeholder = { Text("\$TICKER or mint address") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
-        )
-        Button(onClick = submit, enabled = input.isNotBlank(), modifier = Modifier.padding(top = 12.dp)) {
-            Text("Scout")
+    val ready = input.isNotBlank()
+    val submit = { if (ready) onSearch(input.trim()) }
+    GlassPanel {
+        Text("Scout a token", style = AppType.CardTitle, color = TextPrimary)
+        Spacer(Modifier.height(4.dp))
+        Text("Paste a contract address or type a \$TICKER.", style = AppType.Body, color = TextMuted)
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().height(54.dp).glassInset(CircleShape).padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (input.isEmpty()) Text("\$TICKER or mint address", style = AppType.Body.copy(fontSize = HudType.Cta.fontSize), color = TextFaint)
+                BasicTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = AppType.Body.copy(fontSize = HudType.Cta.fontSize, color = TextPrimary),
+                    cursorBrush = SolidColor(Mint),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(if (ready) Mint else Color.White.copy(alpha = 0.06f))
+                    .clickable(enabled = ready, role = Role.Button, onClick = submit)
+                    .semantics { contentDescription = "Scout" },
+                contentAlignment = Alignment.Center,
+            ) {
+                ArrowGlyph(if (ready) OnMint else TextFaint, Modifier.size(width = 15.dp, height = 12.dp))
+            }
         }
     }
 }

@@ -17,6 +17,13 @@
             android:label="Scouter design backdrop"
             android:launchMode="singleTop" />
 
+        <!-- Design fixtures: the tab screens with made-up state, for screenshots. Exported (debug
+             builds only) so adb can pick the screen with an extra. -->
+        <activity
+            android:name=".lab.ScreenFixtureActivity"
+            android:exported="true"
+            android:label="Scouter screen fixtures" />
+
         <!-- Same sheet with the DEFAULT taskAffinity, to compare task routing on device. -->
         <activity
             android:name=".sheet.DefaultAffinitySheetActivity"

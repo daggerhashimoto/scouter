@@ -50,4 +50,11 @@ class SandboxHighlightTest {
             assertNotNull("no mint for ${it.detected.key}", it.detected.sandboxMint())
         }
     }
+
+    @Test
+    fun `every tile is priced and the copycat tile is the planted fake`() {
+        SANDBOX_TOKENS.forEach { assertTrue("no price for ${it.symbol}", it.mint in SANDBOX_MINTS.values) }
+        assertEquals(listOf(FAKE_TSLAX_MINT), SANDBOX_TOKENS.filter { it.group == SandboxGroup.COPYCAT }.map { it.mint })
+        assertTrue(SANDBOX_TOKENS.filter { it.group == SandboxGroup.COPYCAT }.all { it.query == FAKE_TSLAX_MINT })
+    }
 }

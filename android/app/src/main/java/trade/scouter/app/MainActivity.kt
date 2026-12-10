@@ -14,23 +14,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -39,25 +31,23 @@ import trade.scouter.app.lab.LabLog
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
 import trade.scouter.app.sheet.searchQuery
+import trade.scouter.app.ui.components.GlassNavBar
+import trade.scouter.app.ui.components.NavGlyph
+import trade.scouter.app.ui.components.NavItem
+import trade.scouter.app.ui.components.obsidianBackdrop
 import trade.scouter.app.ui.home.HomeScreen
 import trade.scouter.app.ui.home.SetupActions
 import trade.scouter.app.ui.home.SetupViewModel
 import trade.scouter.app.ui.sandbox.SandboxScreen
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedScreen
-import trade.scouter.app.ui.theme.Hairline
-import trade.scouter.app.ui.theme.Mint
-import trade.scouter.app.ui.theme.Obsidian
 import trade.scouter.app.ui.theme.ScouterTheme
-import trade.scouter.app.ui.theme.Surface
-import trade.scouter.app.ui.theme.SurfaceRaised
-import trade.scouter.app.ui.theme.TextMuted
 
-private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
-    Home("Home", R.drawable.ic_tab_home),
-    Sandbox("Sandbox", R.drawable.ic_tab_sandbox),
-    Spotted("Spotted", R.drawable.ic_tab_spotted),
-    Settings("Settings", R.drawable.ic_tab_settings),
+internal enum class Tab(val label: String, val glyph: NavGlyph) {
+    Home("Home", NavGlyph.Home),
+    Sandbox("Sandbox", NavGlyph.Sandbox),
+    Spotted("Spotted", NavGlyph.Spotted),
+    Settings("Settings", NavGlyph.Settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -86,11 +76,7 @@ class MainActivity : ComponentActivity() {
                 val setupState by setup.state.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Home) }
 
-                Scaffold(
-                    containerColor = Obsidian,
-                    bottomBar = { BottomBar(tab, onSelect = { tab = it }) },
-                ) { innerPadding ->
-                    val modifier = Modifier.padding(innerPadding)
+                ScouterFrame(tab, onSelect = { tab = it }) { modifier ->
                     when (tab) {
                         Tab.Home -> HomeScreen(
                             setup = setupState,
@@ -109,6 +95,7 @@ class MainActivity : ComponentActivity() {
                         Tab.Spotted -> SpottedScreen(
                             onOpen = { openSheet(it, SheetRequest.SOURCE_SPOTTED) },
                             modifier = modifier,
+                            onOpenSandbox = { tab = Tab.Sandbox },
                         )
                         Tab.Settings -> SettingsScreen(
                             setup = setupState,
@@ -174,26 +161,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** The tab chrome: obsidian backdrop and the glass tab bar. Debug fixtures reuse it for screenshots. */
 @Composable
-private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
-    Column {
-        HorizontalDivider(color = Hairline)
-        NavigationBar(containerColor = Surface) {
-            Tab.entries.forEach { tab ->
-                NavigationBarItem(
-                    selected = tab == selected,
-                    onClick = { onSelect(tab) },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(tab.label) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Mint,
-                        selectedTextColor = Mint,
-                        indicatorColor = SurfaceRaised,
-                        unselectedIconColor = TextMuted,
-                        unselectedTextColor = TextMuted,
-                    ),
-                )
-            }
-        }
+internal fun ScouterFrame(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable (Modifier) -> Unit) {
+    Scaffold(
+        modifier = Modifier.obsidianBackdrop(),
+        containerColor = ComposeColor.Transparent,
+        bottomBar = {
+            GlassNavBar(
+                items = Tab.entries.map { NavItem(it.label, it.glyph) },
+                selected = selected.ordinal,
+                onSelect = { onSelect(Tab.entries[it]) },
+            )
+        },
+    ) { innerPadding ->
+        content(Modifier.padding(innerPadding))
     }
 }

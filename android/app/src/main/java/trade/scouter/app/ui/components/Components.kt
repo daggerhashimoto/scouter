@@ -1,38 +1,28 @@
 package trade.scouter.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import trade.scouter.app.ui.theme.Hairline
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.TextMuted
 
-val CardShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(18.dp)
 
-/** Surface card with the hairline border used across the app. */
+/** A neutral glass card (the Lab's sections); the tabs use [GlassPanel]. */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Hairline),
-    ) {
-        Column(Modifier.padding(16.dp), content = content)
-    }
+    GlassPanel(modifier, shape = CardShape, padding = PaddingValues(16.dp), content = content)
 }
 
 /** Scrollable tab body with a title. */

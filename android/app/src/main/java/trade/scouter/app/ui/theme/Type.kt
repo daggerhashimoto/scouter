@@ -76,3 +76,33 @@ object HudType {
 
     val Cta = inter(15f, 20f, FontWeight.SemiBold, 0f).copy(fontFeatureSettings = "tnum")
 }
+
+/** The in-app tabs: the same Inter scale as [HudType], with a few larger steps. Every style is tabular. */
+object AppType {
+    /** "Scouter" on Home. */
+    val Wordmark = inter(38f, 42f, FontWeight.SemiBold, -1.2f).copy(fontFeatureSettings = "tnum")
+
+    /** Tab titles: Sandbox, Spotted, Settings. */
+    val ScreenTitle = inter(30f, 36f, FontWeight.SemiBold, -0.8f).copy(fontFeatureSettings = "tnum")
+
+    /** The one line under a title. */
+    val Lede = inter(15f, 21f, FontWeight.Normal, -0.05f).copy(fontFeatureSettings = "tnum")
+
+    val CardTitle = inter(16f, 21f, FontWeight.SemiBold, -0.15f).copy(fontFeatureSettings = "tnum")
+    val Body = inter(14f, 19f, FontWeight.Normal).copy(fontFeatureSettings = "tnum")
+    val BodyStrong = inter(14f, 19f, FontWeight.Medium).copy(fontFeatureSettings = "tnum")
+
+    /** Small uppercase group labels above glass groups. */
+    val Group = inter(11f, 14f, FontWeight.SemiBold, 1.1f).copy(fontFeatureSettings = "tnum")
+
+    /** Token symbols in rows. */
+    val Symbol = inter(16f, 20f, FontWeight.SemiBold, -0.1f).copy(fontFeatureSettings = "tnum")
+
+    /** The big "% since spotted". */
+    val BigChange = inter(20f, 24f, FontWeight.SemiBold, -0.4f).copy(fontFeatureSettings = "tnum")
+
+    val Caption = inter(11f, 14f, FontWeight.Medium, 0.3f).copy(fontFeatureSettings = "tnum")
+
+    /** Tab bar labels. */
+    val Nav = inter(11f, 14f, FontWeight.Medium, 0.2f).copy(fontFeatureSettings = "tnum")
+}

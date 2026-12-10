@@ -64,3 +64,33 @@ val MOCK_FEED: List<MockMessage> = listOf(
     MockMessage("Airdrop Alpha", "airdropalpha_", "34m", "Official Tesla token is live. Grab it early:\n$FAKE_TSLAX_MINT"),
     MockMessage("Degen Diary", "degendiary", "1h", "\$NVDAx and \$FWOG in the same bag. balance."),
 )
+
+/** How the Sandbox groups its tokens. */
+enum class SandboxGroup { VERIFIED, COPYCAT, XSTOCKS }
+
+/**
+ * A Sandbox tile. [query] is what a tap sends to the HUD, exactly like a tap on a highlighted token
+ * in the mock chat: cashtags for the real tokens, the address for the planted fake. [icon] is the
+ * logo the Worker's `/v1/resolve` returned for the mint (Jupiter's token CDN, checked 2026-12-11);
+ * the HUD still resolves everything live.
+ */
+data class SandboxToken(
+    val symbol: String,
+    val name: String,
+    val mint: String,
+    val query: String,
+    val group: SandboxGroup,
+    val icon: String? = null,
+)
+
+private const val ICONS = "https://static.datapi.jup.ag/token-icons/"
+
+val SANDBOX_TOKENS: List<SandboxToken> = listOf(
+    SandboxToken("BONK", "Bonk", SANDBOX_MINTS.getValue("\$BONK"), "\$BONK", SandboxGroup.VERIFIED, ICONS + "7461f749f396872bdba0559323970190e22056d87f08792ce597c00f3c23a6d0.webp"),
+    SandboxToken("JUP", "Jupiter", SANDBOX_MINTS.getValue("\$JUP"), "\$JUP", SandboxGroup.VERIFIED, ICONS + "12254fdd34fa9a0ad62075bd3872df61e28584f9519fe00c744b71b514d4c3d7.webp"),
+    SandboxToken("WIF", "dogwifhat", SANDBOX_MINTS.getValue("\$WIF"), "\$WIF", SandboxGroup.VERIFIED, ICONS + "485a5bf35f136e6a00400c38e1f9a40dd1289c98bbe52eed6da47378f065c4bc.webp"),
+    SandboxToken("FWOG", "FWOG", MICROCAP_MINT, MICROCAP_MINT, SandboxGroup.VERIFIED, ICONS + "66fb772dd7852fda741938eba4d0c3c697eb378a4869edb29f63c410e2a7893c.webp"),
+    SandboxToken("TSLAx", "Tesla xStock", FAKE_TSLAX_MINT, FAKE_TSLAX_MINT, SandboxGroup.COPYCAT, ICONS + "7b0f8452b02078cbcf64cda7768cf208a4292ee6034c5d6b4fc3aced1709a0f1.webp"),
+    SandboxToken("NVDAx", "NVIDIA xStock", SANDBOX_MINTS.getValue("\$NVDAX"), "\$NVDAx", SandboxGroup.XSTOCKS, ICONS + "5550a81a36c9cce2af5d8b738bcf665c7b4da250a4652dd025107a5d6f0b9458.webp"),
+    SandboxToken("TSLAx", "Tesla xStock", SANDBOX_MINTS.getValue("\$TSLAX"), "\$TSLAx", SandboxGroup.XSTOCKS, ICONS + "e1d90902b191d70826c331e81dee1c19bf7d8884e436626153ff09397c36d278.webp"),
+)
