@@ -1,0 +1,141 @@
+{
+  "data": {
+    "id": "BTRmtKFCu7QSVNHQJiHbn5xVurtPJv6zuDZZmQAYCivf",
+    "type": "wallet_pnl",
+    "attributes": {
+      "wallet_address": "BTRmtKFCu7QSVNHQJiHbn5xVurtPJv6zuDZZmQAYCivf",
+      "total_realized_pnl_usd": "440914447.94090855",
+      "total_unrealized_pnl_usd": "-239637557.03681558",
+      "total_tokens": 7,
+      "networks": [
+        {
+          "network": "solana",
+          "realized_pnl_usd": "440914447.94090855",
+          "unrealized_pnl_usd": "-239637557.03681558",
+          "tokens": 7
+        }
+      ],
+      "token_stats": [
+        {
+          "network": "solana",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "name": "USD Coin",
+          "symbol": "USDC",
+          "decimals": 6,
+          "realized_pnl_usd": "216814950.7178354",
+          "unrealized_pnl_usd": null,
+          "average_buy_price_usd": "0.999565994240440858514947324",
+          "average_sell_price_usd": "0.998602069693718190429988374",
+          "total_buy_count": 323834,
+          "total_sell_count": 371417,
+          "total_buy_token_amount": "388674280.98813796",
+          "total_sell_token_amount": "606167925.3429649",
+          "total_buy_usd": "388505594.1115966",
+          "total_sell_usd": "605320544.829432"
+        },
+        {
+          "network": "solana",
+          "address": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          "name": "Jupiter",
+          "symbol": "JUP",
+          "decimals": 6,
+          "realized_pnl_usd": "183134958.39333482",
+          "unrealized_pnl_usd": null,
+          "average_buy_price_usd": "1.101200332809489368209970231",
+          "average_sell_price_usd": "1.033855077509819762579487119",
+          "total_buy_count": 132977,
+          "total_sell_count": 374148,
+          "total_buy_token_amount": "83420270.14228499",
+          "total_sell_token_amount": "265992201.05340594",
+          "total_buy_usd": "91862429.24374174",
+          "total_sell_usd": "274997387.63707656"
+        },
+        {
+          "network": "solana",
+          "address": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+          "name": "dogwifhat",
+          "symbol": "$WIF",
+          "decimals": 6,
+          "realized_pnl_usd": "26058919.41093819",
+          "unrealized_pnl_usd": null,
+          "average_buy_price_usd": "2.342708659014683857487885443",
+          "average_sell_price_usd": "2.392137390665959470700258935",
+          "total_buy_count": 75162,
+          "total_sell_count": 97790,
+          "total_buy_token_amount": "27066514.718960997",
+          "total_sell_token_amount": "37400810.740008995",
+          "total_buy_usd": "63408958.40145832",
+          "total_sell_usd": "89467877.81239651"
+        },
+        {
+          "network": "solana",
+          "address": "So11111111111111111111111111111111111111112",
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "decimals": 9,
+          "realized_pnl_usd": "14446720.4158499706786113311842076639286423661879096636",
+          "unrealized_pnl_usd": "-234940091.9447731964766325425412779636137796366",
+          "average_buy_price_usd": "127.655922018882449989844895502",
+          "average_sell_price_usd": "131.730954947490074894885728175292161548",
+          "total_buy_count": 634260,
+          "total_sell_count": 327346,
+          "total_buy_token_amount": "6959632.634051079",
+          "total_sell_token_amount": "3545178.8166988357",
+          "total_buy_usd": "888438320.812494",
+          "total_sell_usd": "467009790.9833505"
+        },
+        {
+          "network": "solana",
+          "address": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+          "name": "USDT",
+          "symbol": "USDT",
+          "decimals": 6,
+          "realized_pnl_usd": "691928.947764195",
+          "unrealized_pnl_usd": null,
+          "average_buy_price_usd": "1.00087401910477503909034402",
+          "average_sell_price_usd": "0.999280318123040688404287464",
+          "total_buy_count": 51352,
+          "total_sell_count": 56341,
+          "total_buy_token_amount": "55596543.398702994",
+          "total_sell_token_amount": "56377638.752432995",
+          "total_buy_usd": "55645135.839792915",
+          "total_sell_usd": "56337064.78755711"
+        },
+        {
+          "network": "solana",
+          "address": "BZLbGTNCSFfoth2GYDtwr7e4imWzpR5jqcUuGEwr646K",
+          "name": "IO",
+          "symbol": "IO",
+          "decimals": 8,
+          "realized_pnl_usd": "5003.6044172730681899487458410697988107123832414624",
+          "unrealized_pnl_usd": "-134986.84513839924754896577194106979880512846854112197",
+          "average_buy_price_usd": "4.440475981642322220862537071658504803",
+          "average_sell_price_usd": "4.473974286400630399741115179867951683",
+          "total_buy_count": 1321,
+          "total_sell_count": 1004,
+          "total_buy_token_amount": "180258.66573746997",
+          "total_sell_token_amount": "149368.88458607998",
+          "total_buy_usd": "800434.2756901272",
+          "total_sell_usd": "668272.5488264653"
+        },
+        {
+          "network": "solana",
+          "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          "name": "Bonk",
+          "symbol": "Bonk",
+          "decimals": 5,
+          "realized_pnl_usd": "-238033.5492313326745570703182442866597149421650325140302300010231",
+          "unrealized_pnl_usd": "-4562478.2469039596978579155309096233402850578349676940620355681405",
+          "average_buy_price_usd": "0.000027908028358151721239982127268476320797296655413955",
+          "average_sell_price_usd": "0.000027113786402752830983384786401507421295210041435048",
+          "total_buy_count": 20037,
+          "total_sell_count": 10897,
+          "total_buy_token_amount": "474929107558.6324",
+          "total_sell_token_amount": "299699037067.0933",
+          "total_buy_usd": "13254335.001858002",
+          "total_sell_usd": "8125975.676147871"
+        }
+      ]
+    }
+  }
+}

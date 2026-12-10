@@ -67,17 +67,22 @@ export const tokenQuerySchema = z
   .object({ tf: z.enum(TIMEFRAMES).optional() })
   .strict();
 
+/** Comma-separated mints, trimmed and de-duplicated, 1..max entries. */
+function mintListSchema(max: number) {
+  return z
+    .string()
+    .min(32)
+    .max(45 * max)
+    .transform((s) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))])
+    .pipe(z.array(addressSchema).min(1).max(max));
+}
+
 export const MAX_PRICE_MINTS = 30;
-export const pricesQuerySchema = z
-  .object({
-    mints: z
-      .string()
-      .min(32)
-      .max(45 * MAX_PRICE_MINTS)
-      .transform((s) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))])
-      .pipe(z.array(addressSchema).min(1).max(MAX_PRICE_MINTS)),
-  })
-  .strict();
+export const pricesQuerySchema = z.object({ mints: mintListSchema(MAX_PRICE_MINTS) }).strict();
+
+export const MAX_WALLET_MINTS = 10;
+export const walletQuerySchema = z.object({ mints: mintListSchema(MAX_WALLET_MINTS).optional() }).strict();
+export const walletParamSchema = addressSchema;
 
 /** Base units: positive integer, no leading zeros, fits in u64. */
 const U64_MAX = 18446744073709551615n;

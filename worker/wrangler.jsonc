@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }, // no per-request URL logs: /v1/wallet paths carry addresses
   "vars": {
     "VERSION": "0.1.0",
     "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"

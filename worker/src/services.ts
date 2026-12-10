@@ -12,8 +12,8 @@ import { UpstreamError } from "./errors";
  * returning 429 after a handful of calls, so public mode caches longer.
  */
 const CG_TTL = {
-  analyst: { prices: 5, cgToken: 30, cgInfo: 120, ohlcv: 60 },
-  public: { prices: 20, cgToken: 60, cgInfo: 300, ohlcv: 120 },
+  analyst: { prices: 5, cgToken: 30, cgInfo: 120, ohlcv: 60, wallet: 30 },
+  public: { prices: 20, cgToken: 60, cgInfo: 300, ohlcv: 120, wallet: 60 },
 } as const;
 
 export const TTL = {

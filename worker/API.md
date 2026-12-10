@@ -12,14 +12,14 @@ All responses are JSON (`content-type: application/json`). Every response carrie
 **Caching and `stale`.** CoinGecko data is cached at the edge. In public mode: prices 20 s, token 60 s,
 candles 120 s, token info 300 s. In analyst mode: prices 5 s, token 30 s, candles 60 s, info 120 s.
 If the upstream fails, for example with a GeckoTerminal 429, the Worker serves the last good copy
-for up to 15 more minutes and sets `"stale": true` in the body (`/v1/token`, `/v1/prices`). Show a
+for up to 15 more minutes and sets `"stale": true` in the body (`/v1/token`, `/v1/prices`, `/v1/wallet`). Show a
 small "delayed" hint when `stale` is true.
 
 ## Conventions
 
 - **Modes.** `mode` is `"public"` until a CoinGecko Analyst key is set as a Worker secret, then
   `"analyst"`. The switch happens at runtime and needs no app change. Analyst-only sections
-  (`topHolders`) are `null` in public mode.
+  (`topHolders`) are `null` in public mode; `/v1/wallet` answers `available: false`.
 - **Attribution.** Any body that contains CoinGecko data has `"attribution": "Data by CoinGecko API"`.
   Show it in the UI wherever that data is shown.
 - **Scouter verdicts are Scouter's, not CoinGecko's.** `scouterCheck` (token, resolve) and
@@ -307,6 +307,126 @@ Cached for 20 s in public mode and 5 s in analyst mode. Don't poll faster than t
   "mode": "public",
   "attribution": "Data by CoinGecko API"
 }
+```
+
+---
+
+## GET /v1/wallet/:addr?mints=
+
+"Your bag": the wallet's Solana holdings and P&L, from CoinGecko's onchain wallet endpoints
+(`/onchain/wallets/{addr}/balances` and `/onchain/wallets/{addr}/pnl`, `networks=solana`). These
+are **Analyst-only**, so in public mode the route answers `available: false` without calling anything.
+
+| Param | Rule |
+|---|---|
+| `:addr` | Wallet address (path), base58, 32 bytes. |
+| `mints` | Optional. 1–10 comma-separated mints; only those tokens are returned. Use `So111…112` for SOL: native SOL is reported under that mint. If upstream also lists a wSOL token account, it is added in (not seen in live captures). |
+
+```ts
+{
+  available: boolean,            // false in public mode: hide the row
+  tokens: WalletToken[],         // held tokens only, by value desc; with `mints`, a requested mint that is absent is not held
+  totalValueUsd: number | null,  // whole wallet (Solana), ignores `mints`
+  totalHoldings: number | null,  // whole wallet token count, ignores `mints`
+  truncated: boolean,            // upstream has more holdings than were scanned (first 100, or up to 300 when a requested mint is missing)
+  pnlAvailable: boolean,         // false: the P&L call failed, every P&L field is null this time
+  asOf: string | null,           // ISO time CoinGecko last updated the balances
+  stale: boolean, mode: Mode, attribution: "Data by CoinGecko API"
+}
+type WalletToken = {
+  mint: Mint, symbol: string | null, name: string | null, decimals: number | null,
+  image: string | null,          // only filled when `mints` is given (CoinGecko token image)
+  amount: number | null,         // UI units (already divided by 10^decimals)
+  priceUsd: number | null, valueUsd: number | null, change24h: number | null,   // percent
+  // P&L: null when unknown (no swaps recorded for this token, e.g. received by transfer)
+  avgBuyPriceUsd: number | null,     // CoinGecko average buy price over all recorded buys
+  realizedPnlUsd: number | null,     // CoinGecko realized P&L, whole history
+  unrealizedPnlUsd: number | null,   // Scouter-derived: (priceUsd − avgBuyPriceUsd) × amount
+  pnlPct: number | null              // Scouter-derived: (priceUsd / avgBuyPriceUsd − 1) × 100, same basis
+}
+```
+
+Notes:
+- **Why unrealized P&L is derived.** CoinGecko's per-token `unrealized_pnl_usd` describes the net
+  *traded* position (buys − sells), not the balance: it is null when sells ≥ buys and can be hugely
+  negative for a wallet that moved tokens out by transfer (live: −$234M on a 0.01 SOL balance). Scouter
+  computes `unrealizedPnlUsd` and `pnlPct` from the amount held now instead, so the $ and % always agree.
+- **Tokens without P&L.** CoinGecko only has P&L for tokens the wallet *swapped*. Tokens received by
+  transfer (airdrops, CEX withdrawals) have all four P&L fields `null`. A brand-new wallet gives
+  `tokens: []` (200, not an error).
+- **Caching.** Per address (not per `mints`): 30 s, and the response carries
+  `cache-control: private, max-age=30` (`60` in public mode). Same 15-minute stale-if-error as the other
+  routes. Cold calls take about 0.6–1 s (balances and P&L are fetched in parallel); cached ones are instant.
+  Worst case about 2 s: with `mints`, a wallet with over 100 holdings that doesn't hold the mint is
+  scanned for up to 3 pages in sequence (live: 1.9 s for a 3,153-holding exchange wallet, `truncated: true`).
+- **Privacy.** The address is never logged by Scouter, not echoed in the body and not put in error messages.
+- **Errors.** If the balances call fails: `502 UPSTREAM_COINGECKO` / `UPSTREAM_TIMEOUT` (hide the row). A
+  failed P&L call does not fail the route (`pnlAvailable: false`).
+
+Example `GET /v1/wallet/6tZT9AUcQn4iHMH79YZEXSy55kDLQ4VbA3PMtfLVNsFX?mints=JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN,So11111111111111111111111111111111111111112`
+(Jupiter's public Litterbox buyback wallet; it receives JUP by transfer, so P&L is null; captured
+2026-12-10 22:39 UTC under `wrangler dev` in analyst mode):
+
+```json
+{
+  "available": true,
+  "tokens": [
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "symbol": "JUP",
+      "name": "Jupiter",
+      "decimals": 6,
+      "amount": 201464325.257765,
+      "priceUsd": 0.1960071738,
+      "valueUsd": 39488453.0152985,
+      "change24h": -3.43129587936137,
+      "image": "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+      "unrealizedPnlUsd": null,
+      "realizedPnlUsd": null,
+      "avgBuyPriceUsd": null,
+      "pnlPct": null
+    },
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "symbol": "SOL",
+      "name": "Solana",
+      "decimals": 9,
+      "amount": 1.018536793,
+      "priceUsd": 58.8484041808,
+      "valueUsd": 59.9392648674798,
+      "change24h": -5.18188166578618,
+      "image": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+      "unrealizedPnlUsd": null,
+      "realizedPnlUsd": null,
+      "avgBuyPriceUsd": null,
+      "pnlPct": null
+    }
+  ],
+  "totalValueUsd": 39490500.1104092,
+  "totalHoldings": 82,
+  "truncated": false,
+  "pnlAvailable": true,
+  "asOf": "2026-12-10T22:39:09Z",
+  "stale": false,
+  "mode": "analyst",
+  "attribution": "Data by CoinGecko API"
+}
+```
+
+A token with swap history looks like this (one token of a trading wallet, same capture):
+
+```json
+{ "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "symbol": "Bonk", "amount": 0.76421,
+  "priceUsd": 0.000001877669306, "valueUsd": 0.00000143493366033826,
+  "avgBuyPriceUsd": 0.00002790802835815172, "realizedPnlUsd": -238033.54923133267,
+  "unrealizedPnlUsd": -0.000019892660691244866, "pnlPct": -93.2719385192557, "…": "other fields as above" }
+```
+
+Public mode (`200`):
+
+```json
+{ "available": false, "tokens": [], "totalValueUsd": null, "totalHoldings": null, "truncated": false,
+  "pnlAvailable": false, "asOf": null, "stale": false, "mode": "public", "attribution": "Data by CoinGecko API" }
 ```
 
 ---

@@ -20,6 +20,7 @@ import {
 import { rankCandidates, type JupToken } from "./resolve";
 import { scouterCheck } from "./scouterCheck";
 import {
+  cgTtl,
   getCgInfo,
   getCgPool,
   getCgToken,
@@ -40,7 +41,10 @@ import {
   pricesQuerySchema,
   resolveQuerySchema,
   tokenQuerySchema,
+  walletParamSchema,
+  walletQuerySchema,
 } from "./validate";
+import { redactPath, scanWallet, toWalletToken } from "./wallet";
 
 const app = new Hono<AppEnv>();
 
@@ -104,7 +108,7 @@ app.onError((err, c) => {
           : `${err.upstream} returned ${err.status}`;
     return c.json(errorBody(err.status === 0 ? "UPSTREAM_TIMEOUT" : code, msg), 502);
   }
-  console.error(JSON.stringify({ msg: "unhandled", route: c.req.path, name: (err as Error)?.name }));
+  console.error(JSON.stringify({ msg: "unhandled", route: redactPath(c.req.path), name: (err as Error)?.name }));
   return c.json(errorBody("INTERNAL", "Internal error"), 500);
 });
 
@@ -243,6 +247,68 @@ app.get("/v1/prices", async (c) => {
   const prices: Record<string, { usd: number | null; change24h: number | null }> = {};
   for (const m of mints) prices[m] = r.value[m] ?? { usd: null, change24h: null };
   return c.json({ prices, stale: r.status === "STALE", mode: modeOf(c.env), attribution: ATTRIBUTION });
+});
+
+/**
+ * "Your bag": the wallet's Solana holdings + P&L (CoinGecko onchain wallet endpoints, Analyst+).
+ * Privacy: the address is never logged, echoed in the body or put in an error message.
+ */
+app.get("/v1/wallet/:addr", async (c) => {
+  const addr = parseOr400(walletParamSchema, c.req.param("addr"));
+  const { mints } = parseOr400(walletQuerySchema, c.req.query());
+  const mode = modeOf(c.env);
+  const okCacheControl = `private, max-age=${cgTtl(c.env).wallet}`; // success only; errors stay uncached
+
+  if (mode !== "analyst") {
+    c.header("cache-control", okCacheControl);
+    // Wallet endpoints are Analyst+ only; GeckoTerminal's public API has none. The app hides the row.
+    return c.json({
+      available: false,
+      tokens: [],
+      totalValueUsd: null,
+      totalHoldings: null,
+      truncated: false,
+      pnlAvailable: false,
+      asOf: null,
+      stale: false,
+      mode,
+      attribution: ATTRIBUTION,
+    });
+  }
+
+  const ctx = cacheCtx(c);
+  const want = mints ? new Set(mints) : null;
+  const scan = await scanWallet(ctx, "wallet", addr, want);
+  const held = want ? scan.holdings.filter((h) => want.has(h.mint)) : scan.holdings;
+
+  // Balances carry no logo. For a filtered request (the HUD's one token), reuse the cached
+  // /v1/token lookup; it never fails the response.
+  const images = new Map<string, string | null>();
+  if (want) {
+    await Promise.all(
+      held.map(async (h) => {
+        const r = await withTimeout(getCgToken(ctx, "wallet", h.mint), 2500, null);
+        const img = (r?.value as any)?.data?.attributes?.image_url;
+        images.set(h.mint, typeof img === "string" && img !== "missing.png" ? img : null);
+      }),
+    );
+  }
+
+  const cacheStatus = combineStatus(...scan.statuses);
+  c.header("x-scouter-cache", cacheStatus);
+  c.header("cache-control", okCacheControl);
+  return c.json({
+    available: true,
+    tokens: held.map((h) => toWalletToken(h, scan.stats?.[h.mint], images.get(h.mint) ?? null)),
+    totalValueUsd: scan.first.totalValueUsd,
+    totalHoldings: scan.first.totalHoldings,
+    truncated: scan.truncated,
+    pnlAvailable: scan.stats !== null,
+    asOf: scan.first.asOf ?? new Date(scan.first.fetchedAt).toISOString(),
+    stale: cacheStatus === "STALE",
+    mode,
+    attribution: ATTRIBUTION,
+  });
 });
 
 /** Decimals without spending Jupiter quota: canonical table, then cached CG token. */
