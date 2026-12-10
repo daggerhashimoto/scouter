@@ -16,13 +16,13 @@ import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verdict
 import trade.scouter.app.data.Verification
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.swap.Asset
+import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.Metric
 import trade.scouter.app.ui.components.ageHours
 import trade.scouter.app.ui.components.formatAge
-import trade.scouter.app.ui.components.formatAmount
 import trade.scouter.app.ui.components.formatCompactUsd
-import trade.scouter.app.ui.components.formatUsd
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
@@ -30,6 +30,9 @@ import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import java.math.BigDecimal
+import java.math.BigInteger
+import java.math.MathContext
+import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
 
@@ -179,25 +182,64 @@ fun bagLine(bag: WalletBag?, symbol: String?): BagLine? {
     ).joinToString(" · ")
     val pnlUsd = token.unrealizedPnlUsd?.takeIf { it.isFinite() }
     val pnlPct = token.pnlPct?.takeIf { it.isFinite() }
-    val pnl = pnlUsd?.let { usd -> signedUsd(usd) + (pnlPct?.let { " (${signedPercent1(it)})" } ?: "") }
+    val pnl = pnlUsd?.let { usd -> signedBagUsd(usd) + (pnlPct?.let { " (${signedPercent1(it)})" } ?: "") }
     return BagLine(holding, pnl, changeColor(pnlPct ?: pnlUsd), bag.stale)
 }
 
-/** Bag amounts: `1,234.5`, `0.76421`; from a million up, compact (`201.47M`) so the row fits. */
-fun formatBagAmount(amount: Double): String = when {
-    amount >= 1e9 -> String.format(Locale.US, "%.2fB", amount / 1e9)
-    amount >= 1e6 -> String.format(Locale.US, "%.2fM", amount / 1e6)
-    else -> formatAmount(BigDecimal.valueOf(amount))
+/** Bag amounts, short so the HUD row never truncates: see [formatShortAmount]. */
+fun formatBagAmount(amount: Double): String = formatShortAmount(BigDecimal.valueOf(amount))
+
+/**
+ * A token amount in about 4 significant digits, rounded down so it never overstates:
+ * `2.557`, `0.4957`, `0.00001234`; whole and grouped from 1,000 (`1,234`); compact from a
+ * million (`201.46M`, `1.20B`).
+ */
+fun formatShortAmount(value: BigDecimal): String {
+    if (value.signum() == 0) return "0"
+    val sign = if (value.signum() < 0) "\u2212" else ""
+    val v = value.abs()
+    return sign + when {
+        v >= BILLION -> String.format(Locale.US, "%.2fB", v.divide(BILLION))
+        v >= MILLION -> String.format(Locale.US, "%.2fM", v.divide(MILLION))
+        v >= THOUSAND -> String.format(Locale.US, "%,d", v.setScale(0, RoundingMode.DOWN).toBigInteger())
+        else -> v.round(MathContext(4, RoundingMode.DOWN)).stripTrailingZeros().toPlainString()
+    }
 }
 
-/** `$512.40`, `$0.0001435`; from $100K up, compact (`$38.88M`). */
-private fun formatBagUsd(value: Double): String = if (abs(value) >= 100_000) formatCompactUsd(value) else formatUsd(value)
+private val THOUSAND = BigDecimal(1_000)
+private val MILLION = BigDecimal(1_000_000)
+private val BILLION = BigDecimal(1_000_000_000)
 
-/** `+$42.10` / `−$3.07` with a true minus; zero has no sign. */
-private fun signedUsd(value: Double): String = when {
-    value > 0.0 -> "+" + formatBagUsd(value)
-    value < 0.0 -> "\u2212" + formatBagUsd(-value)
-    else -> formatBagUsd(0.0)
+/** A quote amount in base units as `0.4957 USDC` ([formatShortAmount]); `—` when missing. */
+fun shortAmountText(amount: BigInteger?, asset: Asset): String =
+    if (amount == null) "\u2014" else "${formatShortAmount(amount.toUiAmount(asset.decimals))} ${asset.symbol}"
+
+/** Price impact as `−0.17%` (two decimals, true minus); `—` when missing. */
+fun impactText(percent: Double?): String =
+    if (percent == null || !percent.isFinite()) "\u2014" else String.format(Locale.US, "%.2f%%", percent).replace('-', '\u2212')
+
+/**
+ * Bag dollars, never long: cents from $0.01 (`$0.49`, `$1,234.56`; a value that rounds to a
+ * cent counts), `<$0.01` below that, `$0.00` for nothing, and compact from $100K (`$39.49M`).
+ */
+fun formatBagUsd(value: Double): String {
+    val v = abs(value)
+    if (v >= 100_000) return formatCompactUsd(v)
+    if (v == 0.0) return "$0.00"
+    val cents = BigDecimal.valueOf(v).setScale(2, RoundingMode.HALF_UP)
+    return if (cents < CENT) "<$0.01" else String.format(Locale.US, "$%,.2f", cents)
+}
+
+private val CENT = BigDecimal("0.01")
+
+/** `+$42.10` / `−$0.01` with a true minus. Under a cent it is just `<$0.01`: the colour and percent carry the sign. */
+fun signedBagUsd(value: Double): String {
+    val text = formatBagUsd(value)
+    return when {
+        text.startsWith("<") || value == 0.0 -> text
+        value > 0.0 -> "+$text"
+        else -> "\u2212$text"
+    }
 }
 
 /** `+8.9%` / `−93.3%`, one decimal, true minus. */

@@ -17,6 +17,7 @@ import trade.scouter.app.swap.USDC_MINT
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextMuted
+import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Instant
 
@@ -84,7 +85,7 @@ class WalletBagTest {
         val line = checkNotNull(
             bagLine(bag(JUP, WalletToken(JUP, "JUP", amount = 1234.5, valueUsd = 512.4, unrealizedPnlUsd = 42.1, pnlPct = 8.9)), "JUP"),
         )
-        assertEquals("1,234.5 JUP · $512.40", line.holding)
+        assertEquals("1,234 JUP · $512.40", line.holding)
         assertEquals("+$42.10 (+8.9%)", line.pnl)
         assertEquals(Mint, line.pnlColor)
         assertFalse(line.stale)
@@ -111,10 +112,58 @@ class WalletBagTest {
     @Test
     fun `tiny bags keep their digits`() {
         val line = checkNotNull(bagLine(walletBag(WALLET, BONK, fixture("wallet_bonk_pnl.json")), "Bonk"))
-        assertEquals("0.76421 Bonk · $0.000001435", line.holding)
-        assertEquals("−$0.00001989 (−93.3%)", line.pnl)
+        assertEquals("0.7642 Bonk · <$0.01", line.holding)
+        assertEquals("<$0.01 (−93.3%)", line.pnl)
         assertEquals(Crimson, line.pnlColor)
         assertTrue(line.stale)
+    }
+
+    @Test
+    fun `the Seeker wallet's bag fits without truncation`() {
+        // Device test, 2026-12-11: 2.557085 JUP worth $0.494, P&L −$0.007164 (−1.4%).
+        val line = checkNotNull(
+            bagLine(bag(JUP, WalletToken(JUP, "JUP", amount = 2.557085, valueUsd = 0.494, unrealizedPnlUsd = -0.007164, pnlPct = -1.4)), "JUP"),
+        )
+        assertEquals("2.557 JUP · $0.49", line.holding)
+        assertEquals("−$0.01 (−1.4%)", line.pnl)
+    }
+
+    @Test
+    fun `bag dollars are cents, under a cent, or compact`() {
+        assertEquals("$0.49", formatBagUsd(0.494))
+        assertEquals("$0.01", formatBagUsd(0.007164))
+        assertEquals("<$0.01", formatBagUsd(0.004))
+        assertEquals("<$0.01", formatBagUsd(0.00000143))
+        assertEquals("$0.00", formatBagUsd(0.0))
+        assertEquals("$1,234.56", formatBagUsd(1234.555))
+        assertEquals("$99,999.99", formatBagUsd(99_999.99))
+        assertEquals("$39.49M", formatBagUsd(39488453.0))
+        assertEquals("−$0.01", signedBagUsd(-0.007164))
+        assertEquals("+$42.10", signedBagUsd(42.1))
+        assertEquals("<$0.01", signedBagUsd(-0.0000198))
+        assertEquals("$0.00", signedBagUsd(0.0))
+    }
+
+    @Test
+    fun `amounts keep about 4 significant digits`() {
+        assertEquals("2.557", formatBagAmount(2.557085))
+        assertEquals("0.4957", formatShortAmount(BigDecimal("0.495737")))
+        assertEquals("0.00001234", formatShortAmount(BigDecimal("0.0000123456")))
+        assertEquals("999.9", formatShortAmount(BigDecimal("999.99")))
+        assertEquals("1,234", formatShortAmount(BigDecimal("1234.5")))
+        assertEquals("201.46M", formatShortAmount(BigDecimal("201464325.257765")))
+        assertEquals("1.20B", formatShortAmount(BigDecimal("1200000000")))
+        assertEquals("0", formatShortAmount(BigDecimal.ZERO))
+    }
+
+    @Test
+    fun `quote strip figures are short and whole`() {
+        // Device test: "MAX 2.5571 JUP → ~0.495737 USDC · Impact −0.17…".
+        assertEquals("0.4957 USDC", shortAmountText(BigInteger.valueOf(495_737), QuoteAsset.USDC.asset))
+        assertEquals("—", shortAmountText(null, QuoteAsset.USDC.asset))
+        assertEquals("−0.17%", impactText(-0.1712))
+        assertEquals("0.04%", impactText(0.04))
+        assertEquals("—", impactText(null))
     }
 
     @Test

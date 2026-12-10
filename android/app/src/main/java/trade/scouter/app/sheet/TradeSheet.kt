@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -472,7 +473,8 @@ private fun MaxChipRow(swap: SwapUiState, custom: Boolean, onPreset: (BigDecimal
 /** One line: "Receive ~0.377 NVDAx · Impact 0.04%", or the state the quote is in. Jupiter is named on the empty state. */
 @Composable
 private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
-    Box(Modifier.fillMaxWidth().height(44.dp).glassInset(RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+    // At least one line tall; a long quote wraps to a second line rather than cutting off the impact.
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).glassInset(RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
         val ticket = swap.ticket
         when {
             swap.quoting -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -485,19 +487,19 @@ private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
                     if (swap.max) {
                         // MAX: the exact amount spent, then what it buys.
                         withStyle(SpanStyle(color = TextMuted)) { append("MAX ") }
-                        append(amountText(ticket.inAmount, ticket.input))
+                        append(amountText(ticket.inAmount, ticket.input).replace(' ', '\u00A0'))
                         withStyle(SpanStyle(color = TextMuted)) { append(" → ") }
                     } else {
                         withStyle(SpanStyle(color = TextMuted)) { append(if (ticket.side == Side.BUY) "Receive " else "Get ") }
                     }
-                    append("~" + amountText(ticket.outAmount, ticket.output))
+                    // Non-breaking spaces keep each figure whole when the strip wraps.
+                    append(("~" + shortAmountText(ticket.outAmount, ticket.output)).replace(' ', '\u00A0'))
                     withStyle(SpanStyle(color = TextFaint)) { append("  ·  ") }
-                    withStyle(SpanStyle(color = TextMuted)) { append("Impact ") }
-                    append(ticket.order.priceImpact?.let { String.format(Locale.US, "%.2f%%", it).replace('-', '\u2212') } ?: "—")
+                    withStyle(SpanStyle(color = TextMuted)) { append("Impact\u00A0") }
+                    append(impactText(ticket.order.priceImpact))
                 },
                 style = HudType.Label.copy(color = TextPrimary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
             )
             swap.unavailable != null -> Text(swap.unavailable, style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             swap.usd == null && !swap.max -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

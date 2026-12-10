@@ -35,11 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -171,22 +173,53 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
 }
 
 /**
- * "Your bag  1,234.5 JUP · $512.40  +$42.10 (+8.9%)", in the metric strip's type. The P&L is
- * measured first and never clipped; the holding ellipsizes if a long amount runs out of room.
+ * "Your bag  2.557 JUP · $0.49  −$0.01 (−1.4%)", in the metric strip's type. Numbers are never
+ * ellipsized: a piece that doesn't fit on the line wraps whole to the next one, and the P&L,
+ * when it wraps, sits right-aligned under the holding.
  */
 @Composable
 private fun BagRow(line: BagLine) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Your bag", style = HudType.Label, color = TextMuted, maxLines = 1, softWrap = false)
-        Spacer(Modifier.width(8.dp))
-        Text(line.holding, Modifier.weight(1f, fill = false), style = HudType.Label, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        line.pnl?.let {
-            Spacer(Modifier.width(8.dp))
-            Text(it, style = HudType.Label, color = line.pnlColor, maxLines = 1, softWrap = false)
+    Layout(
+        content = {
+            Text("Your bag", style = HudType.Label, color = TextMuted, maxLines = 1, softWrap = false)
+            Text(line.holding, style = HudType.Label, color = TextPrimary, maxLines = 1, softWrap = false)
+            if (line.pnl != null || line.stale) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    line.pnl?.let { Text(it, style = HudType.Label, color = line.pnlColor, maxLines = 1, softWrap = false) }
+                    if (line.stale) {
+                        if (line.pnl != null) Spacer(Modifier.width(6.dp))
+                        Text("delayed", style = HudType.Caption, color = TextMuted, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val lineGap = 3.dp.roundToPx()
+        val placeables = measurables.map { it.measure(Constraints(maxWidth = width)) }
+        // Flow left to right; a piece that doesn't fit starts a new line. The P&L (last) right-aligns when it wraps.
+        val positions = ArrayList<Pair<Int, Int>>(placeables.size)
+        var x = 0
+        var y = 0
+        var lineHeight = 0
+        placeables.forEachIndexed { i, p ->
+            val start = if (x == 0) 0 else x + gap
+            if (x > 0 && start + p.width > width) {
+                y += lineHeight + lineGap
+                lineHeight = 0
+                val wrapX = if (i == placeables.lastIndex && i >= 2) width - p.width else 0
+                positions += wrapX to y
+                x = wrapX + p.width
+            } else {
+                positions += start to y
+                x = start + p.width
+            }
+            lineHeight = maxOf(lineHeight, p.height)
         }
-        if (line.stale) {
-            Spacer(Modifier.width(6.dp))
-            Text("delayed", style = HudType.Caption, color = TextMuted, maxLines = 1, softWrap = false)
+        layout(width, y + lineHeight) {
+            placeables.forEachIndexed { i, p -> p.placeRelative(positions[i].first, positions[i].second) }
         }
     }
 }
