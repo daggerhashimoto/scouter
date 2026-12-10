@@ -291,7 +291,7 @@ private fun MarketCard(hud: TokenHud, timeframe: String, loading: Boolean, onTim
         }
         OhlcvChart(hud.candleList, Modifier.padding(top = 8.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("Liquidity", formatCompactUsd(hud.liquidityUsd))
+            Stat("Top pool liq.", formatCompactUsd(hud.liquidityUsd))
             Stat("Vol 24h", formatCompactUsd(hud.volume24hUsd))
             if (hud.marketCapUsd != null) Stat("Mcap", formatCompactUsd(hud.marketCapUsd))
             Stat("FDV", formatCompactUsd(hud.fdvUsd))
@@ -340,7 +340,7 @@ private fun SafetyGrid(hud: TokenHud) {
         add(authorityCell("Mint authority", hud.mintAuthority, hud.isTrusted))
         add(authorityCell("Freeze authority", hud.freezeAuthority, hud.isTrusted))
         val liq = hud.liquidityUsd
-        add(SafetyCell("Liquidity", formatCompactUsd(liq), when { liq == null -> TextMuted; liq < 10_000 -> Crimson; liq < 100_000 -> Amber; else -> Mint }))
+        add(SafetyCell("Top pool liquidity", formatCompactUsd(liq), when { liq == null -> TextMuted; liq < 10_000 -> Crimson; liq < 100_000 -> Amber; else -> Mint }))
         val pool = hud.topPool
         val hours = ageHours(pool?.createdAt)
         add(SafetyCell("Pool age", formatAge(pool?.createdAt) ?: if (pool == null) "No pool" else "—", when { pool == null -> Crimson; hours == null -> TextMuted; hours < 24 -> Amber; else -> Mint }))

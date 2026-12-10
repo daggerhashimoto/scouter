@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
-import com.solanamobile.seekerconnect.SeekerConnectException
 import com.solanamobile.seekerconnect.SeekerSignInPayload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +18,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.wallet.logWalletFailure
+import trade.scouter.app.wallet.walletMessage
 
 data class WalletUiState(
     val address: String? = null,
@@ -94,13 +95,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val message = action()
             activity.update { it.copy(message = message) }
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SeekerConnectException) {
-            LabLog.log("Wallet FAILED: ${e.code}: ${e.message}")
-            activity.update { it.copy(message = walletMessage(e.code)) }
+            throw e // coroutine cancellation; a wallet cancel arrives as SeekerConnectException
         } catch (e: Exception) {
-            LabLog.error("Wallet", e)
-            activity.update { it.copy(message = "Something went wrong with the wallet. Try again.") }
+            logWalletFailure("Wallet", e)
+            activity.update { it.copy(message = walletMessage(e).text) } // Home shows every message muted
         } finally {
             activity.update { it.copy(isLoading = false) }
         }
@@ -109,17 +107,4 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val SIWS_STATEMENT = "Sign in to Scouter"
     }
-}
-
-/** Plain message for a Seeker Connect failure. A cancel is not an error, just a note. */
-fun walletMessage(code: SeekerConnectException.Code): String = when (code) {
-    SeekerConnectException.Code.NO_WALLET_FOUND -> "No wallet app found. Set up your Seeker wallet first."
-    SeekerConnectException.Code.ASSOCIATION_FAILED -> "Couldn't reach the wallet app. Try again."
-    SeekerConnectException.Code.AUTHORIZATION_DECLINED,
-    SeekerConnectException.Code.REQUEST_DECLINED,
-    -> "Declined in the wallet."
-    SeekerConnectException.Code.SESSION_CLOSED,
-    SeekerConnectException.Code.CANCELLED,
-    -> "Cancelled."
-    SeekerConnectException.Code.WALLET_ERROR -> "The wallet reported an error. Try again."
 }

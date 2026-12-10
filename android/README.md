@@ -70,6 +70,7 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 | `overlay/` | `OverlayController` and the draggable edge pill |
 | `data/` | Worker client and its models, plus DataStore settings |
 | `swap/` | Conversion between UI amounts and base units |
+| `wallet/` | `walletMessage()`: maps a Seeker Connect failure to a user message, with a `cancelled` flag |
 | `src/debug/` | The Lab and `DefaultAffinitySheetActivity`. Neither is in release builds |
 
 The pill is hosted without a foreground service. While the accessibility service is connected, the pill uses the service's context: the system binding keeps the process alive and exempts it from background-launch limits. Otherwise it uses the app context, which works while the overlay permission is granted.

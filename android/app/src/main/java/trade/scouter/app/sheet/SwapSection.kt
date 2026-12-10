@@ -122,6 +122,8 @@ fun SwapSection(state: SwapUiState, token: Asset?, walletAddress: String?, actio
                 TextButton(onClick = actions.onRequote) { Text("Get a new quote") }
             }
         }
+        // A cancel in the wallet is neutral: muted, and the quote above stays ready to sign again.
+        state.walletNote?.let { Message(it.text, if (it.cancelled) TextMuted else Amber) }
 
         val ready = state.ticket != null && !state.filling && !state.quoting
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -52,7 +52,7 @@ object SwapErrors {
     fun forThrowable(error: Throwable): SwapProblem = when (error) {
         is CancellationException -> SwapProblem.RETRY
         is SwapFailure -> error.problem
-        is SeekerConnectException -> SwapProblem.CHECK_WALLET // declined, cancelled, no wallet, session closed
+        is SeekerConnectException -> SwapProblem.CHECK_WALLET // the sheet shows walletMessage() for these instead
         is WorkerException -> SwapProblem.RETRY // rate limit, upstream 5xx/timeout, Jupiter rejecting the route
         else -> SwapProblem.RETRY // network and timeouts
     }

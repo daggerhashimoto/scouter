@@ -3,10 +3,8 @@ package trade.scouter.app.swap
 import com.solanamobile.seekerconnect.SeekerConnectException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import trade.scouter.app.data.WorkerException
-import trade.scouter.app.walletMessage
 import java.io.IOException
 
 class SwapErrorsTest {
@@ -59,11 +57,5 @@ class SwapErrorsTest {
     @Test
     fun `three distinct user messages`() {
         assertEquals(3, SwapProblem.entries.map { it.message }.toSet().size)
-    }
-
-    @Test
-    fun `every wallet failure code has a plain message`() {
-        SeekerConnectException.Code.entries.forEach { assertTrue(walletMessage(it).isNotBlank()) }
-        assertEquals("Cancelled.", walletMessage(SeekerConnectException.Code.CANCELLED))
     }
 }

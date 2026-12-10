@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import com.solanamobile.seekerconnect.SeekerConnectException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,9 @@ import trade.scouter.app.swap.SwapTicket
 import trade.scouter.app.swap.TransactionSigner
 import trade.scouter.app.swap.parseUsd
 import trade.scouter.app.swap.planSwap
+import trade.scouter.app.wallet.WalletMessage
+import trade.scouter.app.wallet.logWalletFailure
+import trade.scouter.app.wallet.walletMessage
 import java.math.BigDecimal
 
 /** Intel half of the sheet: resolve → pick → token HUD. */
@@ -74,6 +78,8 @@ data class SwapUiState(
     val quoting: Boolean = false,
     val ticket: SwapTicket? = null,
     val problem: SwapProblem? = null,
+    /** Outcome of a failed wallet call: "Cancelled in wallet." (neutral) or a wallet error. Keeps the quote. */
+    val walletNote: WalletMessage? = null,
     /** Hint when a quote can't be built at all (missing price or decimals). */
     val unavailable: String? = null,
     /** A Seed Vault order prepared with the wallet as taker, awaiting the user's confirm. */
@@ -239,7 +245,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Any form change invalidates the quote and fetches a new one when an amount is set. */
     private fun updateForm(change: (SwapUiState) -> SwapUiState) {
-        _swap.update { change(it).copy(ticket = null, problem = null, unavailable = null, receipt = null, confirming = null) }
+        _swap.update { change(it).copy(ticket = null, problem = null, walletNote = null, unavailable = null, receipt = null, confirming = null) }
         quote()
     }
 
@@ -257,7 +263,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
         quoteJob?.cancel()
         quoteJob = viewModelScope.launch {
-            _swap.update { it.copy(quoting = true, ticket = null, problem = null, unavailable = null) }
+            _swap.update { it.copy(quoting = true, ticket = null, problem = null, walletNote = null, unavailable = null) }
             if (_swap.value.quotePrices[quoteAsset.mint] == null) loadQuotePrices()
             val leg = planSwap(form.side, token, intel.priceUsd, quoteAsset, _swap.value.quotePrices[quoteAsset.mint], usd)
             if (leg == null) {
@@ -291,7 +297,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         val ticket = _swap.value.ticket ?: return
         val executor = seedVaultExecutor(host) ?: return
         host.lifecycleScope.launch {
-            _swap.update { it.copy(filling = true, problem = null) }
+            _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
             try {
                 val prepared = executor.prepare(ticket)
                 _swap.update { it.copy(filling = false, confirming = prepared) }
@@ -299,8 +305,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                 _swap.update { it.copy(filling = false) }
                 throw e
             } catch (e: Exception) {
-                LabLog.error("Seed Vault prepare", e)
-                failed(e)
+                failed("Seed Vault prepare", e)
             }
         }
     }
@@ -329,22 +334,33 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun fill(executor: SwapExecutor, ticket: SwapTicket) {
-        _swap.update { it.copy(filling = true, problem = null) }
+        _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
         try {
             val receipt = executor.execute(ticket)
             LabLog.log("Fill ok: paper=${receipt.paper} in=${receipt.inAmount} out=${receipt.outAmount} sig=${receipt.signature}")
             _swap.update { it.copy(filling = false, receipt = receipt, ticket = null) }
         } catch (e: CancellationException) {
+            // Coroutine cancellation only: a cancel in the wallet is a SeekerConnectException (SESSION_CLOSED).
             _swap.update { it.copy(filling = false) }
             throw e
         } catch (e: Exception) {
-            LabLog.error("Fill (paper=${executor.isPaper})", e)
-            failed(e)
+            failed("Fill (paper=${executor.isPaper})", e)
         }
     }
 
-    /** A stale quote can't be filled again, so "price moved" drops it and offers a new one. */
-    private fun failed(e: Throwable) {
+    /**
+     * A wallet failure (including the user cancelling the signature) keeps the quote and shows the
+     * wallet's message. Anything else is a [SwapProblem]; a stale quote can't be filled again, so
+     * "price moved" drops it and offers a new one.
+     */
+    private fun failed(what: String, e: Exception) {
+        if (e is SeekerConnectException) {
+            logWalletFailure(what, e)
+            val note = walletMessage(e)
+            _swap.update { it.copy(filling = false, problem = null, walletNote = note) }
+            return
+        }
+        LabLog.error(what, e)
         val problem = SwapErrors.forThrowable(e)
         _swap.update {
             it.copy(filling = false, problem = problem, ticket = it.ticket.takeIf { problem != SwapProblem.PRICE_MOVED })
