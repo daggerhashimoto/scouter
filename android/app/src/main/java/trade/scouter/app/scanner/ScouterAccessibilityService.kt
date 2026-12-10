@@ -94,8 +94,11 @@ class ScouterAccessibilityService : AccessibilityService() {
             val (node, depth) = stack.removeLast()
             if (visited < MAX_NODES) {
                 visited++
-                node.text?.let { out.append(it).append('\n') }
-                node.contentDescription?.let { out.append(it).append('\n') }
+                // Never read what the user is typing (compose boxes, search fields): only what's on screen.
+                if (!node.isEditable && !node.isPassword) {
+                    node.text?.let { out.append(it).append('\n') }
+                    node.contentDescription?.let { out.append(it).append('\n') }
+                }
                 if (dump) LabLog.log(describe(node, depth))
                 if (depth < MAX_DEPTH) {
                     for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let { stack.addLast(it to depth + 1) }
