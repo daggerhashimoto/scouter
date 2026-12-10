@@ -19,6 +19,7 @@ import trade.scouter.app.overlay.OverlayController
 import trade.scouter.app.scanner.Detection
 import trade.scouter.app.scanner.ScouterAccessibilityService
 import trade.scouter.app.swap.PaperFillStore
+import trade.scouter.app.wallet.QuietCancelPresenter
 import java.io.File
 
 /** App-scoped singletons. Everything is lazy: the base context isn't attached at construction. */
@@ -32,7 +33,7 @@ class ScouterApp : Application() {
             SeekerConnectConfig(identity = IDENTITY, chain = CHAIN),
             MwaSeekerLink(this),
             SharedPreferencesAuthorizationCache(this),
-            walletDialogs,
+            QuietCancelPresenter(walletDialogs),
         )
     }
 

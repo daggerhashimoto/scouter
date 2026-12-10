@@ -1,6 +1,7 @@
 package trade.scouter.app.wallet
 
 import com.solanamobile.seekerconnect.SeekerConnectException
+import com.solanamobile.seekerconnect.SeekerConnectPresenter
 import kotlinx.coroutines.CancellationException
 import trade.scouter.app.lab.LabLog
 
@@ -11,6 +12,27 @@ const val WALLET_UNREACHABLE = "Couldn't reach the wallet. If it's your first ti
 const val WALLET_CANCELLED = "Cancelled in wallet."
 const val WALLET_GENERIC = "Wallet error. Try again."
 const val WALLET_NOT_FOUND = "No Solana wallet found on this phone."
+
+/** Backing out, tapping Decline, or the session closing: all read as the user cancelling. */
+val USER_CANCEL_CODES: Set<SeekerConnectException.Code> = setOf(
+    SeekerConnectException.Code.SESSION_CLOSED,
+    SeekerConnectException.Code.CANCELLED,
+    SeekerConnectException.Code.AUTHORIZATION_DECLINED,
+    SeekerConnectException.Code.REQUEST_DECLINED,
+)
+
+/**
+ * Seeker Connect's presenter, minus its error dialog for user cancels: the library shows
+ * "Connection lost" when the user just backs out of the wallet. Our own neutral
+ * "Cancelled in wallet." note covers those; every other failure still gets the library dialog.
+ */
+class QuietCancelPresenter(private val inner: SeekerConnectPresenter) : SeekerConnectPresenter {
+    override fun interactionStarted(cancel: () -> Unit): () -> Unit = inner.interactionStarted(cancel)
+
+    override fun interactionFailed(error: SeekerConnectException) {
+        if (error.code !in USER_CANCEL_CODES) inner.interactionFailed(error)
+    }
+}
 
 /**
  * Plain message for a failed Seeker Connect call, keyed on [SeekerConnectException.code].
@@ -24,12 +46,7 @@ fun walletMessage(t: Throwable): WalletMessage {
     return when ((t as? SeekerConnectException)?.code) {
         SeekerConnectException.Code.ASSOCIATION_FAILED -> WalletMessage(WALLET_UNREACHABLE)
         SeekerConnectException.Code.NO_WALLET_FOUND -> WalletMessage(WALLET_NOT_FOUND)
-        // Backing out, tapping Decline, or the session closing all read as the user cancelling.
-        SeekerConnectException.Code.SESSION_CLOSED,
-        SeekerConnectException.Code.CANCELLED,
-        SeekerConnectException.Code.AUTHORIZATION_DECLINED,
-        SeekerConnectException.Code.REQUEST_DECLINED,
-        -> WalletMessage(WALLET_CANCELLED, cancelled = true)
+        in USER_CANCEL_CODES -> WalletMessage(WALLET_CANCELLED, cancelled = true)
         else -> WalletMessage(WALLET_GENERIC)
     }
 }

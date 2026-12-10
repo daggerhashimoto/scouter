@@ -21,6 +21,18 @@ class WalletErrorsTest {
     private fun wallet(code: Code, cause: Throwable? = null) = SeekerConnectException(code, "msg for $code", cause)
 
     @Test
+    fun `quiet presenter hides the library dialog only for user cancels`() {
+        val shown = mutableListOf<Code>()
+        val inner = object : com.solanamobile.seekerconnect.SeekerConnectPresenter {
+            override fun interactionStarted(cancel: () -> Unit): () -> Unit = {}
+            override fun interactionFailed(error: SeekerConnectException) { shown += error.code }
+        }
+        val quiet = QuietCancelPresenter(inner)
+        Code.entries.forEach { quiet.interactionFailed(wallet(it)) }
+        assertEquals(Code.entries.filter { it !in USER_CANCEL_CODES }, shown)
+    }
+
+    @Test
     fun `association failure asks to finish Seed Vault setup`() {
         val m = walletMessage(wallet(Code.ASSOCIATION_FAILED))
         assertEquals(WALLET_UNREACHABLE, m.text)
