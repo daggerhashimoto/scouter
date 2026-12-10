@@ -1,0 +1,335 @@
+import { Hono, type Context } from "hono";
+import { z } from "zod";
+import { combineStatus, type CacheCtx } from "./cache";
+import { canonicalByMint, canonicalByTicker } from "./canonical";
+import { ATTRIBUTION, modeOf, type AppEnv, type Env } from "./env";
+import { ApiError, UpstreamError, errorBody } from "./errors";
+import { computeFairPrice } from "./fairPrice";
+import {
+  CANDLE_LIMIT,
+  PINNED_POOLS,
+  TF_MAP,
+  hoursSince,
+  parseAuthority,
+  parseCandles,
+  parseHolders,
+  parseTopHolders,
+  pickTopPool,
+  poolFromResource,
+} from "./hud";
+import { rankCandidates, type JupToken } from "./resolve";
+import { scouterCheck } from "./scouterCheck";
+import {
+  getCgInfo,
+  getCgPool,
+  getCgToken,
+  getPoolOhlcv,
+  getPrices,
+  getTokenMeta,
+  getTopHolders,
+  jupSearch,
+  toNum,
+} from "./services";
+import { jupGet, jupPost } from "./upstream";
+import {
+  EXECUTE_MAX_BODY_BYTES,
+  executeBodySchema,
+  mintParamSchema,
+  orderQuerySchema,
+  parseResolveQuery,
+  pricesQuerySchema,
+  resolveQuerySchema,
+  tokenQuerySchema,
+} from "./validate";
+
+const app = new Hono<AppEnv>();
+
+function cacheCtx(c: Context<AppEnv>): CacheCtx {
+  let waitUntil: CacheCtx["waitUntil"];
+  try {
+    const ec = c.executionCtx;
+    waitUntil = (p) => ec.waitUntil(p);
+  } catch {
+    waitUntil = undefined;
+  }
+  return { env: c.env, waitUntil };
+}
+
+function zodMessage(err: z.ZodError): string {
+  return err.issues
+    .slice(0, 3)
+    .map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message))
+    .join("; ");
+}
+
+function parseOr400<T>(schema: z.ZodType<T>, input: unknown): T {
+  const r = schema.safeParse(input);
+  if (!r.success) throw new ApiError(400, "BAD_REQUEST", zodMessage(r.error));
+  return r.data;
+}
+
+// ---------------------------------------------------------------- middleware
+
+app.use("*", async (c, next) => {
+  c.header("x-scouter-mode", modeOf(c.env));
+  const rl = c.env.RATE_LIMITER;
+  if (rl) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    let ok = true;
+    try {
+      ok = (await rl.limit({ key: `ip:${ip}` })).success;
+    } catch {
+      ok = true; // fail open if the binding errors
+    }
+    if (!ok) {
+      return c.json(errorBody("RATE_LIMITED", "Too many requests: limit is 60 per minute per IP"), 429, {
+        "retry-after": "60",
+      });
+    }
+  }
+  await next();
+});
+
+app.onError((err, c) => {
+  if (err instanceof ApiError) {
+    return c.json(errorBody(err.code, err.message, err.details), err.status as 400);
+  }
+  if (err instanceof UpstreamError) {
+    const code = err.upstream === "coingecko" ? "UPSTREAM_COINGECKO" : "UPSTREAM_JUPITER";
+    const msg =
+      err.status === 0
+        ? `${err.upstream} did not respond in time`
+        : err.status === 429
+          ? `${err.upstream} rate limit reached, retry shortly`
+          : `${err.upstream} returned ${err.status}`;
+    return c.json(errorBody(err.status === 0 ? "UPSTREAM_TIMEOUT" : code, msg), 502);
+  }
+  console.error(JSON.stringify({ msg: "unhandled", route: c.req.path, name: (err as Error)?.name }));
+  return c.json(errorBody("INTERNAL", "Internal error"), 500);
+});
+
+app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
+
+// ---------------------------------------------------------------- routes
+
+app.get("/v1/health", (c) => {
+  parseOr400(z.object({}).strict(), c.req.query());
+  return c.json({ ok: true, mode: modeOf(c.env), attribution: ATTRIBUTION, version: c.env.VERSION ?? "dev" });
+});
+
+app.get("/v1/resolve", async (c) => {
+  const { q } = parseOr400(resolveQuerySchema, c.req.query());
+  const rq = parseResolveQuery(q);
+  if (!rq) {
+    throw new ApiError(400, "BAD_REQUEST", "q must be a Solana mint address or a ticker ($ optional, 1-12 letters/digits)");
+  }
+  const canon = rq.kind === "ticker" ? canonicalByTicker(rq.ticker) : canonicalByMint(rq.mint);
+  let tokens: JupToken[] = [];
+  let partial = false;
+  let cacheStatus = "MISS";
+  try {
+    const r = await jupSearch(cacheCtx(c), "resolve", rq.kind === "ticker" ? rq.ticker : rq.mint);
+    tokens = r.value;
+    cacheStatus = r.status;
+  } catch (e) {
+    // Jupiter down or rate-limited: still answer canonical tickers from the built-in list.
+    if (!canon) throw e;
+    partial = true;
+  }
+  c.header("x-scouter-cache", cacheStatus);
+  const result = rankCandidates(tokens, rq);
+  return c.json({ ...result, partial, mode: modeOf(c.env) });
+});
+
+app.get("/v1/token/:mint", async (c) => {
+  const mint = parseOr400(mintParamSchema, c.req.param("mint"));
+  const { tf = "1h" } = parseOr400(tokenQuerySchema, c.req.query());
+  const env = c.env;
+  const mode = modeOf(env);
+  const ctx = cacheCtx(c);
+  const route = "token";
+
+  const tokenP = getCgToken(ctx, route, mint).catch((e) => {
+    if (e instanceof UpstreamError && e.status === 404) {
+      throw new ApiError(404, "NOT_FOUND", "Token not found on CoinGecko onchain (GeckoTerminal)");
+    }
+    throw e;
+  });
+  const infoP = getCgInfo(ctx, route, mint).catch(() => null);
+  const pinned = PINNED_POOLS[mint];
+  const pinnedP = pinned ? getCgPool(ctx, route, pinned).catch(() => null) : Promise.resolve(null);
+  const metaP = getTokenMeta(ctx, route, mint);
+  const holdersP = mode === "analyst" ? getTopHolders(ctx, route, mint).catch(() => null) : Promise.resolve(null);
+
+  const [tokRes, infoRes, meta, topRes, pinnedRes] = await Promise.all([tokenP, infoP, metaP, holdersP, pinnedP]);
+  const tok = (tokRes.value as any)?.data?.attributes ?? {};
+  const info = (infoRes?.value as any)?.data?.attributes ?? {};
+  const topPool =
+    (pinnedRes ? poolFromResource((pinnedRes.value as any)?.data, mint) : null) ?? pickTopPool(tokRes.value, mint);
+
+  const candlesP = topPool
+    ? getPoolOhlcv(ctx, route, topPool.address, TF_MAP[tf], mint, CANDLE_LIMIT).catch(() => null)
+    : Promise.resolve(null);
+  // Pool price changes describe the pool's base token; when our token is the quote side
+  // (typical for SOL/USDC), fall back to simple token_price for h24 and leave the rest null.
+  const priceP =
+    topPool && topPool.tokenIsBase ? Promise.resolve(null) : getPrices(ctx, route, [mint]).catch(() => null);
+  const [ohlcvRes, priceRes] = await Promise.all([candlesP, priceP]);
+
+  const change = topPool?.tokenIsBase
+    ? topPool.priceChange
+    : { m5: null, h1: null, h6: null, h24: priceRes?.value[mint]?.change24h ?? null };
+
+  const holders = parseHolders(infoRes?.value);
+  const mintAuthority = parseAuthority(info.mint_authority);
+  const freezeAuthority = parseAuthority(info.freeze_authority);
+  const gtScore = toNum(info.gt_score);
+  const isCanonical = canonicalByMint(mint) !== undefined;
+  const liquidityUsd = topPool?.reserveUsd ?? null;
+  const poolAgeHours = hoursSince(topPool?.createdAt ?? null);
+
+  const cacheStatus = combineStatus(
+    ...[tokRes, infoRes, ohlcvRes, priceRes, topRes, pinnedRes].filter(Boolean).map((r) => r!.status),
+  );
+  c.header("x-scouter-cache", cacheStatus);
+
+  return c.json({
+    mint,
+    symbol: typeof tok.symbol === "string" ? tok.symbol : null,
+    name: typeof tok.name === "string" ? tok.name : null,
+    image: typeof tok.image_url === "string" && tok.image_url !== "missing.png" ? tok.image_url : null,
+    decimals: toNum(tok.decimals),
+    coingeckoCoinId: typeof tok.coingecko_coin_id === "string" ? tok.coingecko_coin_id : null,
+    priceUsd: toNum(tok.price_usd),
+    change,
+    volume24hUsd: toNum(tok.volume_usd?.h24),
+    liquidityUsd,
+    fdvUsd: toNum(tok.fdv_usd),
+    marketCapUsd: toNum(tok.market_cap_usd),
+    gtScore,
+    mintAuthority,
+    freezeAuthority,
+    holders: { count: holders.count, top10Pct: holders.top10Pct, distribution: holders.distribution },
+    topPool: topPool
+      ? { address: topPool.address, dex: topPool.dex, name: topPool.name, createdAt: topPool.createdAt }
+      : null,
+    timeframe: tf,
+    candles: ohlcvRes ? parseCandles(ohlcvRes.value) : [],
+    topHolders: mode === "analyst" && topRes ? parseTopHolders(topRes.value) : null,
+    isCanonical,
+    isVerified: meta.isVerified,
+    scouterCheck: scouterCheck({
+      isCanonical,
+      isVerified: meta.isVerified,
+      mintAuthority,
+      freezeAuthority,
+      liquidityUsd,
+      hasPool: topPool !== null,
+      top10Pct: holders.top10Pct,
+      gtScore,
+      poolAgeHours,
+      infoAvailable: infoRes !== null,
+    }),
+    stale: cacheStatus === "STALE",
+    mode,
+    attribution: ATTRIBUTION,
+  });
+});
+
+app.get("/v1/prices", async (c) => {
+  const { mints } = parseOr400(pricesQuerySchema, c.req.query());
+  const r = await getPrices(cacheCtx(c), "prices", mints);
+  c.header("x-scouter-cache", r.status);
+  const prices: Record<string, { usd: number | null; change24h: number | null }> = {};
+  for (const m of mints) prices[m] = r.value[m] ?? { usd: null, change24h: null };
+  return c.json({ prices, stale: r.status === "STALE", mode: modeOf(c.env), attribution: ATTRIBUTION });
+});
+
+/** Decimals without spending Jupiter quota: canonical table, then cached CG token. */
+async function decimalsOf(ctx: CacheCtx, mint: string): Promise<number | null> {
+  const canon = canonicalByMint(mint);
+  if (canon) return canon.decimals;
+  try {
+    const r = await getCgToken(ctx, "swap_order", mint);
+    return toNum((r.value as any)?.data?.attributes?.decimals);
+  } catch {
+    return null;
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([p.catch(() => fallback), new Promise<T>((res) => setTimeout(() => res(fallback), ms))]);
+}
+
+app.get("/v1/swap/order", async (c) => {
+  const q = parseOr400(orderQuerySchema, c.req.query());
+  const ctx = cacheCtx(c);
+  c.header("cache-control", "no-store");
+
+  const query: Record<string, string> = { inputMint: q.inputMint, outputMint: q.outputMint, amount: q.amount };
+  if (q.taker) query.taker = q.taker;
+
+  const orderP = jupGet(c.env, "swap_order", "/swap/v2/order", query);
+  // Fair-price inputs run in parallel and can never fail the order.
+  const fairInputsP = withTimeout(
+    Promise.all([
+      getPrices(ctx, "swap_order", [q.inputMint, q.outputMint]),
+      decimalsOf(ctx, q.inputMint),
+      decimalsOf(ctx, q.outputMint),
+    ]),
+    3000,
+    null,
+  );
+  const [order, fairInputs] = await Promise.all([orderP, fairInputsP]);
+
+  if (order.status !== 200 || typeof order.body !== "object" || order.body === null || Array.isArray(order.body)) {
+    const msg = (order.body as any)?.error ?? (order.body as any)?.message ?? `Jupiter returned ${order.status}`;
+    throw new ApiError(400, "UPSTREAM_JUPITER_REJECTED", String(msg).slice(0, 300), order.body);
+  }
+  const body = order.body as Record<string, unknown>;
+
+  let fairPrice = null;
+  // Stale (stale-if-error) prices must not be compared with a live quote.
+  if (fairInputs && fairInputs[0].status !== "STALE") {
+    const [prices, inDec, outDec] = fairInputs;
+    const fp = computeFairPrice({
+      inAmount: body.inAmount,
+      outAmount: body.outAmount,
+      inDecimals: inDec,
+      outDecimals: outDec,
+      cgInputUsd: prices.value[q.inputMint]?.usd ?? null,
+      cgOutputUsd: prices.value[q.outputMint]?.usd ?? null,
+    });
+    if (fp) fairPrice = { ...fp, mode: modeOf(c.env), attribution: ATTRIBUTION };
+  }
+  // Jupiter's JSON stays at top level, unchanged (incl. its own `mode` field). We only add fairPrice.
+  return c.json({ ...body, fairPrice });
+});
+
+app.post("/v1/swap/execute", async (c) => {
+  c.header("cache-control", "no-store");
+  parseOr400(z.object({}).strict(), c.req.query());
+  const len = Number(c.req.header("content-length") ?? "0");
+  if (len > EXECUTE_MAX_BODY_BYTES) throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Body too large");
+  const text = await c.req.text();
+  if (text.length > EXECUTE_MAX_BODY_BYTES) throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Body too large");
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new ApiError(400, "BAD_REQUEST", "Body must be JSON {signedTransaction, requestId}");
+  }
+  const body = parseOr400(executeBodySchema, json);
+  const r = await jupPost(c.env, "swap_execute", "/swap/v2/execute", {
+    signedTransaction: body.signedTransaction,
+    requestId: body.requestId,
+  });
+  if (r.status !== 200) {
+    const msg = (r.body as any)?.error ?? (r.body as any)?.message ?? `Jupiter returned ${r.status}`;
+    throw new ApiError(400, "UPSTREAM_JUPITER_REJECTED", String(msg).slice(0, 300), r.body);
+  }
+  return c.json(r.body as Record<string, unknown>);
+});
+
+export default app;
+export { app };

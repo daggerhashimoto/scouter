@@ -1,0 +1,450 @@
+# Scouter Worker API (v1)
+
+Base URL: `https://scouter-api.<subdomain>.workers.dev` (filled in after the first deploy; the
+deploy was blocked on 10 Dec by an unverified Cloudflare account email). The examples below are
+real responses captured on 2026-12-10 from the same code running under `wrangler dev` in
+**public** mode (GeckoTerminal + live Jupiter), trimmed where marked.
+
+All responses are JSON (`content-type: application/json`). Every response carries the header
+`x-scouter-mode: public|analyst`. Data routes also send `x-scouter-cache: MISS|HIT-MEM|HIT-EDGE|STALE`
+(informational only).
+
+**Caching and `stale`.** CoinGecko data is cached at the edge. In public mode: prices 20 s, token 60 s,
+candles 120 s, token info 300 s. In analyst mode: prices 5 s, token 30 s, candles 60 s, info 120 s.
+If the upstream fails, for example with a GeckoTerminal 429, the Worker serves the last good copy
+for up to 15 more minutes and sets `"stale": true` in the body (`/v1/token`, `/v1/prices`). Show a
+small "delayed" hint when `stale` is true.
+
+## Conventions
+
+- **Modes.** `mode` is `"public"` until a CoinGecko Analyst key is set as a Worker secret, then
+  `"analyst"`. The switch happens at runtime and needs no app change. Analyst-only sections
+  (`topHolders`) are `null` in public mode.
+- **Attribution.** Any body that contains CoinGecko data has `"attribution": "Data by CoinGecko API"`.
+  Show it in the UI wherever that data is shown.
+- **Scouter verdicts are Scouter's, not CoinGecko's.** `scouterCheck` (token, resolve) and
+  `fairPrice` (swap) are Scouter's checks built from CoinGecko and Jupiter inputs. Label them
+  "Scouter check" / "Scouter fair-price check" (the `label` field carries the exact string).
+- **Numbers.** USD values, percentages and prices are JSON numbers (floats). Token amounts in
+  swap routes are **strings of integer base units**, exactly as Jupiter returns them.
+- **Nullability.** Any field documented as `| null` can be null whenever the upstream lacks it.
+  Never assume presence.
+- **Strict params.** Unknown query parameters get a `400`. Send only the documented ones.
+- **Rate limit.** 60 requests per minute per IP (per Cloudflare location). Over the limit you get `429`
+  with `retry-after: 60`.
+
+### Error shape (all non-2xx)
+
+```json
+{ "error": { "code": "BAD_REQUEST", "message": "q must be a Solana mint address or a ticker ($ optional, 1-12 letters/digits)" } }
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `BAD_REQUEST` | Validation failed (bad mint, unknown param, bad amount, bad body). |
+| 400 | `UPSTREAM_JUPITER_REJECTED` | Jupiter answered 4xx (e.g. no route, bad amount). `error.details` holds Jupiter's JSON body. |
+| 404 | `NOT_FOUND` | Unknown route, or `/v1/token/:mint` for a token CoinGecko onchain doesn't know. |
+| 413 | `PAYLOAD_TOO_LARGE` | `/v1/swap/execute` body over 8 KiB. |
+| 429 | `RATE_LIMITED` | Per-IP limit hit. Retry after 60 s. |
+| 502 | `UPSTREAM_COINGECKO` / `UPSTREAM_JUPITER` | Upstream returned 429 or 5xx. Retry shortly. |
+| 502 | `UPSTREAM_TIMEOUT` | Upstream did not answer within 8 s. |
+| 500 | `INTERNAL` | Bug. |
+
+### Shared types
+
+```ts
+type Mint = string            // base58 Solana address, 32–44 chars, decodes to 32 bytes
+type Mode = "public" | "analyst"
+```
+
+---
+
+## GET /v1/health
+
+No params.
+
+```json
+{ "ok": true, "mode": "public", "attribution": "Data by CoinGecko API", "version": "0.1.0" }
+```
+
+---
+
+## GET /v1/resolve?q=
+
+Resolves a cashtag/ticker or a mint to ranked token candidates with a copycat filter.
+
+| Param | Rule |
+|---|---|
+| `q` | A mint, **or** a ticker: optional leading `$`, then 1–12 letters/digits (`$TSLAx`, `BONK`, `wif`). URL-encode `$` as `%24`. |
+
+Response:
+
+```ts
+{
+  query: { kind: "ticker" | "mint", value: string },   // value: ticker without "$", or the mint
+  candidates: Candidate[],      // ranked, best first; up to ~21 (Jupiter page of 20 + injected canonical)
+  best: Candidate | null,       // what the app should show by default (null: no confident match)
+  clonesFiltered: number,       // count of COPYCAT candidates (computed live, never hardcoded)
+  partial: boolean,             // true: Jupiter was unavailable, answer came from the built-in canonical list only
+  mode: Mode
+}
+type Candidate = {
+  mint: Mint, symbol: string, name: string, icon: string | null, decimals: number | null,
+  isVerified: boolean,          // Jupiter isVerified === true
+  isCanonical: boolean,         // on Scouter's built-in list (SOL, USDC, JUP, BONK, WIF, NVDAx, TSLAx, AAPLx, SPYx, MSTRx, COINx)
+  isToken2022: boolean,
+  liquidityUsd: number | null, priceUsd: number | null,   // from Jupiter
+  scouterCheck: "VERIFIED" | "UNVERIFIED" | "COPYCAT"
+}
+```
+
+`scouterCheck` per candidate:
+- `VERIFIED`: canonical or Jupiter-verified.
+- `COPYCAT`: not verified, and its symbol (case-insensitive, leading `$` stripped) equals the symbol
+  of a verified/canonical token in the same result or on the canonical list.
+- `UNVERIFIED`: anything else.
+
+Ranking: for a mint query the queried mint is always first. Otherwise: exact-symbol canonical >
+exact-symbol verified > exact-symbol unverified (only when no trusted token has that symbol) >
+other verified > other unverified > COPYCAT, then by liquidity. A copycat can never outrank the
+real token, however much liquidity it fakes. `best` is `null` when the top candidate is neither an
+exact symbol match nor verified.
+
+UI suggestion: show `best`, hide `COPYCAT` rows by default behind "N clones filtered" (`clonesFiltered`).
+
+Example `GET /v1/resolve?q=%24TSLAx` (trimmed: 3 of 20 candidates shown, one of each kind):
+
+```json
+{
+  "query": { "kind": "ticker", "value": "TSLAx" },
+  "candidates": [
+    {
+      "mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      "symbol": "TSLAx",
+      "name": "Tesla xStock",
+      "icon": "https://static.datapi.jup.ag/token-icons/e1d90902b191d70826c331e81dee1c19bf7d8884e436626153ff09397c36d278.webp",
+      "decimals": 8,
+      "isVerified": true,
+      "isCanonical": true,
+      "isToken2022": true,
+      "liquidityUsd": 1276009.4503638486,
+      "priceUsd": 350.2317756615183,
+      "scouterCheck": "VERIFIED"
+    },
+    {
+      "mint": "4Jt1W3in44v2YUXYYgCw9k7ukorznJ4cnf2okY9hpump",
+      "symbol": "TxB",
+      "name": "Tesla X bitcoin",
+      "icon": "https://static.datapi.jup.ag/token-icons/f2a030a223e21aa0035092fdc7f97c588bd061c68ed517f099b0335ad9370660.webp",
+      "decimals": 6,
+      "isVerified": false,
+      "isCanonical": false,
+      "isToken2022": true,
+      "liquidityUsd": 2953.262789629372,
+      "priceUsd": 0.000002754139404329259,
+      "scouterCheck": "UNVERIFIED"
+    },
+    {
+      "mint": "hxXvnkVRYsrvcFsVo8wHK1CQZ6UPeMMd8FwJpgVpump",
+      "symbol": "TSLAX",
+      "name": "TeslaX",
+      "icon": "https://axiomtrading-v2.axiom-cdn.io/GLWNLftMMnuKS6hrcnLQoM6XJaWXisfiGz9qp4pApump.webp",
+      "decimals": 6,
+      "isVerified": false,
+      "isCanonical": false,
+      "isToken2022": true,
+      "liquidityUsd": 3059.6886632910405,
+      "priceUsd": null,
+      "scouterCheck": "COPYCAT"
+    }
+  ],
+  "best": { "mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", "symbol": "TSLAx", "…": "same object as candidates[0]" },
+  "clonesFiltered": 10,
+  "partial": false,
+  "mode": "public"
+}
+```
+
+(Live: 20 Jupiter results = 1 verified, 10 same-symbol copycats (`TSLAx`/`TSLAX`/`tslax`),
+9 other unverified tokens such as "TESLA XMAS" and "TxB".)
+
+---
+
+## GET /v1/token/:mint?tf=
+
+The HUD payload for one token.
+
+| Param | Rule |
+|---|---|
+| `:mint` | Mint (path). |
+| `tf` | Optional candle timeframe: `5m`, `15m`, `1h` (default), `4h`, `1d`. Up to 60 candles. |
+
+```ts
+{
+  mint: Mint, symbol: string | null, name: string | null,
+  image: string | null,                  // CoinGecko image URL
+  decimals: number | null, coingeckoCoinId: string | null,
+  priceUsd: number | null,
+  change: { m5: number|null, h1: number|null, h6: number|null, h24: number|null },  // percent
+  volume24hUsd: number | null,
+  liquidityUsd: number | null,           // reserve of the top pool (see topPool)
+  fdvUsd: number | null, marketCapUsd: number | null,
+  gtScore: number | null,                // GeckoTerminal score 0–100
+  mintAuthority: boolean | null,         // true = authority still active, false = revoked, null = unknown
+  freezeAuthority: boolean | null,
+  holders: { count: number|null, top10Pct: number|null,
+             distribution: { top_10?: number, "11_20"?: number, "21_40"?: number, rest?: number } | null },
+  topPool: { address: string, dex: string|null, name: string|null, createdAt: string|null } | null,
+  timeframe: "5m"|"15m"|"1h"|"4h"|"1d",
+  candles: [t, o, h, l, c, v][],         // ascending by t (unix seconds), USD, from the top pool; [] if unavailable
+  topHolders: { rank: number|null, address: string, label: string|null, amount: number|null,
+                percentage: number|null, valueUsd: number|null }[] | null,   // analyst mode only, else null
+  isCanonical: boolean, isVerified: boolean | null,   // null = Jupiter unavailable
+  scouterCheck: { verdict: "SAFE"|"CAUTION"|"DANGER", reasons: string[], label: "Scouter check" },
+  stale: boolean,                        // true = some CoinGecko part is a cached copy served after an upstream error
+  mode: Mode, attribution: "Data by CoinGecko API"
+}
+```
+
+Notes:
+- `change.m5/h1/h6` come from the top pool and are only set when the token is that pool's base
+  token. Otherwise only `h24` is filled (from CoinGecko token_price).
+- Top pool choice: the first GT top pool paired against SOL/USDC/USDT, preferring pools where the
+  token is the base. SOL and USDC are pinned to the Orca SOL/USDC pool, because GT's top-pool list
+  for them was full of junk pools claiming billions in reserves.
+- There is no honeypot field on Solana; none is exposed.
+- `scouterCheck` rules (first level that matches wins; `reasons` lists every triggered rule, DANGER
+  first, then informational notes):
+  - **Trusted** = canonical or Jupiter-verified. Mint and freeze authority count **only against
+    untrusted** tokens (USDC and xStocks keep them legitimately).
+  - **DANGER**: untrusted with mint authority active; untrusted with freeze authority active; top pool
+    liquidity < $10k; no pool at all.
+  - **CAUTION**: top 10 holders > 50 %; GT score < 40; top pool liquidity < $100k; top pool younger
+    than 24 h; untrusted token whose safety data (token info) could not be fetched.
+  - **SAFE**: none of the above.
+  - Missing inputs never trigger a rule.
+  - Note: TSLAx (top 10 hold 65.9 %) and SOL (59.8 %) both get **CAUTION** under these rules,
+    because holder concentration also counts for trusted tokens.
+
+Example `GET /v1/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB?tf=1h` (trimmed: 3 of 60 candles):
+
+```json
+{
+  "mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+  "symbol": "TSLAx",
+  "name": "Tesla xStock",
+  "image": "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
+  "decimals": 8,
+  "coingeckoCoinId": "tesla-xstock",
+  "priceUsd": 351.4130000329,
+  "change": { "m5": -0.07, "h1": 0.29, "h6": -0.11, "h24": -0.87 },
+  "volume24hUsd": 2744772.0285618,
+  "liquidityUsd": 1909474.0556,
+  "fdvUsd": 80695894.8958855,
+  "marketCapUsd": 56315023.6360632,
+  "gtScore": 79.22077922077922,
+  "mintAuthority": true,
+  "freezeAuthority": true,
+  "holders": {
+    "count": 70982,
+    "top10Pct": 65.9416,
+    "distribution": { "top_10": 65.9416, "11_20": 9.1182, "21_40": 6.1165, "rest": 18.8237 }
+  },
+  "topPool": {
+    "address": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
+    "dex": "raydium-clmm",
+    "name": "TSLAx / USDC",
+    "createdAt": "2026-02-11T11:43:11Z"
+  },
+  "timeframe": "1h",
+  "candles": [
+    [1796914800, 361.81538588160737, 361.81538588160737, 350.8745052703671, 351.993308915516, 202220.6468175686],
+    [1796918400, 351.993308915516, 354.28789710806916, 349.62216567363413, 350.61434634672605, 83955.12169903771],
+    [1796922000, 350.61434634672605, 352.9439274783574, 349.25329699091424, 351.4130000328681, 33094.64568315103]
+  ],
+  "topHolders": null,
+  "isCanonical": true,
+  "isVerified": true,
+  "scouterCheck": {
+    "verdict": "CAUTION",
+    "reasons": [
+      "Top 10 holders own 65.9% of supply",
+      "On Scouter's canonical token list",
+      "Issuer keeps mint/freeze authority (normal for stablecoins and tokenized stocks)"
+    ],
+    "label": "Scouter check"
+  },
+  "stale": false,
+  "mode": "public",
+  "attribution": "Data by CoinGecko API"
+}
+```
+
+(`stale` was added after this capture; the rest is verbatim.)
+
+---
+
+## GET /v1/prices?mints=
+
+| Param | Rule |
+|---|---|
+| `mints` | 1–30 comma-separated mints (duplicates are dropped). |
+
+```ts
+{ prices: { [mint: Mint]: { usd: number | null, change24h: number | null } },  // every requested mint is present
+  stale: boolean, mode: Mode, attribution: "Data by CoinGecko API" }
+```
+
+Cached for 20 s in public mode and 5 s in analyst mode. Don't poll faster than that. Example `GET /v1/prices?mints=So111…112,EPjF…Dt1v`:
+
+```json
+{
+  "prices": {
+    "So11111111111111111111111111111111111111112": { "usd": 59.1252130849636, "change24h": -4.453875368720275 },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { "usd": 1.002878707073059, "change24h": 0.2585921504 }
+  },
+  "stale": false,
+  "mode": "public",
+  "attribution": "Data by CoinGecko API"
+}
+```
+
+---
+
+## GET /v1/swap/order
+
+Proxies Jupiter Swap V2 `GET /swap/v2/order`. Never cached (`cache-control: no-store`).
+
+| Param | Rule |
+|---|---|
+| `inputMint` | Mint. |
+| `outputMint` | Mint, different from `inputMint`. |
+| `amount` | Input amount in **base units**: integer string, no leading zeros, ≤ u64. 0.012 SOL = `12000000`. |
+| `taker` | Optional wallet address. Without it you get a quote only (`transaction: null`). |
+
+Response: **Jupiter's order JSON at top level, unchanged**, plus one added key, `fairPrice`.
+Fields the app needs from Jupiter:
+
+| Field | Meaning |
+|---|---|
+| `transaction` | `null` without `taker`; `""` when Jupiter couldn't build it (see `errorCode`/`errorMessage`); otherwise a base64 unsigned v0 transaction. The wallet signs it as-is. |
+| `requestId` | Pass it to `/v1/swap/execute`. |
+| `inAmount`, `outAmount`, `otherAmountThreshold` | Integer strings in base units. |
+| `router`, `swapType` | e.g. `"metis"`/`"aggregator"`, `"jupiterz"`/`"rfq"`. On RFQ routes the market maker co-signs inside execute. |
+| `slippageBps`, `feeBps`, `priceImpact`, `priceImpactPct`, `inUsdValue`, `outUsdValue`, `gasless` | Jupiter's quote details. |
+| `errorCode`, `errorMessage` | Present when Jupiter returns a quote but no transaction. |
+| `mode` | **Jupiter's** field (e.g. `"ultra"`), **not** Scouter's mode. Scouter's mode is in `fairPrice.mode` and the `x-scouter-mode` header. |
+
+```ts
+fairPrice: {
+  cgInputUsd: number, cgOutputUsd: number,            // CoinGecko spot (token_price)
+  quoteValueInUsd: number,   // inAmount/10^inDecimals * cgInputUsd
+  quoteValueOutUsd: number,  // outAmount/10^outDecimals * cgOutputUsd
+  spreadBps: number,         // (in - out) / in * 10000. Positive = quote worse than CG spot; negative = better.
+  warning: boolean,          // spreadBps > 100
+  label: "Scouter fair-price check",
+  mode: Mode, attribution: "Data by CoinGecko API"
+} | null                     // null when CG prices/decimals are unavailable or only stale; the order itself still succeeds
+```
+
+Example `GET /v1/swap/order?inputMint=So11111111111111111111111111111111111111112&outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&amount=12000000`
+(complete apart from `routePlan`, trimmed to 1 entry; this one happened to route via JupiterZ RFQ):
+
+```json
+{
+  "inputMint": "So11111111111111111111111111111111111111112",
+  "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "inAmount": "12000000",
+  "outAmount": "710329",
+  "otherAmountThreshold": "710329",
+  "swapMode": "ExactIn",
+  "slippageBps": 0,
+  "priceImpactPct": "0.0008815295905061777",
+  "routePlan": [
+    {
+      "percent": 100,
+      "bps": 10000,
+      "usdValue": 0.7101490532613272,
+      "swapInfo": {
+        "ammKey": "Grr9WnZdcetQywtFXog81UhqmnJyvFhb4AT3ipw44mZP",
+        "label": "JupiterZ",
+        "inputMint": "So11111111111111111111111111111111111111112",
+        "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "inAmount": "12000000",
+        "outAmount": "710329"
+      }
+    }
+  ],
+  "feeMint": "So11111111111111111111111111111111111111112",
+  "feeBps": 2,
+  "transaction": null,
+  "gasless": true,
+  "jitOptimized": false,
+  "signatureFeeLamports": 0,
+  "signatureFeePayer": null,
+  "prioritizationFeeLamports": 0,
+  "prioritizationFeePayer": null,
+  "rentFeeLamports": 0,
+  "rentFeePayer": null,
+  "requestId": "01a2610d-85f0-73bb-bb99-c0ab1e491d90",
+  "swapType": "rfq",
+  "router": "jupiterz",
+  "guaranteedPrice": true,
+  "quoteId": "c868bd6e-7e0c-5e3b-95b3-e89ec2d0c882",
+  "maker": "Grr9WnZdcetQywtFXog81UhqmnJyvFhb4AT3ipw44mZP",
+  "taker": null,
+  "platformFee": { "feeBps": 2, "feeMint": "So11111111111111111111111111111111111111112" },
+  "inUsdValue": 0.7095235872240271,
+  "outUsdValue": 0.7101490532613272,
+  "swapUsdValue": 0.7101490532613272,
+  "priceImpact": 0.08815295905061778,
+  "mode": "ultra",
+  "totalTime": 64,
+  "fairPrice": {
+    "cgInputUsd": 59.1252130849636,
+    "cgOutputUsd": 1.002878707073059,
+    "quoteValueInUsd": 0.709503,
+    "quoteValueOutUsd": 0.712374,
+    "spreadBps": -40.47,
+    "warning": false,
+    "label": "Scouter fair-price check",
+    "mode": "public",
+    "attribution": "Data by CoinGecko API"
+  }
+}
+```
+
+Jupiter 4xx shape (400; illustrative, from the test suite):
+
+```json
+{ "error": { "code": "UPSTREAM_JUPITER_REJECTED", "message": "Invalid amount", "details": { "error": "Invalid amount" } } }
+```
+
+---
+
+## POST /v1/swap/execute
+
+Proxies Jupiter Swap V2 `POST /swap/v2/execute`. Never cached.
+
+Body (`content-type: application/json`, at most 8 KiB, no other keys):
+
+```json
+{ "signedTransaction": "<base64 signed v0 transaction, 100–4096 chars>", "requestId": "<requestId from /v1/swap/order>" }
+```
+
+Response: Jupiter's execute JSON passed through unchanged (HTTP 200), e.g.
+
+```json
+{ "status": "Success", "signature": "5x…", "code": 0, "slot": "…", "inputAmountResult": "12000000", "outputAmountResult": "710329" }
+```
+
+`code === 0` means success. Non-zero `code` with `status: "Failed"` comes back as HTTP 200 too, so
+the app must check `code`. If Jupiter answers 4xx, the Worker returns 400
+`UPSTREAM_JUPITER_REJECTED` with Jupiter's body in `error.details`. The success example above
+follows Jupiter's documented shape; no live swap was executed while writing this.
+
+Validation failure example (400):
+
+```json
+{ "error": { "code": "BAD_REQUEST", "message": "signedTransaction: Too small: expected string to have >=100 characters; signedTransaction: must be base64; requestId: invalid requestId" } }
+```

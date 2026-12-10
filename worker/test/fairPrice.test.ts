@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { computeFairPrice, fromBaseUnits } from "../src/fairPrice";
+import { parseTokenPrices } from "../src/services";
+import { SOL, USDC, fx } from "./helpers";
+
+describe("fair-price math", () => {
+  it("base units", () => {
+    expect(fromBaseUnits("12000000", 9)).toBeCloseTo(0.012, 12);
+    expect(fromBaseUnits("711002", 6)).toBeCloseTo(0.711002, 12);
+    expect(fromBaseUnits("5", 0)).toBe(5);
+    expect(fromBaseUnits("1", 8)).toBeCloseTo(1e-8, 15);
+  });
+
+  it("fixture SOL->USDC quote is slightly better than CG spot (negative spread, no warning)", () => {
+    const prices = parseTokenPrices(fx.gtPrice, [SOL, USDC]);
+    const fp = computeFairPrice({
+      inAmount: fx.jupOrder.inAmount,
+      outAmount: fx.jupOrder.outAmount,
+      inDecimals: 9,
+      outDecimals: 6,
+      cgInputUsd: prices[SOL].usd,
+      cgOutputUsd: prices[USDC].usd,
+    })!;
+    expect(fp.label).toBe("Scouter fair-price check");
+    expect(fp.quoteValueInUsd).toBeCloseTo(0.012 * 59.0605479258079, 5);
+    expect(fp.quoteValueOutUsd).toBeCloseTo(0.711002 * 0.998378719409532, 5);
+    expect(fp.spreadBps).toBeLessThan(0);
+    expect(fp.spreadBps).toBeGreaterThan(-25);
+    expect(fp.warning).toBe(false);
+  });
+
+  it("warns when the quote is > 100 bps worse than spot", () => {
+    const fp = computeFairPrice({ inAmount: "1000000", outAmount: "980000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
+    expect(fp.spreadBps).toBeCloseTo(200, 6);
+    expect(fp.warning).toBe(true);
+    const ok = computeFairPrice({ inAmount: "1000000", outAmount: "995000", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 })!;
+    expect(ok.warning).toBe(false);
+  });
+
+  it("returns null when any input is missing", () => {
+    const base = { inAmount: "1", outAmount: "1", inDecimals: 6, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1 };
+    expect(computeFairPrice({ ...base, cgInputUsd: null })).toBeNull();
+    expect(computeFairPrice({ ...base, outDecimals: null })).toBeNull();
+    expect(computeFairPrice({ ...base, inAmount: undefined })).toBeNull();
+    expect(computeFairPrice({ ...base, cgOutputUsd: 0 })).toBeNull();
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scouter-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    "VERSION": "0.1.0",
+    "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+  },
+  // Per-IP limit, enforced per Cloudflare location. period must be 10 or 60.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ]
+  // Secrets (set with `wrangler secret put`, never in this file):
+  //   JUPITER_API_KEY     required
+  //   COINGECKO_API_KEY   optional; when set the Worker switches to the CoinGecko Pro (Analyst) onchain API
+}
