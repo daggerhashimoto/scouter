@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only spike tooling, merged into debug builds only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".lab.LabActivity"
+            android:exported="false"
+            android:label="Scouter Lab"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Same sheet with the DEFAULT taskAffinity, to compare task routing on device. -->
+        <activity
+            android:name=".sheet.DefaultAffinitySheetActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Scouter (default affinity)"
+            android:launchMode="standard"
+            android:theme="@style/Theme.Scouter.Sheet"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

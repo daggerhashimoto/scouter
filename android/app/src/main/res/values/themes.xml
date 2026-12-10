@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark only; the window background matches the Compose background so launch never flashes white. -->
+    <style name="Theme.Scouter" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/obsidian</item>
+    </style>
 
-    <style name="Theme.Android" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Translucent window for SheetActivity; the half-sheet draws its own scrim and animation. -->
+    <style name="Theme.Scouter.Sheet">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

@@ -1,0 +1,56 @@
+package trade.scouter.app
+
+import android.app.Application
+import android.content.Context
+import androidx.activity.ComponentActivity
+import com.solanamobile.seekerconnect.DappIdentity
+import com.solanamobile.seekerconnect.SeekerConnect
+import com.solanamobile.seekerconnect.SeekerConnectConfig
+import com.solanamobile.seekerconnect.android.MwaSeekerLink
+import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
+import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import trade.scouter.app.data.ScouterApi
+import trade.scouter.app.data.SettingsStore
+import trade.scouter.app.data.createHttpClient
+import trade.scouter.app.overlay.OverlayController
+import trade.scouter.app.scanner.Detection
+import trade.scouter.app.scanner.ScouterAccessibilityService
+
+/** App-scoped singletons. Everything is lazy: the base context isn't attached at construction. */
+class ScouterApp : Application() {
+
+    /** Seeker Connect's presenter; every activity that hosts wallet calls draws `SeekerConnectDialogs(walletDialogs)`. */
+    val walletDialogs = SeekerConnectDialogState()
+
+    val seekerConnect: SeekerConnect<ComponentActivity> by lazy {
+        SeekerConnect(
+            SeekerConnectConfig(identity = IDENTITY, chain = CHAIN),
+            MwaSeekerLink(this),
+            SharedPreferencesAuthorizationCache(this),
+            walletDialogs,
+        )
+    }
+
+    val httpClient by lazy { createHttpClient() }
+    val api by lazy { ScouterApi(httpClient, BuildConfig.SCOUTER_API_BASE_URL) }
+    val settings by lazy { SettingsStore(this) }
+
+    /** Tokens the accessibility service matched on screen. Hot; nothing is replayed or persisted. */
+    val detections = MutableSharedFlow<Detection>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The running accessibility service, or null while it is disabled. */
+    val accessibilityService = MutableStateFlow<ScouterAccessibilityService?>(null)
+
+    val overlay by lazy { OverlayController(this) }
+
+    companion object {
+        // Change the URI to the real domain once it hosts a Digital Asset Links file.
+        val IDENTITY = DappIdentity("Scouter", "https://github.com/kimbotai1337/scouter", "favicon.ico")
+        const val CHAIN = "solana:mainnet"
+    }
+}
+
+val Context.scouterApp: ScouterApp get() = applicationContext as ScouterApp

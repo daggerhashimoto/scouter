@@ -1,0 +1,92 @@
+package trade.scouter.app.overlay
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlin.math.abs
+
+/**
+ * One add/remove cycle of the edge pill: a ComposeView in its own WindowManager window,
+ * pinned to the right edge and draggable vertically. Touches are handled on the View with
+ * raw screen coordinates, since local coordinates shift as the window moves.
+ */
+internal class PillWindow(
+    val host: Context,
+    windowType: Int,
+    initialY: Int,
+    private val onMoved: (y: Int) -> Unit,
+    private val onTap: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    private val windowManager = host.getSystemService(WindowManager::class.java)
+    private val owner = OverlayViewOwner()
+    private val touchSlop = ViewConfiguration.get(host).scaledTouchSlop
+
+    private val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        windowType,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.END
+        y = initialY
+    }
+
+    private val view = ComposeView(host).apply {
+        setViewTreeLifecycleOwner(owner)
+        setViewTreeSavedStateRegistryOwner(owner)
+        setViewTreeViewModelStoreOwner(owner)
+        setContent(content)
+        setOnClickListener { onTap() }
+        setOnTouchListener(DragToMove())
+    }
+
+    /** Throws if the window can't be added (no permission, dead host token). */
+    fun show() {
+        owner.resume()
+        windowManager.addView(view, params)
+    }
+
+    fun dismiss() {
+        runCatching { windowManager.removeViewImmediate(view) }
+        owner.destroy()
+    }
+
+    private inner class DragToMove : View.OnTouchListener {
+        private var downRawY = 0f
+        private var downY = 0
+        private var dragging = false
+
+        @SuppressLint("ClickableViewAccessibility") // taps go through performClick()
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawY = event.rawY
+                    downY = params.y
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = event.rawY - downRawY
+                    if (!dragging && abs(dy) > touchSlop) dragging = true
+                    if (dragging) {
+                        params.y = (downY + dy).toInt().coerceAtLeast(0)
+                        windowManager.updateViewLayout(view, params)
+                    }
+                }
+                MotionEvent.ACTION_UP -> if (dragging) onMoved(params.y) else v.performClick()
+            }
+            return true
+        }
+    }
+}
