@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
             onAllowOverlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
             onAllowNotifications = ::requestNotifications,
             onOpenAccessibility = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) },
             onPillChange = setup::setPill,
             onScanChange = setup::setScanEnabled,
             onDismiss = setup::dismissOnboarding,

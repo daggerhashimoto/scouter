@@ -26,10 +26,14 @@ class SetupActions(
     val onAllowOverlay: () -> Unit = {},
     val onAllowNotifications: () -> Unit = {},
     val onOpenAccessibility: () -> Unit = {},
+    val onOpenAppInfo: () -> Unit = {},
     val onPillChange: (Boolean) -> Unit = {},
     val onScanChange: (Boolean) -> Unit = {},
     val onDismiss: () -> Unit = {},
 )
+
+/** Android blocks these grants for apps installed from a download until the user unlocks them in App info. */
+const val RESTRICTED_HELP = "Says \"App was denied access\"? Open App info, tap ⋮ (top right), choose Allow restricted settings, then tap Allow again."
 
 const val SCANNER_PRIVACY_NOTE = "Chat text is read on this phone only and never stored or uploaded. Text you type is never read."
 
@@ -56,12 +60,20 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
             if (state.hasScanner) {
                 Step("Scan Telegram and X", SCANNER_PRIVACY_NOTE, state.grants.scanner, "Open settings", actions.onOpenAccessibility)
             }
+            val needsRestricted = !state.grants.overlay || (state.hasScanner && !state.grants.scanner)
+            if (needsRestricted) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(RESTRICTED_HELP, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    TextButton(onClick = actions.onOpenAppInfo) { Text("App info") }
+                }
+            }
             ToggleRow(
                 title = "Start pill",
                 body = if (state.grants.overlay) "Stays on until you stop it." else "Allow display over other apps first.",
                 checked = state.pillOn,
-                enabled = state.grants.overlay,
-                onCheckedChange = actions.onPillChange,
+                enabled = true,
+                // Without the overlay grant, the switch takes the user to it instead of doing nothing.
+                onCheckedChange = { on -> if (on && !state.grants.overlay) actions.onAllowOverlay() else actions.onPillChange(on) },
             )
         }
     }
