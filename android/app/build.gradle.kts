@@ -14,6 +14,14 @@ val scouterApiBaseUrl: String = providers.gradleProperty("scouterApiBaseUrl").or
     ?: localProperties.getProperty("scouterApiBaseUrl")
     ?: "https://scouter-api.cagindonmez.workers.dev"
 
+// Release signing: android/keystore.properties (git-ignored, see keystore.properties.example).
+// Without it, release builds are signed with the debug key so others can still build them.
+val keystoreProperties: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+if (keystoreProperties == null) {
+    logger.warn("w: keystore.properties not found: release builds fall back to the DEBUG signing key. Not for distribution.")
+}
+
 android {
     namespace = "trade.scouter.app"
     compileSdk = 37
@@ -22,8 +30,8 @@ android {
         applicationId = "trade.scouter.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
@@ -45,10 +53,27 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystoreProperties != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // The Seeker is arm64. Only affects dependencies that ship native libs.
+            ndk { abiFilters += "arm64-v8a" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

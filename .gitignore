@@ -8,6 +8,7 @@
 *.keystore
 *.jks
 keystore.properties
+android/keystore/
 
 # Local planning notes (local paths, network details)
 PLAN.md

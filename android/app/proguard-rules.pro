@@ -1,21 +1,28 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# Scouter release (R8) rules.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Library consumer rules already applied (see build/outputs/mapping/<variant>/configuration.txt):
+#  - kotlinx-serialization-core: keeps Companion, serializer() and @Serializable annotations (R8 full mode).
+#  - ktor-utils: atomic volatile fields, ServiceLoader engines.
+#  - okhttp, coil-core: their own -dontwarn and keep rules.
+#  - seeker-connect / mobile-wallet-adapter: no reflection (org.json + Binder), nothing needed.
+# Manifest components (activities, PillService, ScouterAccessibilityService) are kept by AAPT2's
+# generated rules; nothing here for them.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Readable stack traces from the phone; retrace with build/outputs/mapping/<variant>/mapping.txt.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# --- kotlinx.serialization: defensive, package-wide for every DTO in the app ---
+# Ktor's body<T>()/setBody() and serializer(KType) find a DTO's serializer at runtime through
+# its `Companion` field and `Companion.serializer()`. The library rules cover this; these repeat it
+# for trade.scouter.app.** so a new DTO (Spotted store, receipts, paper fills) can't be stripped.
+-keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod
+-keep,includedescriptorclasses class trade.scouter.app.**$$serializer { *; }
+-keepclassmembers @kotlinx.serialization.Serializable class trade.scouter.app.** {
+    static ** Companion;
+    public static ** INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclasseswithmembers class trade.scouter.app.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

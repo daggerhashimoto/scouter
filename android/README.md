@@ -43,6 +43,22 @@ The app reaches every API through the Scouter Cloudflare Worker. Its base URL be
 
 Write it without a trailing slash. Settings shows the URL the build was made with.
 
+## Release build
+
+Release builds are shrunk with R8 (`proguard-rules.pro`), not debuggable, and ship only `arm64-v8a` native libs.
+
+1. **Keystore (once).** Create a keystore and write its passwords into `android/keystore.properties`, using `keystore.properties.example` as the template. Both `keystore.properties` and `android/keystore/` are git-ignored. Back up the keystore: updates must be signed with the same key.
+
+   ```sh
+   keytool -genkeypair -keystore keystore/scouter-release.jks -storetype PKCS12 -alias scouter \
+     -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Scouter, O=Scouter"
+   ```
+
+   Without `keystore.properties`, Gradle signs release builds with the debug key and prints a warning.
+2. **Build.** From the repo root, run `scripts/release.sh`. It builds both flavors, refuses to run without `keystore.properties` or to ship a debug-signed APK, copies `dist/scouter-<version>.apk` (store) and `dist/scouter-scanner-<version>.apk`, and prints their SHA-256 sums.
+
+The release key differs from the debug key, so uninstall a debug build before installing a release build. To decode a release stack trace, run `retrace` with `app/build/outputs/mapping/<variant>/mapping.txt` from the same build.
+
 ## Lab: on-phone spike tests (debug builds only)
 
 Open **Settings → Open Lab (debug)**. Every step is logged on screen and to logcat:
@@ -91,6 +107,7 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 | `overlay/` | `PillService` (host), `OverlayController`, `PillState` (label and tap timing) and the draggable edge pill |
 | `ui/home/` | Home, plus the setup card and `SetupViewModel` shared with Settings (grants, pill toggle) |
 | `data/` | Worker client and its models, plus DataStore settings |
+| `data/SpottedStore`, `ui/spotted/` | The Spotted log: `spotted.json` (last 200, one entry per mint) written when the sheet loads a token, and the tab listing it with "% since spotted" from `/v1/prices` |
 | `swap/` | Conversion between UI amounts and base units |
 | `wallet/` | `walletMessage()`: maps a Seeker Connect failure to a user message, with a `cancelled` flag |
 | `src/debug/` | The Lab and `DefaultAffinitySheetActivity`. Neither is in release builds |
