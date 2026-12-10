@@ -8,6 +8,7 @@ import trade.scouter.app.data.WorkerException
 enum class SwapProblem(val message: String) {
     RETRY("Couldn't complete that. Try again in a moment."),
     PRICE_MOVED("The price moved. Get a fresh quote."),
+    EXPIRED("The quote expired before it was sent. Get a fresh quote."),
     CHECK_WALLET("Check your wallet: balance, SOL for fees, or the approval."),
 }
 
@@ -35,8 +36,9 @@ object SwapErrors {
         0 -> null
         -1, // cached order missing or expired
         -1004, // invalid block height
-        -1005, // expired after an attempt
+        -1005, // "Transaction expired" (seen on device after a slow wallet approval)
         -2003, // RFQ quote expired
+        -> SwapProblem.EXPIRED
         -2004, // rejected by the RFQ market maker
         SLIPPAGE_EXCEEDED,
         -> SwapProblem.PRICE_MOVED

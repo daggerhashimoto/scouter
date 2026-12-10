@@ -45,3 +45,19 @@ fun searchQuery(input: String): String {
 
 /** Cap on untrusted text (share extras, clipboard) handed to [TokenExtractor]. */
 const val MAX_SCOUT_TEXT = 10_000
+
+/** A prepared order older than this is re-fetched before signing: Jupiter orders expire within about a minute. */
+const val PREPARED_FRESH_MS = 20_000L
+
+fun needsRefresh(preparedAtMillis: Long?, nowMillis: Long): Boolean =
+    preparedAtMillis == null || nowMillis - preparedAtMillis > PREPARED_FRESH_MS
+
+/**
+ * A re-fetched order can be signed without asking again only if the user still gets at least the
+ * minimum they confirmed. Otherwise the confirm dialog is shown again with the new amounts.
+ */
+fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: trade.scouter.app.swap.SwapTicket): Boolean {
+    val before = confirmed.minOutAmount ?: return false
+    val after = refreshed.minOutAmount ?: return false
+    return confirmed.inAmount == refreshed.inAmount && after >= before
+}

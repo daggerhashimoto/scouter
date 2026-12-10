@@ -337,11 +337,33 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Step 2 of Seed Vault: the user confirmed the exact amounts; sign and submit. */
     fun confirmSeedVault(host: ComponentActivity) {
-        val ticket = _swap.value.confirming ?: return
+        val confirmed = _swap.value.confirming ?: return
         val executor = seedVaultExecutor(host) ?: return
         _swap.update { it.copy(confirming = null) }
         // Wallet calls run in the host's scope, as Seeker Connect expects.
-        host.lifecycleScope.launch { fill(executor, ticket) }
+        host.lifecycleScope.launch {
+            var ticket = confirmed
+            if (needsRefresh(confirmed.preparedAtMillis, System.currentTimeMillis())) {
+                // The user lingered on the dialog: re-fetch so the order doesn't expire in the wallet.
+                _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
+                val refreshed = try {
+                    executor.prepare(confirmed)
+                } catch (e: CancellationException) {
+                    _swap.update { it.copy(filling = false) }
+                    throw e
+                } catch (e: Exception) {
+                    failed("Seed Vault re-prepare", e)
+                    return@launch
+                }
+                if (!refreshedIsNoWorse(confirmed, refreshed)) {
+                    LabLog.log("Re-prepared order is worse than confirmed: asking again")
+                    _swap.update { it.copy(filling = false, confirming = refreshed) }
+                    return@launch
+                }
+                ticket = refreshed
+            }
+            fill(executor, ticket)
+        }
     }
 
     fun cancelConfirm() {
@@ -388,7 +410,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         LabLog.error(what, e)
         val problem = SwapErrors.forThrowable(e)
         _swap.update {
-            it.copy(filling = false, problem = problem, ticket = it.ticket.takeIf { problem != SwapProblem.PRICE_MOVED })
+            it.copy(filling = false, problem = problem, ticket = it.ticket.takeIf { problem != SwapProblem.PRICE_MOVED && problem != SwapProblem.EXPIRED })
         }
     }
 

@@ -21,6 +21,8 @@ data class SwapTicket(
     /** CoinGecko spot price of [token] when quoted. */
     val tokenPriceUsd: Double?,
     val order: SwapOrder,
+    /** When [SwapExecutor.prepare] fetched [order] with the wallet as taker; null for display quotes. */
+    val preparedAtMillis: Long? = null,
 ) {
     val inAmount: BigInteger? get() = order.inAmount?.toBigIntegerOrNull()
     val outAmount: BigInteger? get() = order.outAmount?.toBigIntegerOrNull()

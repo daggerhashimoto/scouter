@@ -23,7 +23,10 @@ class SwapErrorsTest {
 
     @Test
     fun `expired or slipped executes mean price moved`() {
-        listOf(-1, -1004, -1005, -2003, -2004, 6001).forEach {
+        listOf(-1, -1004, -1005, -2003).forEach {
+            assertEquals("code $it", SwapProblem.EXPIRED, SwapErrors.forExecuteCode(it))
+        }
+        listOf(-2004, 6001).forEach {
             assertEquals("code $it", SwapProblem.PRICE_MOVED, SwapErrors.forExecuteCode(it))
         }
     }
@@ -55,7 +58,8 @@ class SwapErrorsTest {
     }
 
     @Test
-    fun `three distinct user messages`() {
-        assertEquals(3, SwapProblem.entries.map { it.message }.toSet().size)
+    fun `four distinct user messages`() {
+        // retry, price moved, quote expired, check wallet
+        assertEquals(4, SwapProblem.entries.map { it.message }.toSet().size)
     }
 }

@@ -37,7 +37,7 @@ class SeedVaultExecutor(
                 "No transaction: errorCode=${order.errorCode} ${order.errorMessage}",
             )
         }
-        return quote.copy(order = order)
+        return quote.copy(order = order, preparedAtMillis = clock())
     }
 
     override suspend fun execute(ticket: SwapTicket): SwapReceipt {
