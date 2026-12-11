@@ -70,6 +70,11 @@ req GET "/v1/resolve?q=$USDC"
 check "resolve <USDC mint>" 200 ".best.mint == \"$USDC\" and .query.kind == \"mint\"" '{best: .best.symbol, kind: .query.kind}'
 sleep "$PAUSE"
 
+req GET "/v1/resolve/batch?q=%24TSLAx,BONK,$USDC,bad!,%24TSLAx"
+check "resolve/batch \$TSLAx,BONK,<USDC>,junk,dup" 200 ".results|length == 5 and .[0].result.best.mint == \"$TSLAX\" and .[1].result.best.mint == \"$BONK\" and .[2].result.best.mint == \"$USDC\" and .[3].error.code == \"BAD_REQUEST\" and .[4].result.best.mint == \"$TSLAX\"" '[.results[]|if .result then .result.best.symbol else .error.code end]'
+warn_if "resolve/batch" '[.results[].result.partial]|any'
+sleep "$PAUSE"
+
 req GET "/v1/token/$TSLAX?tf=1h"
 check "token TSLAx 1h" 200 '.symbol == "TSLAx" and (.priceUsd|type) == "number" and .scouterCheck.label == "Scouter check" and .attribution == "Data by CoinGecko API"' '{priceUsd, liq: .liquidityUsd, gtScore, candles: (.candles|length), verdict: .scouterCheck.verdict, topHolders: (.topHolders|type), stale}'
 warn_if "token TSLAx 1h" '(.candles|length) == 0 or .stale == true or .gtScore == null'
@@ -95,6 +100,9 @@ check "swap/execute rejects bad body" 400 '.error.code == "BAD_REQUEST"' '.error
 
 req GET "/v1/resolve?q=..%2F..%2Fetc"
 check "resolve rejects junk" 400 '.error.code == "BAD_REQUEST"' '.error.code'
+
+req GET "/v1/resolve/batch?q=A,B,C,D,E,F,G,H,I"
+check "resolve/batch rejects 9 items" 400 '.error.code == "BAD_REQUEST"' '.error.code'
 
 req GET "/v1/swap/order?inputMint=$SOL&outputMint=$USDC&amount=1&slippageBps=9999"
 check "swap/order rejects unknown param" 400 '.error.code == "BAD_REQUEST"' '.error.code'

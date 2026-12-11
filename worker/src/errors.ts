@@ -37,3 +37,22 @@ export class UpstreamError extends Error {
     super(`${upstream} upstream error ${status}`);
   }
 }
+
+/**
+ * HTTP status + error body for a known error, or null for anything else (an INTERNAL bug).
+ * Shared by the global error handler and the per-item errors of /v1/resolve/batch.
+ */
+export function knownErrorResponse(err: unknown): { status: number; body: ReturnType<typeof errorBody> } | null {
+  if (err instanceof ApiError) return { status: err.status, body: errorBody(err.code, err.message, err.details) };
+  if (err instanceof UpstreamError) {
+    const code = err.upstream === "coingecko" ? "UPSTREAM_COINGECKO" : "UPSTREAM_JUPITER";
+    const msg =
+      err.status === 0
+        ? `${err.upstream} did not respond in time`
+        : err.status === 429
+          ? `${err.upstream} rate limit reached, retry shortly`
+          : `${err.upstream} returned ${err.status}`;
+    return { status: 502, body: errorBody(err.status === 0 ? "UPSTREAM_TIMEOUT" : code, msg) };
+  }
+  return null;
+}

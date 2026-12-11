@@ -31,7 +31,7 @@ small "delayed" hint when `stale` is true.
   Never assume presence.
 - **Strict params.** Unknown query parameters get a `400`. Send only the documented ones.
 - **Rate limit.** 60 requests per minute per IP (per Cloudflare location). Over the limit you get `429`
-  with `retry-after: 60`.
+  with `retry-after: 60`. A `/v1/resolve/batch` call counts once, however many items it carries.
 
 ### Error shape (all non-2xx)
 
@@ -167,6 +167,120 @@ Example `GET /v1/resolve?q=%24TSLAx` (trimmed: 3 of 20 candidates shown, one of 
 
 (Live: 20 Jupiter results = 1 verified, 10 same-symbol copycats (`TSLAx`/`TSLAX`/`tslax`),
 9 other unverified tokens such as "TESLA XMAS" and "TxB".)
+
+---
+
+## GET /v1/resolve/batch?q=
+
+Up to 8 `/v1/resolve` lookups in one request, e.g. every token visible on a settled screen. It
+**counts as one request** against the per-IP rate limit.
+
+| Param | Rule |
+|---|---|
+| `q` | 1–8 comma-separated items, in the order you want the results. Each item follows the `/v1/resolve` `q` rules exactly (a mint, or a ticker with optional `$`; send `$` as `%24`). |
+
+Response (`200` whenever `q` itself is well formed, even if every item failed):
+
+```ts
+{
+  results: {
+    q: string,                     // the item exactly as sent
+    result: ResolveResponse | null, // the same body GET /v1/resolve?q=<item> returns
+    error: { code: string, message: string } | null   // what /v1/resolve would have returned as error
+  }[],                             // same length and order as the items in q
+  mode: Mode
+}
+```
+
+- **Per item, exactly one of `result`/`error` is non-null.** An invalid item (bad ticker, empty item
+  such as `a,,b`) gets `BAD_REQUEST`. A Jupiter failure gets `UPSTREAM_JUPITER`/`UPSTREAM_TIMEOUT`,
+  except canonical tokens, which still answer from the built-in list (`partial: true`), as on `/v1/resolve`.
+  A failed item never fails the others.
+- **Whole-request `400 BAD_REQUEST`:** `q` missing or empty, more than 8 items (duplicates count),
+  `q` over 520 characters, or any other query parameter.
+- **Duplicates** are resolved once. Tickers match case-insensitively with or without `$`, and mints
+  match exactly. Each slot still carries its own `q` and `query.value`.
+- **Upstream.** Each distinct item costs one Jupiter search (no CoinGecko call), shares the 120 s
+  cache with `/v1/resolve`, and runs at most 3 at a time. Bodies hold Jupiter data only, so there is
+  no `attribution`, as on `/v1/resolve`. `x-scouter-cache` is the worst status across the items that
+  resolved. It is absent when none did.
+- **Privacy.** Items are never logged.
+- **Copycat warning.** Choose the candidate as the sheet does: for a mint, the candidate whose `mint`
+  equals the address; for a ticker, `best` or, if null, the first candidate. Warn when its
+  `scouterCheck` is `COPYCAT`. In practice that means a fake mint, because `$TSLAx` resolves to
+  the verified token. Treat an `error` as unknown, not as a copycat.
+
+Example `GET /v1/resolve/batch?q=%24WIF,CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump,bad!` (deployed
+Worker, analyst mode, 2026-12-11 01:02 UTC; the second item is a fake `$TSLAx`. Trimmed: 1 of 20
+`$WIF` candidates shown):
+
+```json
+{
+  "results": [
+    {
+      "q": "$WIF",
+      "result": {
+        "query": { "kind": "ticker", "value": "WIF" },
+        "candidates": [
+          {
+            "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+            "symbol": "$WIF",
+            "name": "dogwifhat",
+            "icon": "https://static.datapi.jup.ag/token-icons/485a5bf35f136e6a00400c38e1f9a40dd1289c98bbe52eed6da47378f065c4bc.webp",
+            "decimals": 6,
+            "isVerified": true,
+            "isCanonical": true,
+            "isToken2022": false,
+            "liquidityUsd": 3499669.155816117,
+            "priceUsd": 0.11663117896952248,
+            "scouterCheck": "VERIFIED"
+          }
+        ],
+        "best": { "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", "symbol": "$WIF", "…": "same object as candidates[0]" },
+        "clonesFiltered": 1,
+        "partial": false,
+        "mode": "analyst"
+      },
+      "error": null
+    },
+    {
+      "q": "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump",
+      "result": {
+        "query": { "kind": "mint", "value": "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump" },
+        "candidates": [
+          {
+            "mint": "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump",
+            "symbol": "TSLAx",
+            "name": "Tesla xStock",
+            "icon": "https://static.datapi.jup.ag/token-icons/7b0f8452b02078cbcf64cda7768cf208a4292ee6034c5d6b4fc3aced1709a0f1.webp",
+            "decimals": 6,
+            "isVerified": false,
+            "isCanonical": false,
+            "isToken2022": true,
+            "liquidityUsd": 22.223908316365304,
+            "priceUsd": 1.7748903851886212e-8,
+            "scouterCheck": "COPYCAT"
+          }
+        ],
+        "best": { "mint": "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump", "symbol": "TSLAx", "…": "same object as candidates[0]" },
+        "clonesFiltered": 0,
+        "partial": false,
+        "mode": "analyst"
+      },
+      "error": null
+    },
+    {
+      "q": "bad!",
+      "result": null,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "q must be a Solana mint address or a ticker ($ optional, 1-12 letters/digits)"
+      }
+    }
+  ],
+  "mode": "analyst"
+}
+```
 
 ---
 

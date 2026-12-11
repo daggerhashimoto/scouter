@@ -60,7 +60,24 @@ export const resolveQuerySchema = z
   .object({ q: z.string().min(1).max(64) })
   .strict();
 
-export const TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d"] as const;
+/**
+ * /v1/resolve/batch: 1–8 comma-separated items, each judged per item by the /v1/resolve rules.
+ * Items are split on "," without filtering, so item i always maps to result i (an empty item gets
+ * its own error). The cap counts items as sent, duplicates included.
+ */
+export const MAX_BATCH_ITEMS = 8;
+export const resolveBatchQuerySchema = z
+  .object({
+    q: z
+      .string()
+      .min(1)
+      .max(MAX_BATCH_ITEMS * 65)
+      .transform((s) => s.split(","))
+      .pipe(z.array(z.string()).max(MAX_BATCH_ITEMS, { message: `at most ${MAX_BATCH_ITEMS} items` })),
+  })
+  .strict();
+
+export const TIMEFRAMES =["5m", "15m", "1h", "4h", "1d"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
 export const tokenQuerySchema = z

@@ -1,9 +1,9 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { combineStatus, type CacheCtx } from "./cache";
+import { combineStatus, type CacheCtx, type CacheStatus } from "./cache";
 import { canonicalByMint, canonicalByTicker } from "./canonical";
 import { ATTRIBUTION, modeOf, type AppEnv, type Env } from "./env";
-import { ApiError, UpstreamError, errorBody } from "./errors";
+import { ApiError, UpstreamError, errorBody, knownErrorResponse } from "./errors";
 import { computeFairPrice } from "./fairPrice";
 import {
   CANDLE_LIMIT,
@@ -39,7 +39,9 @@ import {
   orderQuerySchema,
   parseResolveQuery,
   pricesQuerySchema,
+  resolveBatchQuerySchema,
   resolveQuerySchema,
+  type ResolveQuery,
   tokenQuerySchema,
   walletParamSchema,
   walletQuerySchema,
@@ -95,19 +97,8 @@ app.use("*", async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof ApiError) {
-    return c.json(errorBody(err.code, err.message, err.details), err.status as 400);
-  }
-  if (err instanceof UpstreamError) {
-    const code = err.upstream === "coingecko" ? "UPSTREAM_COINGECKO" : "UPSTREAM_JUPITER";
-    const msg =
-      err.status === 0
-        ? `${err.upstream} did not respond in time`
-        : err.status === 429
-          ? `${err.upstream} rate limit reached, retry shortly`
-          : `${err.upstream} returned ${err.status}`;
-    return c.json(errorBody(err.status === 0 ? "UPSTREAM_TIMEOUT" : code, msg), 502);
-  }
+  const known = knownErrorResponse(err);
+  if (known) return c.json(known.body, known.status as 400);
   console.error(JSON.stringify({ msg: "unhandled", route: redactPath(c.req.path), name: (err as Error)?.name }));
   return c.json(errorBody("INTERNAL", "Internal error"), 500);
 });
@@ -121,28 +112,105 @@ app.get("/v1/health", (c) => {
   return c.json({ ok: true, mode: modeOf(c.env), attribution: ATTRIBUTION, version: c.env.VERSION ?? "dev" });
 });
 
-app.get("/v1/resolve", async (c) => {
-  const { q } = parseOr400(resolveQuerySchema, c.req.query());
-  const rq = parseResolveQuery(q);
-  if (!rq) {
-    throw new ApiError(400, "BAD_REQUEST", "q must be a Solana mint address or a ticker ($ optional, 1-12 letters/digits)");
-  }
+const BAD_RESOLVE_Q = "q must be a Solana mint address or a ticker ($ optional, 1-12 letters/digits)";
+
+/** Jupiter's search page for a parsed query. Throws on failure, unless a canonical token can still answer. */
+interface ResolveFetch {
+  tokens: JupToken[];
+  partial: boolean;
+  cacheStatus: CacheStatus;
+}
+
+async function fetchResolveTokens(ctx: CacheCtx, route: string, rq: ResolveQuery): Promise<ResolveFetch> {
   const canon = rq.kind === "ticker" ? canonicalByTicker(rq.ticker) : canonicalByMint(rq.mint);
-  let tokens: JupToken[] = [];
-  let partial = false;
-  let cacheStatus = "MISS";
   try {
-    const r = await jupSearch(cacheCtx(c), "resolve", rq.kind === "ticker" ? rq.ticker : rq.mint);
-    tokens = r.value;
-    cacheStatus = r.status;
+    const r = await jupSearch(ctx, route, rq.kind === "ticker" ? rq.ticker : rq.mint);
+    return { tokens: r.value, partial: false, cacheStatus: r.status };
   } catch (e) {
     // Jupiter down or rate-limited: still answer canonical tickers from the built-in list.
     if (!canon) throw e;
-    partial = true;
+    return { tokens: [], partial: true, cacheStatus: "MISS" };
   }
-  c.header("x-scouter-cache", cacheStatus);
-  const result = rankCandidates(tokens, rq);
-  return c.json({ ...result, partial, mode: modeOf(c.env) });
+}
+
+/** The /v1/resolve body. */
+function resolveBody(f: ResolveFetch, rq: ResolveQuery, env: Env) {
+  return { ...rankCandidates(f.tokens, rq), partial: f.partial, mode: modeOf(env) };
+}
+
+/** Same key space as jupSearch's cache: tickers case-insensitive, mints exact. */
+const resolveKey = (rq: ResolveQuery) => (rq.kind === "ticker" ? `t:${rq.ticker.toLowerCase()}` : `m:${rq.mint}`);
+
+/** Runs fn over xs with at most `limit` in flight; results keep input order. fn must not throw. */
+async function mapLimit<T, R>(xs: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(xs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < xs.length) {
+      const i = next++;
+      out[i] = await fn(xs[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, xs.length) }, worker));
+  return out;
+}
+
+app.get("/v1/resolve", async (c) => {
+  const { q } = parseOr400(resolveQuerySchema, c.req.query());
+  const rq = parseResolveQuery(q);
+  if (!rq) throw new ApiError(400, "BAD_REQUEST", BAD_RESOLVE_Q);
+  const f = await fetchResolveTokens(cacheCtx(c), "resolve", rq);
+  c.header("x-scouter-cache", f.cacheStatus);
+  return c.json(resolveBody(f, rq, c.env));
+});
+
+/** Jupiter searches in flight at once for one batch (one search per distinct item). */
+export const BATCH_CONCURRENCY = 3;
+
+/**
+ * Up to 8 /v1/resolve lookups in one request (one hit on the rate limiter). Each item is judged
+ * and resolved exactly like /v1/resolve; one bad or failed item never fails the batch.
+ * Privacy: items are never logged.
+ */
+app.get("/v1/resolve/batch", async (c) => {
+  const { q: items } = parseOr400(resolveBatchQuerySchema, c.req.query());
+  const ctx = cacheCtx(c);
+  const parsed = items.map((raw) => (raw.length >= 1 && raw.length <= 64 ? parseResolveQuery(raw) : null));
+
+  const unique = new Map<string, ResolveQuery>();
+  for (const rq of parsed) if (rq && !unique.has(resolveKey(rq))) unique.set(resolveKey(rq), rq);
+  type Outcome = { ok: true; f: ResolveFetch } | { ok: false; err: unknown };
+  const keys = [...unique.keys()];
+  const outcomes = await mapLimit(keys, BATCH_CONCURRENCY, async (k): Promise<Outcome> => {
+    try {
+      return { ok: true, f: await fetchResolveTokens(ctx, "resolve_batch", unique.get(k)!) };
+    } catch (err) {
+      return { ok: false, err };
+    }
+  });
+  const byKey = new Map(keys.map((k, i) => [k, outcomes[i]]));
+
+  const itemError = (err: unknown) => {
+    const known = knownErrorResponse(err);
+    if (known) return known.body.error;
+    console.error(JSON.stringify({ msg: "unhandled", route: "/v1/resolve/batch", name: (err as Error)?.name }));
+    return errorBody("INTERNAL", "Internal error").error;
+  };
+  const errorOf = new Map<string, ReturnType<typeof itemError>>();
+  for (const [k, o] of byKey) if (!o.ok) errorOf.set(k, itemError(o.err));
+
+  const results = items.map((raw, i) => {
+    const rq = parsed[i];
+    if (!rq) return { q: raw, result: null, error: errorBody("BAD_REQUEST", BAD_RESOLVE_Q).error };
+    const o = byKey.get(resolveKey(rq))!;
+    return o.ok
+      ? { q: raw, result: resolveBody(o.f, rq, c.env), error: null }
+      : { q: raw, result: null, error: errorOf.get(resolveKey(rq))! };
+  });
+
+  const statuses = outcomes.flatMap((o) => (o.ok ? [o.f.cacheStatus] : []));
+  if (statuses.length) c.header("x-scouter-cache", combineStatus(...statuses));
+  return c.json({ results, mode: modeOf(c.env) });
 });
 
 app.get("/v1/token/:mint", async (c) => {
