@@ -2,7 +2,6 @@ package trade.scouter.app.sheet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -36,14 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
 import trade.scouter.app.overlay.EdgeHandle
+import trade.scouter.app.ui.components.Emphasized
+import trade.scouter.app.ui.components.EmphasizedAccelerate
+import trade.scouter.app.ui.components.EmphasizedDecelerate
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.glass
 import kotlin.math.roundToInt
-
-/** Material 3 emphasized curves. Compose scales every duration by the system animator scale. */
-private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private enum class Slot { Scrim, Tab, Glass, Hud, Sheet }
 
@@ -54,8 +53,10 @@ private enum class Slot { Scrim, Tab, Glass, Hud, Sheet }
  *   sheet is up, so nothing can sit over the Seed Vault prompt).
  * - Sheet: the bottom trade sheet.
  * [expanded] morphs one into the other as a container transform: bounds and corners animate
- * while the contents cross-fade. The HUD enters by scaling and fading from the edge; the sheet
- * slides up. A tap outside, back, or a drag down on the handle animates out, then [onDismissed].
+ * while the contents cross-fade. With a pill [anchorY] the HUD grows out of the pill (scale and
+ * fade with the pill's edge and height as the origin); without one it scales in slightly from the
+ * edge; the sheet slides up. A tap outside, back, a drag down on the handle, or a new
+ * [dismissRequest] animates out, then [onDismissed]. With animations off, every step is instant.
  */
 @Composable
 fun SheetHost(
@@ -65,26 +66,44 @@ fun SheetHost(
     onDismissed: () -> Unit,
     hud: @Composable () -> Unit,
     sheet: @Composable (dragHandle: Modifier) -> Unit,
+    dismissRequest: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
     val startedExpanded = remember { expanded }
-    val enter = remember { Animatable(0f) }
+    // The HUD grows out of the pill only when there is a pill to grow from.
+    val grows = remember { anchorY != null && !expanded }
+    val enter = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val morph = remember { Animatable(if (expanded) 1f else 0f) }
     val drag = remember { Animatable(0f) }
     var dismissing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(if (startedExpanded) 300 else 220, easing = EmphasizedDecelerate)) }
-    LaunchedEffect(expanded) { morph.animateTo(if (expanded) 1f else 0f, tween(320, easing = Emphasized)) }
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) enter.animateTo(1f, tween(if (startedExpanded) 300 else if (grows) 300 else 220, easing = EmphasizedDecelerate))
+    }
+    // The full sheet's first composition (chart, form) is heavy. Compose it invisibly for a frame
+    // before the morph starts, so the morph does not lose its first ~200 ms to that frame.
+    var sheetPrimed by remember { mutableStateOf(expanded) }
+    LaunchedEffect(expanded) {
+        if (expanded && !sheetPrimed) {
+            sheetPrimed = true
+            withFrameNanos { }
+            withFrameNanos { }
+        }
+        val target = if (expanded) 1f else 0f
+        if (reducedMotion) morph.snapTo(target) else morph.animateTo(target, tween(320, easing = Emphasized))
+    }
 
     fun dismiss() {
         if (dismissing) return
         dismissing = true
         scope.launch {
-            enter.animateTo(0f, tween(if (morph.value > 0.5f) 220 else 160, easing = EmphasizedAccelerate))
+            if (!reducedMotion) enter.animateTo(0f, tween(if (morph.value > 0.5f) 220 else if (grows) 200 else 160, easing = EmphasizedAccelerate))
             onDismissed()
         }
     }
     BackHandler { dismiss() }
+    LaunchedEffect(dismissRequest) { if (dismissRequest > 0) dismiss() }
 
     val insets = WindowInsets.safeDrawing.union(WindowInsets.ime)
     val dragHandle = Modifier.draggable(
@@ -112,7 +131,7 @@ fun SheetHost(
             null
         }
         val sheetMax = (h * 0.94f).roundToInt()
-        val sheetPlaceable = if (p > 0f) {
+        val sheetPlaceable = if (p > 0f || sheetPrimed) {
             subcompose(Slot.Sheet) { sheet(dragHandle) }.firstOrNull()?.measure(Constraints(w, w, 0, sheetMax))
         } else {
             null
@@ -165,17 +184,22 @@ fun SheetHost(
             null
         }
 
-        // Entrance and exit: the HUD scales and fades from its right edge; the sheet slides.
+        // Entrance and exit: the HUD scales and fades from its right edge (out of the pill, when
+        // there is one: the pivot is the pill's height on the card, which is clamped to the safe
+        // area); the sheet slides.
         val hudness = 1f - p
-        val scale = 1f - (1f - e) * 0.08f * hudness
+        val shrink = if (grows) 0.45f else 0.08f
+        val scale = 1f - (1f - e) * shrink * hudness
         val slide = (1f - e) * p * (sheetH + bottom)
-        val cardAlpha = lerp(e, 1f, p).coerceIn(0f, 1f)
+        // Growing from the pill, the card becomes opaque a little ahead of its size.
+        val cardAlpha = lerp(if (grows) (e * 1.6f).coerceAtMost(1f) else e, 1f, p).coerceIn(0f, 1f)
+        val pivotY = if (grows && hudH > 0) lerp(((anchor - hudY).toFloat() / hudH).coerceIn(0f, 1f), 0.5f, p) else 0.5f
         val layer: GraphicsLayerScope.() -> Unit = {
             scaleX = scale
             scaleY = scale
             translationY = slide
             alpha = cardAlpha
-            transformOrigin = TransformOrigin(1f, 0.5f)
+            transformOrigin = TransformOrigin(1f, pivotY)
         }
 
         layout(w, h) {
@@ -186,7 +210,9 @@ fun SheetHost(
                 layer()
                 alpha = cardAlpha * (1f - p / 0.45f).coerceIn(0f, 1f)
             }
-            sheetPlaceable?.placeWithLayer(x, y) {
+            // Placed (invisible) while primed for an expand, so its first draw happens before the morph
+            // too; not placed over the HUD once collapsed, where it would take the HUD's touches.
+            if (p > 0f || expanded) sheetPlaceable?.placeWithLayer(x, y) {
                 layer()
                 // Scrolled content must stay inside the rounded top corners.
                 this.shape = shape

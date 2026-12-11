@@ -1,11 +1,16 @@
 package trade.scouter.app.lab
 
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import trade.scouter.app.ui.components.obsidianBackdrop
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ScouterFrame
 import trade.scouter.app.Tab
@@ -27,6 +32,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
  * `adb shell am start -n trade.scouter.app/.lab.ScreenFixtureActivity --es screen home-setup`
  *
  * Screens: `home-setup`, `home-first-run` (scanner flavor, no grants), `home-connected`, `home-signed-in`, `spotted-empty`, `settings-scanner`.
+ * Trade sheet ([SheetFixtures]): `receipt-paper`, `receipt-onchain`, `hold` (completion only logs), `insufficient`,
+ * `holders`, and the share images `receipt-image-paper`, `receipt-image-onchain`. Fixtures lock to portrait.
  */
 class ScreenFixtureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +44,15 @@ class ScreenFixtureActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val screen = intent.getStringExtra("screen") ?: "home-setup"
         val address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (screen in SheetFixtures.SCREENS) {
+            setContent {
+                ScouterTheme {
+                    Box(Modifier.fillMaxSize().obsidianBackdrop()) { SheetFixtures.Screen(screen, onClose = ::finish) }
+                }
+            }
+            return
+        }
         setContent {
             ScouterTheme {
                 val tab = when {

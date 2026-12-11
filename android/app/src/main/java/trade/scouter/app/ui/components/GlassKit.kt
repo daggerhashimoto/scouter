@@ -1,6 +1,8 @@
 package trade.scouter.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -16,6 +18,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -55,13 +63,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -326,11 +340,15 @@ fun Skeleton(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.
     )
 }
 
-/** Close-price line with a soft fill below it, tinted by direction. */
+/** Close-price line with a soft fill below it, tinted by direction. Draws itself in from the left once. */
 @Composable
 fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier) {
     if (values.size < 2) return
+    val reducedMotion = rememberReducedMotion()
+    val reveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reducedMotion) reveal.animateTo(1f, tween(500, easing = EmphasizedDecelerate)) }
     Canvas(modifier.semantics { contentDescription = "Price trend" }) {
+        val shown = reveal.value
         val hi = values.max()
         val lo = values.min()
         val range = (hi - lo).takeIf { it > 0 } ?: 1.0
@@ -346,9 +364,123 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier)
             lineTo(0f, size.height)
             close()
         }
-        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0f))))
-        drawPath(line, color, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, 2.4.dp.toPx(), Offset(size.width, y(values.last())))
+        // Revealed left to right; the end dot lands as the line reaches it.
+        clipRect(right = size.width * shown + 2.dp.toPx()) {
+            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0f))))
+            drawPath(line, color, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        val dot = ((shown - 0.85f) / 0.15f).coerceIn(0f, 1f)
+        if (dot > 0f) drawCircle(color.copy(alpha = dot), 2.4.dp.toPx() * (0.5f + 0.5f * dot), Offset(size.width, y(values.last())))
+    }
+}
+
+/**
+ * "Hold to swap anyway": the deliberate CTA for a real swap of a DANGER or COPYCAT token. Holding
+ * fills it left to right over [HoldGate.DURATION_MS] with a light tick at each step; lifting early
+ * drains it. Completing plays the confirm haptic and calls [onConfirmed] once. The timing is
+ * [HoldGate]'s, on the wall clock, so "remove animations" can't shorten it. A plain tap does
+ * nothing; TalkBack's double-tap-and-hold (the long-click action) confirms.
+ */
+@Composable
+fun HoldToConfirm(
+    text: String,
+    onConfirmed: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accent: Color = Crimson,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val confirmed by rememberUpdatedState(onConfirmed)
+    val gate = remember { HoldGate() }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var drain by remember { mutableStateOf<Job?>(null) }
+
+    fun complete() {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        LabLog.log("Hold to confirm: completed")
+        progress = 1f
+        confirmed()
+        // Re-arm after a moment, e.g. if the confirm dialog is cancelled.
+        drain = scope.launch {
+            delay(900)
+            gate.reset()
+            animate(progress, 0f, animationSpec = tween(260)) { v, _ -> progress = v }
+        }
+    }
+
+    val alpha = if (enabled) 1f else 0.42f
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(shape)
+            .background(accent.copy(alpha = 0.08f))
+            .drawBehind {
+                if (progress > 0f) drawRect(accent.copy(alpha = 0.34f), size = size.copy(width = size.width * progress))
+                // Tick marks where the haptic ticks land.
+                for (i in 1 until gate.ticks) {
+                    val x = size.width * i / gate.ticks
+                    drawLine(accent.copy(alpha = if (progress * gate.ticks >= i) 0.55f else 0.22f), Offset(x, size.height - 7.dp.toPx()), Offset(x, size.height - 3.dp.toPx()), 1.dp.toPx())
+                }
+            }
+            .border(1.dp, Brush.verticalGradient(listOf(accent.copy(alpha = 0.85f), accent.copy(alpha = 0.45f))), shape)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                stateDescription = "Touch and hold to confirm"
+                if (!enabled) disabled()
+                onLongClick(label = text) {
+                    if (enabled && gate.accessibilityHold() == HoldEvent.COMPLETE) complete()
+                    true
+                }
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    drain?.cancel()
+                    gate.press(SystemClock.uptimeMillis())
+                    val frames = scope.launch {
+                        while (true) {
+                            withFrameMillis { }
+                            val now = SystemClock.uptimeMillis()
+                            val event = gate.update(now)
+                            progress = gate.progress(now)
+                            when (event) {
+                                HoldEvent.TICK -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                HoldEvent.COMPLETE -> {
+                                    complete()
+                                    break
+                                }
+                                else -> Unit
+                            }
+                        }
+                    }
+                    waitForUpOrCancellation()
+                    frames.cancel()
+                    when (gate.release(SystemClock.uptimeMillis())) {
+                        HoldEvent.COMPLETE -> complete()
+                        HoldEvent.RESET -> {
+                            val from = progress
+                            drain = scope.launch { animate(from, 0f, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ -> progress = v } }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(text, style = HudType.Cta, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

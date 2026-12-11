@@ -1,11 +1,15 @@
 package trade.scouter.app.sheet
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.data.Candle
+import trade.scouter.app.ui.components.EmphasizedDecelerate
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.Mint
@@ -37,6 +43,10 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
     }
     val first = candles.first().open
     val last = candles.last().close
+    // Draws in once per series (a new timeframe replays it): candles rise from their mid-body left to right.
+    val reducedMotion = rememberReducedMotion()
+    val reveal = remember(candles.first().time, candles.size) { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(reveal) { if (!reducedMotion) reveal.animateTo(1f, tween(520, easing = EmphasizedDecelerate)) }
     Canvas(
         modifier
             .fillMaxWidth()
@@ -75,23 +85,33 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())),
         )
 
+        val p = reveal.value
+        val n = candles.size
+        val spread = max(n * 0.4f, 1f) // how many candles are in motion at once
         candles.forEachIndexed { i, c ->
+            val t = ((p * (n + spread) - i) / spread).coerceIn(0f, 1f)
+            if (t <= 0f) return@forEachIndexed
             val up = c.close >= c.open
             val color = if (up) Mint else Crimson
             val cx = slot * i + slot / 2
-            drawLine(color.copy(alpha = 0.85f), Offset(cx, y(c.high)), Offset(cx, y(c.low)), strokeWidth = 1.dp.toPx())
-            val top = y(max(c.open, c.close))
-            val height = (y(minOf(c.open, c.close)) - top).coerceAtLeast(1.dp.toPx())
-            drawRect(if (up) color else color.copy(alpha = 0.9f), Offset(cx - body / 2, top), Size(body, height))
+            val mid = y((c.open + c.close) / 2)
+            fun grow(v: Float) = mid + (v - mid) * t
+            drawLine(color.copy(alpha = 0.85f * t), Offset(cx, grow(y(c.high))), Offset(cx, grow(y(c.low))), strokeWidth = 1.dp.toPx())
+            val top = grow(y(max(c.open, c.close)))
+            val height = (grow(y(minOf(c.open, c.close))) - top).coerceAtLeast(1.dp.toPx())
+            drawRect((if (up) color else color.copy(alpha = 0.9f)).copy(alpha = (if (up) 1f else 0.9f) * t), Offset(cx - body / 2, top), Size(body, height))
 
-            val vh = (volumeHeight * (c.volume / maxVolume)).toFloat()
-            drawRect(color.copy(alpha = 0.22f), Offset(cx - body / 2, size.height - vh), Size(body, vh))
+            val vh = (volumeHeight * (c.volume / maxVolume)).toFloat() * t
+            drawRect(color.copy(alpha = 0.22f * t), Offset(cx - body / 2, size.height - vh), Size(body, vh))
         }
-        // Last close marker with a soft halo.
-        val end = Offset(slot * (candles.size - 1) + slot / 2, y(last))
-        val tint = if (last >= first) Mint else Crimson
-        drawCircle(tint.copy(alpha = 0.22f), radius = 6.dp.toPx(), center = end)
-        drawCircle(tint, radius = 2.6.dp.toPx(), center = end)
+        // Last close marker with a soft halo, once the series is in.
+        val dot = ((p - 0.8f) / 0.2f).coerceIn(0f, 1f)
+        if (dot > 0f) {
+            val end = Offset(slot * (candles.size - 1) + slot / 2, y(last))
+            val tint = if (last >= first) Mint else Crimson
+            drawCircle(tint.copy(alpha = 0.22f * dot), radius = 6.dp.toPx(), center = end)
+            drawCircle(tint.copy(alpha = dot), radius = 2.6.dp.toPx(), center = end)
+        }
     }
 }
 

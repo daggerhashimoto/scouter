@@ -1,5 +1,14 @@
 package trade.scouter.app.sheet
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,9 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +66,8 @@ import trade.scouter.app.ui.components.ChevronGlyph
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.GlassDivider
+import trade.scouter.app.ui.components.Emphasized
+import trade.scouter.app.ui.components.Metric
 import trade.scouter.app.ui.components.MetricStrip
 import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.Sparkline
@@ -62,6 +76,7 @@ import trade.scouter.app.ui.components.SwipeToTrade
 import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.tone
@@ -95,24 +110,61 @@ fun hudTone(request: SheetRequest, intel: IntelState): GlassTone =
  */
 @Composable
 fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions, bag: WalletBag? = null) {
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp)) {
+    val reducedMotion = rememberReducedMotion()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // A row that arrives late (the bag, a reason line) grows the card instead of jumping it.
+            .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(260, easing = Emphasized)))
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
+    ) {
         HudStates(request, intel, list, actions, bag)
     }
 }
 
-/** The HUD's states without padding; the trade sheet reuses them until a token is ready to trade. */
+/** Which of the HUD's states is showing; a change between them cross-fades. */
+private enum class HudPhase { CLIPBOARD, LIST, NOTHING, LOADING, PICKING, ERROR, DETAILS }
+
+private fun hudPhase(request: SheetRequest, intel: IntelState): HudPhase = when {
+    request.readClipboard -> HudPhase.CLIPBOARD
+    request.listing -> HudPhase.LIST
+    request.token == null -> HudPhase.NOTHING
+    intel.resolving || (intel.hud == null && intel.loading) -> HudPhase.LOADING
+    intel.picking && intel.resolve != null -> HudPhase.PICKING
+    intel.error != null && intel.hud == null -> HudPhase.ERROR
+    intel.hud != null -> HudPhase.DETAILS
+    else -> HudPhase.LOADING
+}
+
+/**
+ * The HUD's states without padding; the trade sheet reuses them until a token is ready to trade.
+ * Skeleton → details is a short cross-fade: the skeleton reserves the details' heights, so the
+ * card doesn't jump when the data lands.
+ */
 @Composable
-fun ColumnScope.HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions, bag: WalletBag? = null) {
-    run {
-        when {
-            request.readClipboard -> HudSkeleton("Checking your clipboard…")
-            request.listing -> TokenList(request, list, actions.onPickRow)
-            request.token == null -> NothingToScout(request.source == SheetRequest.SOURCE_CLIPBOARD, actions.onSearch)
-            intel.resolving || (intel.hud == null && intel.loading) -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
-            intel.picking && intel.resolve != null -> CandidatePicker(intel.resolve, request.tokens.size > 1, actions)
-            intel.error != null && intel.hud == null -> HudError(queryLabel(request.token), intel.error, request.tokens.size > 1, actions)
-            intel.hud != null -> HudDetails(request, intel, actions, bag)
-            else -> HudSkeleton(queryLabel(request.token))
+fun HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, actions: HudActions, bag: WalletBag? = null) {
+    val reducedMotion = rememberReducedMotion()
+    AnimatedContent(
+        targetState = hudPhase(request, intel),
+        transitionSpec = {
+            if (reducedMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) { _, _ -> tween(240, easing = Emphasized) }
+            }
+        },
+        label = "hud",
+    ) { phase ->
+        Column(Modifier.fillMaxWidth()) {
+            when (phase) {
+                HudPhase.CLIPBOARD -> HudSkeleton("Checking your clipboard…")
+                HudPhase.LIST -> TokenList(request, list, actions.onPickRow)
+                HudPhase.NOTHING -> NothingToScout(request.source == SheetRequest.SOURCE_CLIPBOARD, actions.onSearch)
+                HudPhase.LOADING -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
+                HudPhase.PICKING -> intel.resolve?.let { CandidatePicker(it, request.tokens.size > 1, actions) }
+                HudPhase.ERROR -> HudError(queryLabel(request.token), intel.error.orEmpty(), request.tokens.size > 1, actions)
+                HudPhase.DETAILS -> HudDetails(request, intel, actions, bag)
+            }
         }
     }
 }
@@ -309,32 +361,48 @@ fun ReasonLine(text: String, color: Color, maxLines: Int = 1) {
     }
 }
 
-/** Loading: the details layout in skeleton, under the query being looked up. */
+/**
+ * Loading: the details layout in skeleton, under the query being looked up. Every row is measured
+ * from the same text styles and spacers as [HudDetails] (invisible text under each bar), so the
+ * card keeps its height when the data lands.
+ */
 @Composable
 private fun ColumnScope.HudSkeleton(title: String, showBack: Boolean = false, onBack: () -> Unit = {}) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (showBack) BackButton(onBack)
         Skeleton(Modifier.size(22.dp), CircleShape)
         Spacer(Modifier.width(8.dp))
-        Text(title, style = HudType.Symbol, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    Spacer(Modifier.height(14.dp))
-    Row(verticalAlignment = Alignment.Bottom) {
-        Skeleton(Modifier.size(width = 150.dp, height = 32.dp))
-        Spacer(Modifier.width(10.dp))
-        Skeleton(Modifier.size(width = 48.dp, height = 16.dp))
-        Spacer(Modifier.weight(1f))
-        Skeleton(Modifier.size(width = 76.dp, height = 30.dp))
+        Text(title, Modifier.weight(1f), style = HudType.Symbol, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Placeholder(RoundedCornerShape(6.dp)) { StatusBadge(BadgeKind.VERIFIED) }
     }
     Spacer(Modifier.height(12.dp))
-    Skeleton(Modifier.size(width = 230.dp, height = 12.dp))
-    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Placeholder(Modifier.width(150.dp)) { BasicText("$0.00", style = HudType.Price, maxLines = 1) }
+        Placeholder(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) { Text("+0.00%", style = HudType.Change, maxLines = 1) }
+        Spacer(Modifier.weight(1f))
+        Skeleton(Modifier.padding(bottom = 4.dp).size(width = 76.dp, height = 30.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    Placeholder(Modifier.width(230.dp)) { MetricStrip(listOf(Metric("Top pool", "$0"))) }
+    Spacer(Modifier.height(14.dp))
     GlassDivider()
     Spacer(Modifier.height(14.dp))
     Skeleton(Modifier.fillMaxWidth().height(52.dp), CircleShape)
     Spacer(Modifier.height(10.dp))
     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
 }
+
+/** A skeleton bar exactly as tall as [content] would be: the content is laid out but not drawn. */
+@Composable
+fun Placeholder(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp), content: @Composable () -> Unit) {
+    Box(modifier) {
+        Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { content() }
+        Skeleton(Modifier.matchParentSize(), shape)
+    }
+}
+
+@Composable
+private fun Placeholder(shape: Shape, content: @Composable () -> Unit) = Placeholder(Modifier, shape, content)
 
 @Composable
 private fun HudError(title: String, message: String, showBack: Boolean, actions: HudActions) {

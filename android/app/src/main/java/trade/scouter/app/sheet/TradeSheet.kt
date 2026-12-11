@@ -1,10 +1,18 @@
 package trade.scouter.app.sheet
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +22,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +56,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -67,6 +79,7 @@ import trade.scouter.app.swap.SOL_MINT
 import trade.scouter.app.swap.Side
 import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.swap.SwapTicket
+import trade.scouter.app.swap.planSwap
 import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.BadgeKind
@@ -74,7 +87,10 @@ import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.DisclosureGlyph
 import trade.scouter.app.ui.components.FingerprintGlyph
 import trade.scouter.app.ui.components.GlassChip
+import trade.scouter.app.ui.components.Emphasized
+import trade.scouter.app.ui.components.EmphasizedDecelerate
 import trade.scouter.app.ui.components.GlassDivider
+import trade.scouter.app.ui.components.HoldToConfirm
 import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.Segmented
@@ -85,9 +101,9 @@ import trade.scouter.app.ui.components.ageHours
 import trade.scouter.app.ui.components.formatAge
 import trade.scouter.app.ui.components.formatAmount
 import trade.scouter.app.ui.components.formatCompactUsd
-import trade.scouter.app.ui.components.formatUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
@@ -99,11 +115,8 @@ import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
-import trade.scouter.app.ui.theme.Violet
 import java.math.BigDecimal
 import java.math.BigInteger
-import java.text.DateFormat
-import java.util.Date
 import java.util.Locale
 
 /** Callbacks from the intel half of the sheet. */
@@ -132,6 +145,12 @@ class SwapActions(
     val onCancelConfirm: () -> Unit = {},
     val onDismissReceipt: () -> Unit = {},
     val onMax: () -> Unit = {},
+    /** Renders the receipt image and opens the share sheet. */
+    val onShare: (SwapReceipt) -> Unit = {},
+    /** The receipt's primary button: closes the sheet (back to the app underneath, or Done). */
+    val onExit: () -> Unit = {},
+    /** Opens a transaction signature on Solscan. */
+    val onSolscan: (String) -> Unit = {},
 )
 
 /**
@@ -150,15 +169,19 @@ fun TradeSheetContent(
     swapActions: SwapActions,
     dragHandle: Modifier,
     bag: WalletBag? = null,
+    exit: ReceiptExit = ReceiptExit.DONE,
+    initialDetails: Boolean = false,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    val reducedMotion = rememberReducedMotion()
+    // The sheet is bottom-anchored: animating its height moves its top edge smoothly instead of jumping.
+    Column(Modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(280, easing = Emphasized)))) {
         // Pinned above the scroll area, so the sheet can still be dragged down after scrolling.
         Column(dragHandle.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape))
             Spacer(Modifier.height(10.dp))
             Text("Scouter", style = HudType.Caption, color = TextMuted)
         }
-        TradeSheetBody(request, intel, list, swap, walletAddress, intelActions, swapActions, bag)
+        TradeSheetBody(request, intel, list, swap, walletAddress, intelActions, swapActions, bag, exit, initialDetails)
     }
 }
 
@@ -172,7 +195,10 @@ private fun TradeSheetBody(
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
+    exit: ReceiptExit,
+    initialDetails: Boolean,
 ) {
+    val reducedMotion = rememberReducedMotion()
     Column(
         Modifier
             .fillMaxWidth()
@@ -187,14 +213,33 @@ private fun TradeSheetBody(
             onSearch = intelActions.onSearch,
             onBack = intelActions.onBack,
         )
-        when {
-            request.token == null || intel.resolving || intel.picking || (intel.hud == null) -> {
-                // Not ready to trade: the same states the HUD shows, at sheet width.
-                Column(Modifier.padding(bottom = 16.dp)) {
-                    HudStates(request, intel, list, hudActions)
+        val loading = request.token != null && intel.hud == null && !intel.picking && intel.error == null &&
+            (intel.resolving || intel.loading)
+        val phase = when {
+            request.token == null || intel.picking || (intel.hud == null && !loading) -> SheetPhase.STATES
+            intel.hud == null -> SheetPhase.SKELETON
+            else -> SheetPhase.TRADE
+        }
+        // Opened straight into the sheet (search, Spotted): a trade-shaped skeleton cross-fades to the form.
+        AnimatedContent(
+            targetState = phase,
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) { _, _ -> tween(260, easing = Emphasized) }
+                }
+            },
+            label = "sheet",
+        ) { shown ->
+            Column(Modifier.fillMaxWidth()) {
+                when (shown) {
+                    // Not ready to trade: the same states the HUD shows, at sheet width.
+                    SheetPhase.STATES -> Column(Modifier.padding(bottom = 16.dp)) { HudStates(request, intel, list, hudActions) }
+                    SheetPhase.SKELETON -> TradeSkeleton(queryLabel(request.token))
+                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, intelActions, swapActions, bag, exit, initialDetails) }
                 }
             }
-            else -> Trade(request, intel, intel.hud, swap, walletAddress, intelActions, swapActions, bag)
         }
     }
     swap.confirming?.let { ConfirmDialog(it, swapActions.onConfirm, swapActions.onCancelConfirm) }
@@ -210,6 +255,8 @@ private fun ColumnScope.Trade(
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
+    exit: ReceiptExit,
+    initialDetails: Boolean,
 ) {
     val token = intel.asset
     val badge = statusBadge(intel)
@@ -247,25 +294,60 @@ private fun ColumnScope.Trade(
     }
     Spacer(Modifier.height(12.dp))
 
-    swap.receipt?.let { receipt ->
-        ReceiptCard(receipt, swapActions.onDismissReceipt)
-        Spacer(Modifier.height(12.dp))
-        Footer(request)
-        return
+    // The form keeps the last state it had, so it doesn't blank out while the receipt replaces it.
+    val lastForm = remember { arrayOfNulls<SwapUiState>(1) }
+    if (swap.receipt == null) lastForm[0] = swap
+    val reducedMotion = rememberReducedMotion()
+    // The CTA area becomes the result: the form fades out, the receipt scales in, the height follows.
+    AnimatedContent(
+        targetState = swap.receipt,
+        contentKey = { it?.id },
+        transitionSpec = {
+            if (reducedMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                (fadeIn(tween(220, delayMillis = 70)) + scaleIn(tween(320, easing = EmphasizedDecelerate), initialScale = 0.94f)) togetherWith
+                    fadeOut(tween(130)) using SizeTransform(clip = false) { _, _ -> tween(300, easing = Emphasized) }
+            }
+        },
+        label = "receipt",
+    ) { receipt ->
+        Column(Modifier.fillMaxWidth()) {
+            if (receipt != null) {
+                SuccessReceipt(receipt, exit, swapActions)
+                Spacer(Modifier.height(12.dp))
+            } else if (token == null) {
+                Text(
+                    "Trading needs the token's decimals, which aren't known yet.",
+                    Modifier.fillMaxWidth().glassInset().padding(14.dp),
+                    style = HudType.Body,
+                    color = TextMuted,
+                )
+                Spacer(Modifier.height(12.dp))
+            } else {
+                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, intelActions, swapActions, bag, token, pay, badge, symbol, initialDetails)
+            }
+        }
     }
+    Footer(request)
+}
 
-    if (token == null) {
-        Text(
-            "Trading needs the token's decimals, which aren't known yet.",
-            Modifier.fillMaxWidth().glassInset().padding(14.dp),
-            style = HudType.Body,
-            color = TextMuted,
-        )
-        Spacer(Modifier.height(12.dp))
-        Footer(request)
-        return
-    }
-
+@Composable
+private fun TradeForm(
+    request: SheetRequest,
+    intel: IntelState,
+    hud: TokenHud,
+    swap: SwapUiState,
+    walletAddress: String?,
+    intelActions: IntelActions,
+    swapActions: SwapActions,
+    bag: WalletBag?,
+    token: Asset,
+    pay: QuoteAsset,
+    badge: BadgeKind?,
+    symbol: String?,
+    initialDetails: Boolean,
+) {
     // Side and pay-with
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Segmented(
@@ -335,6 +417,13 @@ private fun ColumnScope.Trade(
     }
     Notes(swap, swapActions)
 
+    // No dead end: a connected wallet that can't cover this says so, with a one-tap way out.
+    val spendUnits = if (swap.max) null else swap.ticket?.inAmount ?: swap.usd?.let { usd ->
+        planSwap(swap.side, token, intel.priceUsd, pay, swap.quotePrices[pay.mint], usd)?.amount
+    }
+    val shortfall = swapShortfall(walletAddress != null, bag, swap.side, token, pay, spendUnits, swap.usd, swap.quotePrices, intel.priceUsd)
+    shortfall?.let { ShortfallLine(it, swapActions) }
+
     reasonLine(intel)?.let { reason ->
         Spacer(Modifier.height(10.dp))
         RiskBanner(badge, reason, intel, symbol, intelActions.onOpen)
@@ -348,15 +437,34 @@ private fun ColumnScope.Trade(
         BadgeKind.COPYCAT, BadgeKind.CAUTION -> Amber
         else -> Mint
     }
-    PrimaryCta(
-        text = if (swap.filling) "Working…" else ctaText(swap, token, pay),
-        onClick = swapActions.onSeedVault,
-        enabled = ready && walletAddress != null,
-        accent = ctaAccent,
-        leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp)) },
-    )
-    var details by rememberSaveable { mutableStateOf(false) }
+    val canSign = ready && walletAddress != null && shortfall == null
+    val ctaLabel = when {
+        swap.filling -> "Working…"
+        shortfall != null -> "Seed Vault · Not enough ${shortfall.spend.symbol}"
+        requiresHold(badge) -> "Hold to swap anyway"
+        else -> ctaText(swap, token, pay)
+    }
+    if (requiresHold(badge) && shortfall == null && !swap.filling) {
+        // A real swap of a DANGER or COPYCAT token takes a deliberate hold, not a tap.
+        HoldToConfirm(
+            text = ctaLabel,
+            onConfirmed = swapActions.onSeedVault,
+            enabled = canSign,
+            accent = ctaAccent,
+            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp)) },
+        )
+    } else {
+        PrimaryCta(
+            text = ctaLabel,
+            onClick = swapActions.onSeedVault,
+            enabled = canSign,
+            accent = ctaAccent,
+            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp)) },
+        )
+    }
+    var details by rememberSaveable { mutableStateOf(initialDetails) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Paper fill stays available whatever the wallet holds.
         QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = TextSecondary, modifier = Modifier.padding(start = 0.dp))
         if (walletAddress == null) {
             Text("· no wallet connected", style = HudType.Caption, color = TextFaint, maxLines = 1)
@@ -370,7 +478,63 @@ private fun ColumnScope.Trade(
         Details(request, intel, hud, walletAddress, intelActions)
     }
     Spacer(Modifier.height(6.dp))
-    Footer(request)
+}
+
+/** "Not enough SOL" with its one-tap fix: pay with the other asset, or spend the max. */
+@Composable
+private fun ShortfallLine(shortfall: Shortfall, actions: SwapActions) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            Note("Not enough ${shortfall.spend.symbol} in your wallet for this. Paper fill still works.", Amber)
+        }
+        when (val fix = shortfall.fix) {
+            is ShortfallFix.PayWith -> QuietAction("Pay with ${fix.asset.asset.symbol}", { actions.onQuoteAsset(fix.asset) }, color = Mint, modifier = Modifier.padding(top = 6.dp))
+            is ShortfallFix.UseMax -> QuietAction(
+                listOfNotNull("Use max", fix.usd?.let { "$" + it.toPlainString() }, fix.payWith?.asset?.symbol).joinToString(" "),
+                {
+                    fix.payWith?.let(actions.onQuoteAsset)
+                    actions.onMax()
+                },
+                color = Mint,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            null -> Unit
+        }
+    }
+}
+
+private enum class SheetPhase { STATES, SKELETON, TRADE }
+
+/**
+ * The trade sheet while its token loads (opened straight into the sheet): the form's layout in
+ * skeleton, measured from the same components, so the cross-fade to the real form doesn't jump.
+ */
+@Composable
+private fun ColumnScope.TradeSkeleton(title: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Skeleton(Modifier.size(26.dp), CircleShape)
+        Spacer(Modifier.width(8.dp))
+        Text(title, Modifier.weight(1f), style = HudType.Title, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Placeholder { StatusBadge(BadgeKind.VERIFIED) }
+    }
+    Spacer(Modifier.height(6.dp))
+    Placeholder(Modifier.width(180.dp)) { Text("$0.00", style = HudType.Label.copy(fontSize = HudType.Value.fontSize), maxLines = 1) }
+    Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
+        TextTabs(SheetViewModel.TIMEFRAMES, "", {})
+        Skeleton(Modifier.padding(start = 6.dp, top = 6.dp).fillMaxWidth().height(132.dp), RoundedCornerShape(10.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+    Placeholder(Modifier.fillMaxWidth(), CircleShape) { Segmented(listOf("Buy"), "Buy", { it }, {}) }
+    Spacer(Modifier.height(10.dp))
+    Placeholder(Modifier.fillMaxWidth(), CircleShape) { GlassChip("$1", selected = false, onClick = {}) }
+    Spacer(Modifier.height(10.dp))
+    Skeleton(Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp))
+    Spacer(Modifier.height(12.dp))
+    Skeleton(Modifier.fillMaxWidth().height(54.dp), RoundedCornerShape(16.dp))
+    Placeholder(Modifier.padding(top = 4.dp)) { QuietAction("Paper fill", {}) }
+    Spacer(Modifier.height(6.dp))
+    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 14.dp))
 }
 
 @Composable
@@ -603,6 +767,10 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
         }
         DetailLabel("Safety")
         DetailGrid(safetyCells(hud))
+        holderBar(hud.topHolders)?.let { bar ->
+            Spacer(Modifier.height(14.dp))
+            TopHoldersBar(bar)
+        }
         Spacer(Modifier.height(12.dp))
         DetailLabel("Market")
         DetailGrid(
@@ -644,6 +812,54 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
         )
     }
 }
+
+/**
+ * The top ten holders as one bar, largest first, then the rest of the supply muted. Coloured by
+ * concentration; "Largest holder 10.6%" (with the payload's label for it, if any) under it.
+ */
+@Composable
+fun TopHoldersBar(bar: HolderBar) {
+    val color = when (bar.concentration) {
+        Concentration.LOW -> Mint
+        Concentration.MEDIUM -> Amber
+        Concentration.HIGH -> Crimson
+    }
+    val described = "Top ${bar.shares.size} holders own ${percent1(bar.top)} of the supply. Largest holder ${percent1(bar.largest)}" +
+        (bar.largestLabel?.let { ", $it" } ?: "") + "."
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = described }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DetailLabel("Top holders", Modifier.weight(1f))
+            Text("Top ${bar.shares.size} · ${percent1(bar.top)}", style = HudType.Label, color = color)
+        }
+        Spacer(Modifier.height(8.dp))
+        val gap = 2.dp
+        Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            bar.shares.forEachIndexed { i, share ->
+                // Largest boldest; each next holder a step fainter, so the ranking reads left to right.
+                val alpha = (0.95f - i * 0.065f).coerceAtLeast(0.3f)
+                Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(color.copy(alpha = alpha)))
+            }
+            if (bar.rest > 0.0) Box(Modifier.weight(bar.rest.toFloat()).fillMaxHeight().background(Color.White.copy(alpha = 0.07f)))
+        }
+        Spacer(Modifier.height(7.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = TextMuted)) { append("Largest holder ") }
+                    withStyle(SpanStyle(color = TextPrimary)) { append(percent1(bar.largest)) }
+                    bar.largestLabel?.let { withStyle(SpanStyle(color = TextMuted)) { append(" · $it") } }
+                },
+                Modifier.weight(1f),
+                style = HudType.Label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text("Rest ${percent1(bar.rest)}", style = HudType.Caption, color = TextFaint)
+        }
+    }
+}
+
+private fun percent1(value: Double): String = String.format(Locale.US, "%.1f%%", value)
 
 @Composable
 private fun DetailLabel(text: String, modifier: Modifier = Modifier) {
@@ -711,30 +927,6 @@ private fun Line(label: String, value: String, color: Color = TextPrimary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = HudType.Body, color = TextMuted)
         Text(value, style = HudType.Value.copy(fontSize = HudType.Body.fontSize), color = color)
-    }
-}
-
-@Composable
-private fun ReceiptCard(receipt: SwapReceipt, onDone: () -> Unit) {
-    Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Receipt", Modifier.weight(1f), style = HudType.Symbol, color = TextPrimary)
-            Text(if (receipt.paper) "PAPER FILL" else "ON CHAIN", style = HudType.Badge, color = if (receipt.paper) Violet else Mint)
-        }
-        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Line("Paid", amountText(receipt.inAmount.toBigIntegerOrNull(), receipt.input))
-            Line("Got", amountText(receipt.outAmount.toBigIntegerOrNull(), receipt.output))
-            Line("Price", formatUsd(receipt.fillPriceUsd) + " / ${receipt.token.symbol}")
-            Line("Time", DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(receipt.timeMillis)))
-            receipt.signature?.let { Line("Signature", it.shortAddress()) }
-        }
-        Text(
-            if (receipt.paper) "Simulated at the live quote. No funds moved." else "Swap landed.",
-            Modifier.padding(top = 10.dp),
-            style = HudType.Caption,
-            color = if (receipt.paper) TextMuted else Mint,
-        )
-        GlassChip("New trade", selected = false, onClick = onDone, modifier = Modifier.padding(top = 12.dp))
     }
 }
 

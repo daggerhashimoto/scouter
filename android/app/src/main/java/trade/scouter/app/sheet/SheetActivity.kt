@@ -1,6 +1,7 @@
 package trade.scouter.app.sheet
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -13,11 +14,22 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
+import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.ui.theme.ScouterTheme
 
 /**
@@ -50,6 +62,8 @@ open class SheetActivity : ComponentActivity() {
         } else {
             viewModel.start(SheetRequest.from(intent)) // no-op unless the process was recreated
         }
+        // Where the receipt's primary button goes: decided by how this sheet was opened, not by later searches.
+        val exit = receiptExit(SheetRequest.from(intent).source, ownTask = isTaskRoot)
         val app = scouterApp
         val vm = viewModel
         val intelActions = IntelActions(
@@ -83,6 +97,9 @@ open class SheetActivity : ComponentActivity() {
             onCancelConfirm = vm::cancelConfirm,
             onDismissReceipt = vm::dismissReceipt,
             onMax = vm::setMax,
+            onShare = ::shareReceipt,
+            onExit = { exitRequests.intValue++ },
+            onSolscan = ::openSolscan,
         )
         setContent {
             ScouterTheme {
@@ -93,18 +110,56 @@ open class SheetActivity : ComponentActivity() {
                 val list by vm.list.collectAsStateWithLifecycle()
                 val expanded by vm.expanded.collectAsStateWithLifecycle()
                 val bag by vm.bag.collectAsStateWithLifecycle()
+                // A COPYCAT or DANGER verdict buzzes once per token, as it lands.
+                val haptics = LocalHapticFeedback.current
+                val badge = statusBadge(intel)
+                LaunchedEffect(intel.mint, intel.hud != null, badge) {
+                    if (vm.claimVerdictHaptic()) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                }
                 SheetHost(
                     expanded = expanded,
                     anchorY = presentation.anchorY,
                     tone = hudTone(request, intel),
-                    onDismissed = ::finish,
+                    onDismissed = ::close,
                     hud = { HudContent(request, intel, list, hudActions, bag) },
-                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag) },
+                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit) },
+                    dismissRequest = exitRequests.intValue,
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.
                 BackHandler(enabled = request.token != null && request.tokens.size > 1) { vm.backToList() }
                 SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
+        }
+    }
+
+    /** Bumped by the receipt's primary button: the host animates out, then [close]. */
+    private val exitRequests = mutableIntStateOf(0)
+
+    /** Closes the sheet. In its own task (pill, share), the task goes too, so the app underneath returns. */
+    private fun close() {
+        if (isTaskRoot) finishAndRemoveTask() else finish()
+    }
+
+    /** Renders the receipt image off the main thread, then opens the share sheet with it. */
+    private fun shareReceipt(receipt: SwapReceipt) {
+        lifecycleScope.launch {
+            try {
+                val uri = withContext(Dispatchers.IO) { ReceiptImage.uri(this@SheetActivity, ReceiptImage.write(this@SheetActivity, receipt)) }
+                LabLog.log("Receipt image ready (paper=${receipt.paper})")
+                startActivity(ReceiptImage.shareIntent(uri, receiptShareText(receipt)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Receipt share", e)
+            }
+        }
+    }
+
+    private fun openSolscan(signature: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, solscanUrl(signature).toUri()))
+        } catch (e: ActivityNotFoundException) {
+            LabLog.error("Open Solscan", e)
         }
     }
 

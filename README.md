@@ -78,7 +78,7 @@ All market and safety data comes from the **CoinGecko on-chain API** (Solana net
 | `/onchain/networks/solana/pools/{pool}` | all | The pinned SOL/USDC reference pool (CoinGecko's top-pool list for SOL and USDC includes junk pools) | 30 s |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | all | Candles in the trade sheet and the HUD sparkline (15m, 1h, 4h, 1d; up to 60 candles) | 60 s |
 | `/onchain/simple/networks/solana/token_price/{mints}` | all | Prices in the picker, Sandbox and Spotted ("% since spotted"), and the **CoinGecko spread** check on every swap quote | 5 s |
-| `/onchain/networks/solana/tokens/{mint}/top_holders` | **Analyst** | Fetched and returned in the token payload (`topHolders`); not yet drawn in the app | 120 s |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | **Analyst** | Top 10 holders bar in the trade sheet's Details: largest first, rest of supply muted, coloured by concentration, largest holder's share and label | 120 s |
 | `/onchain/wallets/{addr}/balances` | **Analyst** | **Your bag**: the amount and value you hold | 30 s |
 | `/onchain/wallets/{addr}/pnl` | **Analyst** | **Your bag**: average buy price and P&L | 30 s |
 

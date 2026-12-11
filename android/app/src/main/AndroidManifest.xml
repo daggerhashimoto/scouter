@@ -48,6 +48,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Shares the receipt image (cache/receipts/) with the app the user picks. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Hosts the edge pill in both flavors. The scanner flavor's accessibility service
              (src/scanner) only feeds detections; it never hosts a window. -->
         <service

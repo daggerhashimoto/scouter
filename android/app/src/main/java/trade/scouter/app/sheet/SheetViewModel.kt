@@ -173,6 +173,12 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             combine(walletAddress, _intel.map { it.mint }.distinctUntilChanged(), bagReload) { wallet, mint, _ -> wallet to mint }
                 .collectLatest { (wallet, mint) -> if (wallet != null && mint != null) loadBag(wallet, mint) }
         }
+        // Smart default: once the wallet's balances (or prices, or the amount) are known, pay with
+        // what can actually cover the trade. Never over the user's own pick.
+        viewModelScope.launch {
+            combine(walletAddress, bag, _swap.map { it.usd to it.quotePrices }.distinctUntilChanged()) { _, _, _ -> }
+                .collect { applyDefaultPay() }
+        }
         // A real swap changed the balances: drop them (so MAX can't overspend) and fetch them again.
         viewModelScope.launch {
             _swap.map { it.receipt }.distinctUntilChanged().collect { receipt ->
@@ -234,7 +240,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         quoteJob?.cancel()
         _request.update { it.copy(token = null) }
         _intel.value = IntelState()
-        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        _swap.update(::freshSwap)
         _expanded.value = false
     }
 
@@ -287,7 +293,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         intelJob?.cancel()
         quoteJob?.cancel()
         _intel.value = IntelState(resolving = true)
-        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        _swap.update(::freshSwap)
         intelJob = viewModelScope.launch {
             val resolve = try {
                 api.resolve(token.query)
@@ -323,7 +329,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         intelJob?.cancel()
         quoteJob?.cancel()
         _intel.update { it.copy(picking = true, selected = null, mint = null, hud = null, loading = false, error = null) }
-        _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        _swap.update(::freshSwap)
     }
 
     fun setTimeframe(timeframe: String) {
@@ -357,7 +363,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                 error = null,
             )
         }
-        if (!sameToken) _swap.update { SwapUiState(quotePrices = it.quotePrices) }
+        if (!sameToken) _swap.update(::freshSwap)
         if (_swap.value.quotePrices.isEmpty()) viewModelScope.launch { loadQuotePrices() }
         try {
             val hud = api.token(mint, _intel.value.timeframe)
@@ -436,7 +442,40 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSide(side: Side) = updateForm { it.copy(side = side) }
 
-    fun setQuoteAsset(asset: QuoteAsset) = updateForm { it.copy(quoteAsset = asset) }
+    fun setQuoteAsset(asset: QuoteAsset) {
+        userPay = asset
+        updateForm { it.copy(quoteAsset = asset) }
+    }
+
+    /** The pay asset the user picked in this sheet; it is never overridden by [applyDefaultPay]. */
+    private var userPay: QuoteAsset? = null
+
+    /** A cleared form for a new token: keeps the prices and the pay asset (the user's, or the last default). */
+    private fun freshSwap(previous: SwapUiState) = SwapUiState(quotePrices = previous.quotePrices, quoteAsset = userPay ?: previous.quoteAsset)
+
+    /**
+     * Switches a Buy's pay asset to [defaultPayAsset] for the current wallet, unless the user picked
+     * one or a fill is under way (confirming, filling, or a receipt on screen). Requotes if an amount is set.
+     */
+    private fun applyDefaultPay() {
+        val s = _swap.value
+        if (userPay != null || s.confirming != null || s.filling || s.receipt != null) return
+        val pick = defaultPayAsset(walletAddress.value != null, bag.value, _intel.value.mint, s.usd ?: DEFAULT_TRADE_USD, s.quotePrices) ?: return
+        if (pick == s.quoteAsset) return
+        LabLog.log("Default pay asset: ${pick.asset.symbol}")
+        _swap.update { it.copy(quoteAsset = pick, ticket = null, problem = null, walletNote = null, unavailable = null) }
+        if (s.usd != null || s.max) quote()
+    }
+
+    /** Mints whose COPYCAT/DANGER verdict already buzzed in this sheet. Main thread only. */
+    private val warnedMints = mutableSetOf<String>()
+
+    /** True once per mint, when a verdict that [warnsOnLanding] has landed: the caller plays the warning haptic. */
+    fun claimVerdictHaptic(): Boolean {
+        val intel = _intel.value
+        val mint = intel.mint ?: return false
+        return intel.hud != null && warnsOnLanding(statusBadge(intel)) && warnedMints.add(mint)
+    }
 
     fun setPreset(usd: BigDecimal) = updateForm { it.copy(usd = usd, customText = "", max = false) }
 
