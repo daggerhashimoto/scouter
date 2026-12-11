@@ -6,6 +6,8 @@ Copycat tokens and look-alike tickers fly past in Telegram and X. Search `$TSLAx
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Apps track. Mainnet only.
 
+[Download APK (v0.5.2)](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2) · [Demo video](#demo-video) · [Worker API contract](worker/API.md)
+
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/telegram-picker.jpg" width="240" alt="Picker over a real Solana memecoin group on Telegram: five tokens on screen, two different tokens both called CATMAS and a third ticker marked UNVERIFIED, XMAS and VIRTUAL marked VERIFIED"></td>
@@ -13,9 +15,9 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
     <td align="center"><img src="docs/screenshots/details.jpg" width="240" alt="Details on the CATMAS trade sheet: the Scouter check with every reason, the safety grid, the top holders bar, market figures and the mint address"></td>
   </tr>
   <tr>
-    <td align="center"><sub>A real memecoin group on Telegram: two different tokens both called $CATMAS</sub></td>
-    <td align="center"><sub>The CATMAS address posted in the chat: DANGER, $1.6K of liquidity</sub></td>
-    <td align="center"><sub>Details: every reason, the safety grid and the top holders</sub></td>
+    <td align="center"><sub>1. Telegram group: five tokens on screen, two different $CATMAS</sub></td>
+    <td align="center"><sub>2. The posted $CATMAS: DANGER, $1.6K liquidity, Swipe to review</sub></td>
+    <td align="center"><sub>3. Details: every reason, top holders bar and Hold to swap anyway</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="240" alt="Picker over posts by the xStocks account on X: four tokens on screen, TSLAx, NVDAx, SPYx and AAPLx, each marked xSTOCK"></td>
@@ -23,9 +25,9 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
     <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="240" alt="Trade sheet for JUP/SOL over X: weekly candles, a $0.20 sell quoted on Jupiter, CoinGecko spread and the Seed Vault swap button"></td>
   </tr>
   <tr>
-    <td align="center"><sub>The same pill over xStocks posts on X</sub></td>
-    <td align="center"><sub>The real TSLAx: VERIFIED, over X</sub></td>
-    <td align="center"><sub>Trade sheet: a $0.20 JUP sell, ready to sign with Seed Vault</sub></td>
+    <td align="center"><sub>4. The same pill over xStocks posts on X</sub></td>
+    <td align="center"><sub>5. Real $TSLAx: xSTOCK + VERIFIED, ready to Swipe to Trade</sub></td>
+    <td align="center"><sub>6. Trade sheet over X: 1W candles, CoinGecko spread, Seed Vault CTA</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/receipt.jpg" width="240" alt="Receipt of a real swap: 0.00347891 SOL received for 1.0364 JUP, landed on Solana, View on Solscan, Share and Back to chat"></td>
@@ -33,9 +35,9 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
     <td align="center"><img src="docs/screenshots/spotted.jpg" width="240" alt="Spotted tab: tokens checked from Telegram, X and the clipboard, each with its price then and now and the change since it was spotted"></td>
   </tr>
   <tr>
-    <td align="center"><sub>That swap, landed on Solana</sub></td>
-    <td align="center"><sub>Share posts this card back into the chat</sub></td>
-    <td align="center"><sub>Spotted: what you checked, and how it has moved since</sub></td>
+    <td align="center"><sub>7. Real mainnet swap landed on Solana, with Back to chat</sub></td>
+    <td align="center"><sub>8. Share posts this receipt card straight back into the chat</sub></td>
+    <td align="center"><sub>9. Spotted: everything you checked and how it has moved since</sub></td>
   </tr>
 </table>
 
@@ -43,11 +45,11 @@ All taken on a Seeker over the real Telegram and X apps. The swap is a real main
 
 ## Quick start for judges
 
-1. **Install the store APK.** On the phone, download `scouter-0.5.1.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases). The browser may warn **"File might be harmful"**: tap **Download anyway**, then open the file.
+1. **Install the store APK.** On the phone, download `scouter-0.5.2.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2). The browser may warn **"File might be harmful"**: tap **Download anyway**, then open the file.
    - If Android says it isn't allowed to install unknown apps from this source, tap **Settings**, turn on **Allow from this source**, go back and open the file again.
    - Tap **Install**. Play Protect shows **"App scan recommended"** (before or after that tap, depending on the phone): tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
 2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT**. **Swipe to review** opens the trade sheet, where **Open real** switches to the verified TSLAx. Pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money. (On a verified token the card says **Swipe to Trade**.)
-3. **Connect the wallet (optional).** On Home, tap **Connect with Seeker**, then **Sign in with Solana**. On an Android phone that isn't a Seeker, the button reads **Connect wallet** and opens your installed Solana wallet app instead of Seed Vault. A real swap needs mainnet SOL or USDC; amounts start at $1.
+3. **Connect the wallet (optional).** On Home, tap **Connect with Seeker**, then **Sign in with Solana**. On a Seeker wallet, Home immediately verifies your **Seeker Genesis Token** (**SEEKER SGT** badge) and resolves your **`.skr` domain** on-chain. On an Android phone that isn't a Seeker, the button reads **Connect wallet** and opens your installed Solana wallet app instead of Seed Vault. A real swap needs mainnet SOL or USDC; amounts start at $1.
 
 ### Turn on the pill
 
@@ -70,7 +72,7 @@ Play Protect blocks tap-installing **any** APK that declares an accessibility se
 **Installing the scanner build:**
 
 ```sh
-adb install -r scouter-scanner-0.5.1.apk
+adb install -r scouter-scanner-0.5.2.apk
 ```
 
 Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
@@ -86,6 +88,7 @@ Then open the phone's **Accessibility** settings (Scouter's setup card links the
 - **Hold to swap anyway.** A real swap of a COPYCAT or DANGER token needs a 1.2 s hold, not a tap.
 - **Receipt.** After a fill: the amount counts up, then **Share** posts a receipt image (logo, price line with the fill marked, the Scouter verdict) back into the chat, **View on Solscan** for real swaps, and **Back to chat**. A paper receipt says "simulated" on its amount line, not just in a banner, and the image never shows a wallet address.
 - **Your bag.** With a wallet connected, the HUD shows what you hold of that token, its value and P&L (needs the Worker's CoinGecko Analyst key).
+- **Seeker identity.** When connected, Home verifies your Token-2022 **Seeker Genesis Token** (violet **SEEKER SGT** badge) and resolves your **`.skr` domain** on-chain, also reflected in the trade sheet's Details footer.
 - **Spotted.** Every token you open is logged, with "% since spotted" from live prices.
 - **Sandbox.** A permission-free demo feed with real tokens, xStocks and one planted fake.
 - **Paper fill.** Records the live quote as a fill and shows the receipt, for judges with an empty wallet. It always works, even when the wallet can't afford the amount.
@@ -108,13 +111,14 @@ All market and safety data comes from the **CoinGecko on-chain API** (Solana net
 
 - **Weekly and monthly candles.** The Worker aggregates them from CoinGecko daily pool OHLCV, paging back with `before_timestamp` (Analyst; the public API keeps 180 days, so there it offers weekly only).
 - **Caching.** The Worker caches each response at the edge (Cache API) and in memory, with the TTLs above (longer in public mode). If CoinGecko errors, it serves the last good copy for up to 15 minutes, marked `stale`. The swap spread check never uses stale prices.
-- **Attribution.** **"Data by CoinGecko API" is shown on every data surface**: the HUD card, the picker, the trade sheet, Sandbox, Spotted and Settings. Every Worker response that carries CoinGecko data includes it too.
+- **Attribution.** **"Data by CoinGecko API" is shown on every data surface**: the HUD card, the picker, the trade sheet, Sandbox, Spotted, Settings and the share card. Every Worker response that carries CoinGecko data includes it too.
 - **Scouter's own verdicts.** The **Scouter check** (SAFE / CAUTION / DANGER with reasons), the **VERIFIED / COPYCAT** labels and the **CoinGecko spread** warning are Scouter's own computations from CoinGecko and Jupiter inputs. They are not CoinGecko fields, and the app labels them "Scouter check". Rules: [`worker/API.md`](worker/API.md#get-v1tokenminttf).
 
 ## How Solana Mobile is used
 
 - **Native Kotlin app from the official template.** Scaffolded from the Solana Mobile `kotlin-compose-minimal` template (Kotlin, Jetpack Compose, target SDK 37). The untouched scaffold is the second commit in the history.
 - **Seeker Connect.** One `SeekerConnect` client (`com.solanamobile:seeker-connect` 0.2.0) handles **connect** and **Sign-In With Solana** (`signIn`, statement "Sign in to Scouter") from Home.
+- **Seeker Genesis Token (SGT) and `.skr` domain.** Once a wallet connects, the Worker verifies SGT ownership (`hasSeekerGenesisToken`, `@solana-mobile/skr-genesis-token`) and resolves its `.skr` name (`getPrimarySkrDomain` with `getSkrDomains` fallback, `@solana-mobile/skr-domain`) against Solana mainnet. Home displays the wallet's `.skr` name and a violet **SEEKER SGT** badge, and the trade sheet reflects the `.skr` identity.
 - **Seed Vault signing.** The swap is **Jupiter Swap V2**: the Worker gets an order with your address as taker, the app has the Seed Vault wallet sign it with `signTransactions`, and the Worker submits it to Jupiter's `/execute`. The wallet asks for your fingerprint. There is no Solana SDK and no key material in the app. A cancelled prompt is treated as "cancelled", not an error.
 - **Phone-only features.** The overlay pill and the accessibility scanner only make sense on a phone: they work on top of Telegram and X, and the trade sheet opens as a half-sheet over the chat in its own task, so dismissing it returns you to the conversation.
 - **Other Android phones.** Seeker Connect reports whether the Seeker's certified wallet will answer. If it won't, Mobile Wallet Adapter hands off to whichever Solana wallet is installed, and the app says "wallet" wherever it would say Seed Vault. Only Seed Vault on a Seeker has been tested.
@@ -122,16 +126,12 @@ All market and safety data comes from the **CoinGecko on-chain API** (Solana net
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  App["Scouter app<br>Kotlin + Compose"] -->|HTTPS| Worker["Scouter Worker<br>Cloudflare"]
-  Worker --> CG["CoinGecko on-chain API"]
-  Worker --> JUP["Jupiter Tokens V2 and Swap V2"]
-  App <-->|"Seeker Connect: connect, SIWS, signTransactions"| Wallet["Seed Vault wallet"]
-```
+<p align="center">
+  <img src="docs/architecture.png" width="100%" alt="Scouter system architecture: native Kotlin Android app on Solana Seeker connecting to Seed Vault via Seeker Connect and over HTTPS to the Cloudflare Worker proxy, which holds all secrets and calls CoinGecko on-chain API, Jupiter V2 and Solana mainnet RPC for SGT and .skr identity">
+</p>
 
 - **Android app** (`android/`): pill (`overlay/`), scanner (`scanner/`), HUD and trade sheet (`sheet/SheetActivity`), Home, Sandbox, Spotted and Settings tabs. It holds **no API keys**. Developer notes: [`android/README.md`](android/README.md).
-- **Worker** (`worker/`, TypeScript, Hono, zod): **holds the CoinGecko and Jupiter keys**, exposes eight fixed, validated routes (it is not an open relay), **caches** CoinGecko and Jupiter reads, and **rate-limits** each IP to 60 requests a minute. Route contract: [`worker/API.md`](worker/API.md).
+- **Worker** (`worker/`, TypeScript, Hono, zod): **holds the CoinGecko, Jupiter and Solana RPC keys**, exposes nine fixed, validated routes (it is not an open relay), **caches** CoinGecko, Jupiter and Solana RPC reads, and **rate-limits** each IP to 60 requests a minute. Route contract: [`worker/API.md`](worker/API.md).
 - **Jupiter** is used for ticker search and the verified flag (Tokens V2 `search`), and for swaps (Swap V2 `order` and `execute`).
 
 ## Build from source
@@ -169,6 +169,7 @@ npm run dev:local                     # wrangler dev
 npx wrangler login && npm run deploy  # wrangler deploy
 npx wrangler secret put JUPITER_API_KEY
 npx wrangler secret put COINGECKO_API_KEY   # optional; enables Analyst mode
+npx wrangler secret put SOLANA_RPC_URL      # optional; mainnet RPC for SGT + .skr identity
 ```
 
 Variables are listed in [`worker/.dev.vars.example`](worker/.dev.vars.example) (also mirrored in [`.env.example`](.env.example)). `scripts/smoke.sh <worker-url>` checks every deployed route.
@@ -187,19 +188,25 @@ It builds both flavors with R8, refuses to run without a release keystore or to 
 Each GitHub release lists the SHA-256 printed by `scripts/release.sh`. Check your download before installing:
 
 ```sh
-shasum -a 256 scouter-0.5.1.apk
+shasum -a 256 scouter-0.5.2.apk
 ```
 
-<!-- TODO: release URL and SHA-256 at submission -->
+Latest release: **[v0.5.2](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2)**
+
+```text
+1d61e24540e9e862abf9cfce2eee57215a603ef0be1ccebdbe462f10098d6fd9  scouter-0.5.2.apk
+fd7ece869689deca11b9f3a47ea28498c881fe5b707b75829f3d4e6e02595a72  scouter-scanner-0.5.2.apk
+```
 
 ## Demo video
 
-<!-- TODO: demo video link -->
+<!-- TODO: add demo video link (YouTube, Loom or X, <= 3 min) -->
+*Demo video link coming soon.*
 
 ## License and credits
 
 - **License:** Scouter (the Android app and the Worker) is free software under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You may use, change and share it; if you distribute a changed version, or run a changed Worker as a network service, you must offer its source under the same license.
-- **Market data:** Data by CoinGecko API.
+- **Market data:** Data by [CoinGecko API](https://www.coingecko.com/en/api).
 - **Swaps and token search:** Jupiter (Swap V2, Tokens V2).
-- **Wallet:** Solana Mobile Seeker Connect and Seed Vault.
+- **Wallet & Seeker identity:** Solana Mobile Seeker Connect, Seed Vault, `@solana-mobile/skr-genesis-token` and `@solana-mobile/skr-domain`.
 - **Font:** [Inter](https://rsms.me/inter/), SIL Open Font License 1.1 (`android/app/src/main/assets/licenses/Inter-OFL.txt`).
