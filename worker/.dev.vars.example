@@ -1,2 +1,10 @@
-JUPITER_API_KEY=
+# Local secrets for `wrangler dev`. Copy to .dev.vars (git-ignored) and fill in your own keys.
+# On a deployed Worker, set each one with `npx wrangler secret put <NAME>` instead.
+
+# Required. Jupiter API key from https://developers.jup.ag/portal (keyless access is limited to 0.5 RPS).
+JUPITER_API_KEY=your-jupiter-api-key
+
+# Optional. CoinGecko Analyst (Pro) key. Set: CoinGecko Pro on-chain API, top holders and wallet P&L.
+# Empty: the Worker uses the public GeckoTerminal API and the Analyst-only features are off.
+# Leave it empty until you have a key: any non-empty value switches the Worker to Analyst mode.
 COINGECKO_API_KEY=

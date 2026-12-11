@@ -1,3 +1,179 @@
 # Scouter
 
-Solana Seeker app that spots tokens in your chats and shows CoinGecko-powered intel with a Seed Vault swap. Work in progress for the Long Tail hackathon.
+**Check any Solana token you see in a chat, and trade it without leaving the chat.**
+
+Copycat tokens and look-alike tickers fly past in Telegram and X. Search `$TSLAx` and you get the real Tesla xStock plus about ten clones with the same ticker and a sliver of its liquidity. Scouter is a native Android app for the Solana Seeker. A floating pill picks up the tokens in front of you. One tap shows a live card with a copycat filter, liquidity, mint and freeze authorities and holder concentration. One swipe opens a trade sheet that signs a Jupiter swap with Seed Vault, then drops you back in the chat.
+
+Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Apps track. Mainnet only.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/sandbox.jpg" width="200" alt="Sandbox tab with verified tokens, a planted copycat and xStocks"></td>
+    <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="200" alt="Picker for a message with four tokens: the real TSLAx xStock next to a fake TSLAx marked COPYCAT"></td>
+    <td align="center"><img src="docs/screenshots/hud-verified.jpg" width="200" alt="HUD card for BONK: price, sparkline, top pool liquidity, top 10 holders, mint revoked"></td>
+    <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="200" alt="Trade sheet for BONK/USDC with candles, amount chips, CoinGecko spread and the Seed Vault button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Sandbox: no wallet, no permissions</sub></td>
+    <td align="center"><sub>Four tokens in one message; the fake TSLAx is flagged (over a test chat)</sub></td>
+    <td align="center"><sub>HUD card for a verified token (over a test chat)</sub></td>
+    <td align="center"><sub>Trade sheet with Seed Vault swap (over a test chat)</sub></td>
+  </tr>
+</table>
+
+## Quick start for judges
+
+1. **Install the store APK.** Download `scouter-0.3.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
+2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT** and offers the real one. Swipe to Trade, pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money.
+3. **Connect the wallet (optional).** On Home, tap the Seeker connect button, then **Sign in with Solana**. A real swap needs mainnet SOL or USDC; amounts start at $1.
+
+### Turn on the pill
+
+The pill floats over other apps, so it needs **Display over other apps**. Android restricts that permission for apps installed from a file, so the first attempt is denied. Unlock it once:
+
+1. On Home, use the setup card to grant **Display over other apps**. Android answers "App was denied access".
+2. Open **App info** for Scouter (the setup card has a button for it), tap **⋮** (top right) and choose **Allow restricted settings**. Confirm with your PIN or fingerprint.
+3. Go back and allow **Display over other apps** again. It now works.
+4. Turn on **Start pill**. Copy a mint address or a `$TICKER` in any chat, then tap the pill.
+
+## Two builds, and why
+
+Play Protect blocks tap-installing **any** APK that declares an accessibility service, with no "Install anyway" option. So Scouter ships two flavors with the same package name and signing key; one replaces the other.
+
+| Build | File | What it adds | Install |
+|---|---|---|---|
+| **store** (recommended) | `scouter-<version>.apk` | Everything except the scanner. The pill scouts the **clipboard**: copy a token, tap the pill | Tap-install, Play Protect on |
+| **scanner** | `scouter-scanner-<version>.apk` | On-device scanning of Telegram and X: the pill follows the tokens on screen as you scroll | `adb install` |
+
+**Installing the scanner build:**
+
+```sh
+adb install -r scouter-scanner-0.3.0.apk
+```
+
+Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
+
+**Scanner privacy.** The service only receives events from Telegram (`org.telegram.messenger`, `org.telegram.messenger.web`) and X (`com.twitter.android`). It reads on-screen text on the phone, matches `$TICKER`s and Solana addresses, and discards the text immediately. Only the matched tokens leave the service. Editable and password fields are skipped, so the keyboard and the message you are typing are never read. Screen text is never stored, logged or uploaded; only a token you open is looked up through the Worker.
+
+## Features
+
+- **The pill.** A small overlay at the screen edge. In the scanner build it follows the tokens on screen (up to 8) and shows `$JUP` or `$JUP +2`, then tucks away. In the store build a tap scouts the clipboard.
+- **HUD card.** Price with a sparkline, top pool liquidity, top 10 holder share, mint authority, a status badge and the main reason behind it. Swipe to Trade.
+- **Multi-token picker.** A message with several tokens shows them all first, each marked **VERIFIED**, **xSTOCK**, **UNVERIFIED** or **COPYCAT**. A bare `$TICKER` resolves to the verified token, with "N copycats filtered out" and the clones hidden behind a toggle.
+- **Trade sheet.** OHLCV candles (15m, 1h, 4h, 1d), Buy/Sell with SOL or USDC, amount chips ($1, $5, $10, $25, Custom, plus MAX once a connected wallet holds the input token), a live Jupiter quote, the **CoinGecko spread** check, the full **Scouter check** with every reason and the safety grid under Details, and the **Seed Vault** swap button. A copycat gets a red banner and an "Open real" link to the verified token.
+- **Your bag.** With a wallet connected, the HUD shows what you hold of that token, its value and P&L (needs the Worker's CoinGecko Analyst key).
+- **Spotted.** Every token you open is logged, with "% since spotted" from live prices.
+- **Sandbox.** A permission-free demo feed with real tokens, xStocks and one planted fake.
+- **Paper fill.** Records the live quote as a fill and shows the receipt, for judges with an empty wallet.
+- **Other entry points.** Paste an address or `$TICKER` on Home, or share a Telegram or X message to Scouter from the Android share sheet.
+
+## How CoinGecko API is used
+
+All market and safety data comes from the **CoinGecko on-chain API** (Solana network), called by the Scouter Worker with a CoinGecko **Analyst** key. Without a key the Worker falls back to the public GeckoTerminal API, which serves the same paths, and the Analyst-only features switch off.
+
+| CoinGecko endpoint | Plan | What it powers in the app | Worker cache (Analyst mode) |
+|---|---|---|---|
+| `/onchain/networks/solana/tokens/{mint}?include=top_pools` | all | Name, logo, price, 24 h volume, FDV and market cap; picks the **top pool** (paired with SOL, USDC or USDT) for liquidity and the chart | 30 s |
+| `/onchain/networks/solana/tokens/{mint}/info` | all | **Mint and freeze authority**, **holder count and top 10 share**, GT score: the safety grid and Scouter check inputs | 120 s |
+| `/onchain/networks/solana/pools/{pool}` | all | The pinned SOL/USDC reference pool (CoinGecko's top-pool list for SOL and USDC includes junk pools) | 30 s |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | all | Candles in the trade sheet and the HUD sparkline (15m, 1h, 4h, 1d; up to 60 candles) | 60 s |
+| `/onchain/simple/networks/solana/token_price/{mints}` | all | Prices in the picker, Sandbox and Spotted ("% since spotted"), and the **CoinGecko spread** check on every swap quote | 5 s |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | **Analyst** | Fetched and returned in the token payload (`topHolders`); not yet drawn in the app | 120 s |
+| `/onchain/wallets/{addr}/balances` | **Analyst** | **Your bag**: the amount and value you hold | 30 s |
+| `/onchain/wallets/{addr}/pnl` | **Analyst** | **Your bag**: average buy price and P&L | 30 s |
+
+- **Caching.** The Worker caches each response at the edge (Cache API) and in memory, with the TTLs above (longer in public mode). If CoinGecko errors, it serves the last good copy for up to 15 minutes, marked `stale`. The swap spread check never uses stale prices.
+- **Attribution.** **"Data by CoinGecko API" is shown on every data surface**: the HUD card, the picker, the trade sheet, Sandbox, Spotted and Settings. Every Worker response that carries CoinGecko data includes it too.
+- **Scouter's own verdicts.** The **Scouter check** (SAFE / CAUTION / DANGER with reasons), the **VERIFIED / COPYCAT** labels and the **CoinGecko spread** warning are Scouter's own computations from CoinGecko and Jupiter inputs. They are not CoinGecko fields, and the app labels them "Scouter check". Rules: [`worker/API.md`](worker/API.md#get-v1tokenminttf).
+
+## How Solana Mobile is used
+
+- **Native Kotlin app from the official template.** Scaffolded from the Solana Mobile `kotlin-compose-minimal` template (Kotlin, Jetpack Compose, target SDK 37). The untouched scaffold is the second commit in the history.
+- **Seeker Connect.** One `SeekerConnect` client (`com.solanamobile:seeker-connect` 0.2.0) handles **connect** and **Sign-In With Solana** (`signIn`, statement "Sign in to Scouter") from Home.
+- **Seed Vault signing.** The swap is **Jupiter Swap V2**: the Worker gets an order with your address as taker, the app has the Seed Vault wallet sign it with `signTransactions`, and the Worker submits it to Jupiter's `/execute`. The wallet asks for your fingerprint. There is no Solana SDK and no key material in the app. A cancelled prompt is treated as "cancelled", not an error.
+- **Phone-only features.** The overlay pill and the accessibility scanner only make sense on a phone: they work on top of Telegram and X, and the trade sheet opens as a half-sheet over the chat in its own task, so dismissing it returns you to the conversation.
+- **Mainnet.** The chain is `solana:mainnet` everywhere; real swaps run on mainnet.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  App["Scouter app<br>Kotlin + Compose"] -->|HTTPS| Worker["Scouter Worker<br>Cloudflare"]
+  Worker --> CG["CoinGecko on-chain API"]
+  Worker --> JUP["Jupiter Tokens V2 and Swap V2"]
+  App <-->|"Seeker Connect: connect, SIWS, signTransactions"| Wallet["Seed Vault wallet"]
+```
+
+- **Android app** (`android/`): pill (`overlay/`), scanner (`scanner/`), HUD and trade sheet (`sheet/SheetActivity`), Home, Sandbox, Spotted and Settings tabs. It holds **no API keys**. Developer notes: [`android/README.md`](android/README.md).
+- **Worker** (`worker/`, TypeScript, Hono, zod): **holds the CoinGecko and Jupiter keys**, exposes seven fixed, validated routes (it is not an open relay), **caches** CoinGecko and Jupiter reads, and **rate-limits** each IP to 60 requests a minute. Route contract: [`worker/API.md`](worker/API.md).
+- **Jupiter** is used for ticker search and the verified flag (Tokens V2 `search`), and for swaps (Swap V2 `order` and `execute`).
+
+## Build from source
+
+### Android
+
+Needs JDK 25 (Android Studio's bundled JBR works) and the Android SDK with platform 37.
+
+```sh
+cd android
+./gradlew :app:testStoreDebugUnitTest :app:testScannerDebugUnitTest   # unit tests
+./gradlew :app:assembleStoreDebug :app:assembleScannerDebug              # debug APKs
+adb install -r app/build/outputs/apk/store/debug/app-store-debug.apk
+```
+
+Flavors are `store` (default) and `scanner`; see [Two builds](#two-builds-and-why).
+
+**Point the app at your own Worker.** The app's base URL comes from the Gradle property `scouterApiBaseUrl` (no trailing slash):
+
+```sh
+./gradlew :app:assembleStoreDebug -PscouterApiBaseUrl=https://<your-worker>.workers.dev
+# or put scouterApiBaseUrl=https://<your-worker>.workers.dev in android/local.properties (git-ignored)
+```
+
+Without it, builds use the deployed Scouter Worker. Settings shows the URL a build was made with.
+
+### Worker
+
+```sh
+cd worker
+npm ci
+cp .dev.vars.example .dev.vars        # fill in your own keys; .dev.vars is git-ignored
+npm test                              # vitest in the Workers runtime, upstreams stubbed
+npm run dev:local                     # wrangler dev
+npx wrangler login && npm run deploy  # wrangler deploy
+npx wrangler secret put JUPITER_API_KEY
+npx wrangler secret put COINGECKO_API_KEY   # optional; enables Analyst mode
+```
+
+Variables are listed in [`worker/.dev.vars.example`](worker/.dev.vars.example) (also mirrored in [`.env.example`](.env.example)). `scripts/smoke.sh <worker-url>` checks every deployed route.
+
+### Release
+
+```sh
+cp android/keystore.properties.example android/keystore.properties   # point it at your release keystore
+scripts/release.sh
+```
+
+It builds both flavors with R8, refuses to run without a release keystore or to ship a debug-signed APK, writes `dist/scouter-<version>.apk` and `dist/scouter-scanner-<version>.apk`, and prints their SHA-256.
+
+## Verifying the APK
+
+Each GitHub release lists the SHA-256 printed by `scripts/release.sh`. Check your download before installing:
+
+```sh
+shasum -a 256 scouter-0.3.0.apk
+```
+
+<!-- TODO: release URL and SHA-256 at submission -->
+
+## Demo video
+
+<!-- TODO: demo video link -->
+
+## License and credits
+
+- **License:** TBD.
+- **Market data:** Data by CoinGecko API.
+- **Swaps and token search:** Jupiter (Swap V2, Tokens V2).
+- **Wallet:** Solana Mobile Seeker Connect and Seed Vault.
+- **Font:** [Inter](https://rsms.me/inter/), SIL Open Font License 1.1 (`android/app/src/main/assets/licenses/Inter-OFL.txt`).

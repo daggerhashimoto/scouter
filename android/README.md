@@ -1,6 +1,7 @@
 # Scouter for Android
 
 Native Kotlin and Jetpack Compose app for the Solana Seeker. Package `trade.scouter.app`, minSdk 26, target and compile SDK 37.
+For what Scouter is and how to install it, see the [project README](../README.md).
 
 ## Build
 
