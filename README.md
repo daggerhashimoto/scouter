@@ -198,7 +198,7 @@ shasum -a 256 scouter-0.5.1.apk
 
 ## License and credits
 
-- **License:** TBD.
+- **License:** Scouter (the Android app and the Worker) is free software under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You may use, change and share it; if you distribute a changed version, or run a changed Worker as a network service, you must offer its source under the same license.
 - **Market data:** Data by CoinGecko API.
 - **Swaps and token search:** Jupiter (Swap V2, Tokens V2).
 - **Wallet:** Solana Mobile Seeker Connect and Seed Vault.
