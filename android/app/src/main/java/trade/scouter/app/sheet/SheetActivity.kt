@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import trade.scouter.app.lab.LabLog
@@ -53,7 +55,6 @@ open class SheetActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             // Only a fresh launch may consume the pill's clipboard arm; a recreated sheet keeps its ViewModel.
             val request = SheetRequest.from(intent, scouterApp::consumeClipboardScout)
-            scouterApp.overlay.onSheetOpened()
             LabLog.log(
                 "Sheet opened: ${javaClass.simpleName} task=$taskId root=$isTaskRoot source=${request.source} " +
                     "token=${request.token?.key ?: "none"} readClipboard=${request.readClipboard}",
@@ -61,6 +62,10 @@ open class SheetActivity : ComponentActivity() {
             viewModel.start(request)
         } else {
             viewModel.start(SheetRequest.from(intent)) // no-op unless the process was recreated
+        }
+        // While a fill is in flight (the Seed Vault prompt may stop this sheet), the pill stays away.
+        lifecycleScope.launch {
+            viewModel.swap.map { it.filling }.distinctUntilChanged().collect(::holdPillForWallet)
         }
         // Where the receipt's primary button goes: decided by how this sheet was opened, not by later searches.
         val exit = receiptExit(SheetRequest.from(intent).source, ownTask = isTaskRoot)
@@ -186,12 +191,29 @@ open class SheetActivity : ComponentActivity() {
         null
     }
 
+    /** The pill hides while a sheet is on screen and comes back when none is (see [OverlayController.onSheetShown]). */
+    override fun onStart() {
+        super.onStart()
+        scouterApp.overlay.onSheetShown()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        scouterApp.overlay.onSheetHidden()
+    }
+
+    private var pillHeld = false
+
+    private fun holdPillForWallet(hold: Boolean) {
+        if (hold == pillHeld) return
+        pillHeld = hold
+        scouterApp.overlay.holdForWallet(hold)
+    }
+
     override fun onDestroy() {
+        holdPillForWallet(false)
         super.onDestroy()
-        if (!isChangingConfigurations) {
-            scouterApp.overlay.onSheetClosed()
-            LabLog.log("Sheet closed: ${javaClass.simpleName} task=$taskId")
-        }
+        if (!isChangingConfigurations) LabLog.log("Sheet closed: ${javaClass.simpleName} task=$taskId")
     }
 
     companion object {

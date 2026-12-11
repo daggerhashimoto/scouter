@@ -57,12 +57,14 @@ class OverlayController(private val app: ScouterApp) {
 
     private var host: Context? = null
     private var window: PillWindow? = null
-    private var openSheets = 0
+    private var openSheets = 0 // sheets on screen (started), not merely alive
+    private var walletHolds = 0
     private var tokensJob: Job? = null
     private var lookupJob: Job? = null
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
     private val tuck = Runnable { refreshLabel() }
+    private val reattach = Runnable { if (_running.value && openSheets == 0 && walletHolds == 0) attach() }
     private val launchWatchdog = Runnable {
         if (openSheets == 0) {
             app.consumeClipboardScout() // the launch failed: don't leave the clipboard arm for a later intent
@@ -88,7 +90,7 @@ class OverlayController(private val app: ScouterApp) {
                 scheduleLookup(it.tokens)
             }
         }
-        if (openSheets == 0) attach()
+        if (openSheets == 0 && walletHolds == 0) attach()
         return true
     }
 
@@ -97,25 +99,51 @@ class OverlayController(private val app: ScouterApp) {
         tokensJob?.cancel()
         lookupJob?.cancel()
         handler.removeCallbacks(tuck)
+        handler.removeCallbacks(reattach)
         detach()
         host = null
-        openSheets = 0 // a sheet left alive in its hidden task (Home pressed) must not block the next start
         state.clear()
         label = null
         count = 0
         danger = false
     }
 
-    /** Called by every sheet (HUD or trade sheet) on open: the pill must not overlap it or the wallet prompt. */
-    fun onSheetOpened() {
+    /**
+     * Every sheet (HUD or trade sheet) calls this from `onStart`: the pill must not overlap a sheet
+     * on screen. Counted by visibility, not lifetime, so a sheet left alive behind another app (a
+     * receipt shared into Telegram, Solscan, Home) gives the pill back to that app.
+     */
+    fun onSheetShown() {
         openSheets++
         handler.removeCallbacks(launchWatchdog)
+        handler.removeCallbacks(reattach)
         detach()
     }
 
-    fun onSheetClosed() {
+    /** From the sheet's `onStop`. */
+    fun onSheetHidden() {
         openSheets = (openSheets - 1).coerceAtLeast(0)
-        if (_running.value && openSheets == 0) attach()
+        scheduleReattach()
+    }
+
+    /**
+     * Held by a sheet while a wallet request is in flight, even if the wallet's own screen stops
+     * the sheet: the pill never sits over the wallet or Seed Vault prompt.
+     */
+    fun holdForWallet(hold: Boolean) {
+        walletHolds = if (hold) walletHolds + 1 else (walletHolds - 1).coerceAtLeast(0)
+        if (hold) {
+            handler.removeCallbacks(reattach)
+            detach()
+        } else {
+            scheduleReattach()
+        }
+    }
+
+    /** A short delay, so a sheet handing over to the next one (or a rotation) doesn't flash the pill. */
+    private fun scheduleReattach() {
+        handler.removeCallbacks(reattach)
+        if (_running.value && openSheets == 0 && walletHolds == 0) handler.postDelayed(reattach, REATTACH_MS)
     }
 
     /** Shows the current label and count, and schedules the tuck (none while a copycat holds it out). */
@@ -197,7 +225,9 @@ class OverlayController(private val app: ScouterApp) {
         }
             // No system task-open animation on top of the HUD's own grow out of the pill (SheetHost).
             // ActivityOptions.makeCustomAnimation(0, 0) is not honored for a new task on the Seeker.
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            // CLEAR_TASK: a sheet left alive in the sheet task (say, a receipt shared into Telegram) is
+            // dropped, so it can't show through behind the new translucent one.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try {
             host.startActivity(intent)
             handler.postDelayed(launchWatchdog, 2_000)
@@ -209,5 +239,8 @@ class OverlayController(private val app: ScouterApp) {
     companion object {
         /** How long a published set must stay unchanged before its tokens are looked up. */
         const val SETTLE_MS = 400L
+
+        /** How long the pill waits after the last sheet leaves the screen before it comes back. */
+        const val REATTACH_MS = 250L
     }
 }
