@@ -165,9 +165,11 @@ object ReceiptImage {
     private fun amount(baseUnits: String, decimals: Int): String =
         baseUnits.toBigIntegerOrNull()?.let { formatAmount(it.toUiAmount(decimals)) } ?: "—"
 
+    /** UTC: unambiguous for whoever sees the shared image, and it doesn't reveal the sharer's region. */
     private fun time(millis: Long): String =
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis)) + " " +
-            TimeZone.getDefault().getDisplayName(TimeZone.getDefault().inDaylightTime(Date(millis)), TimeZone.SHORT)
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(millis)) + " UTC"
 
     private fun font(context: Context, @FontRes id: Int, fallback: Typeface): Typeface =
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: fallback
