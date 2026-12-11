@@ -8,16 +8,18 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/sandbox.jpg" width="200" alt="Sandbox tab with verified tokens, a planted copycat and xStocks"></td>
-    <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="200" alt="Picker for a message with four tokens: the real TSLAx xStock next to a fake TSLAx marked COPYCAT"></td>
-    <td align="center"><img src="docs/screenshots/hud-verified.jpg" width="200" alt="HUD card for BONK: price, sparkline, top pool liquidity, top 10 holders, mint revoked"></td>
-    <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="200" alt="Trade sheet for BONK/USDC with candles, amount chips, CoinGecko spread and the Seed Vault button"></td>
+    <td align="center"><img src="docs/screenshots/sandbox.jpg" width="160" alt="Sandbox tab with verified tokens, a planted fake TSLAx marked COPYCAT, and xStocks"></td>
+    <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="160" alt="Picker over a real X post that names four tokens: TSLAx and NVDAx marked xSTOCK, ANT and SPCX marked VERIFIED"></td>
+    <td align="center"><img src="docs/screenshots/hud-verified.jpg" width="160" alt="HUD card for TSLAx over the same X post: price, sparkline, top pool liquidity, top 10 holders, mint issuer, xSTOCK and VERIFIED badges"></td>
+    <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="160" alt="Trade sheet for TSLAx/SOL over an xStocks post on X: weekly candles, amount chips, CoinGecko spread and the Seed Vault button"></td>
+    <td align="center"><img src="docs/screenshots/receipt.jpg" width="160" alt="Paper fill receipt for $5 of TSLAx: amount received, SOL paid, fill price, Share and Back to chat"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Sandbox: no wallet, no permissions</sub></td>
-    <td align="center"><sub>Four tokens in one message; the fake TSLAx is flagged (over a test chat)</sub></td>
-    <td align="center"><sub>HUD card for a verified token (over a test chat)</sub></td>
-    <td align="center"><sub>Trade sheet with Seed Vault swap (over a test chat)</sub></td>
+    <td align="center"><sub>Sandbox: no wallet, no permissions; the fake TSLAx is flagged</sub></td>
+    <td align="center"><sub>Four tokens in a real X post</sub></td>
+    <td align="center"><sub>HUD card for the real TSLAx, over X</sub></td>
+    <td align="center"><sub>Trade sheet with weekly candles and the Seed Vault swap</sub></td>
+    <td align="center"><sub>Paper fill: the receipt, no funds moved</sub></td>
   </tr>
 </table>
 
