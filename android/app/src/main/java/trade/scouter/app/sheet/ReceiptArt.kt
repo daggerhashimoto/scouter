@@ -203,9 +203,12 @@ internal fun Canvas.chip(
     measureOnly: Boolean = false,
     border: Float? = null,
     borderWidth: Float = 2f,
+    /** Label size and side padding, as fractions of [height]. */
+    textRatio: Float = 0.42f,
+    padRatio: Float = 0.40f,
 ): RectF {
-    val paint = textPaint(fonts.bold, height * 0.42f, textColor.argb(), tracking = 0.10f)
-    val padH = height * 0.40f
+    val paint = textPaint(fonts.bold, height * textRatio, textColor.argb(), tracking = 0.10f)
+    val padH = height * padRatio
     val glyphW = if (glyph == Glyph.NONE) 0f else height * 0.40f + height * 0.18f
     val w = padH * 2 + glyphW + paint.measureText(label) - paint.letterSpacing * paint.textSize
     val left = if (alignRight) x - w else x

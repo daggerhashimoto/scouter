@@ -142,6 +142,9 @@ private fun Canvas.flowArrow(x: Float, cy: Float, w: Float, stroke: Float, color
     drawPath(Path().apply { moveTo(x + w * 0.62f, cy - w * 0.36f); lineTo(x + w, cy); lineTo(x + w * 0.62f, cy + w * 0.36f) }, p)
 }
 
+/** Height of the direction chip, in image px (1080 wide). Was 54 with a glow: too much colour. */
+private const val DIRECTION_CHIP_H = 38f
+
 /**
  * The direction chip: ↗ BOUGHT / PAPER BUY solid in the accent, ↘ SOLD / PAPER SELL hollow.
  * Shape, glyph and words tell buy from sell; the colour stays the accent (mint on chain, violet on paper).
@@ -153,10 +156,13 @@ private fun Canvas.directionChip(s: ReceiptScene, x: Float, cy: Float, height: F
         textColor = if (!solid) s.accentText else if (s.paper) Color.White else OnMint,
         glyph = if (s.copy.buy) Glyph.RISE else Glyph.FALL,
         fillAlpha = if (solid) 1f else 0.10f,
-        glow = solid,
+        glow = false, // glow means an alarm (verdict chips); a solid fill is loud enough here
         measureOnly = measureOnly,
         border = 1f,
-        borderWidth = if (solid) 2f else 3.5f,
+        borderWidth = if (solid) 2f else 3f,
+        // Compact: about the verdict chip's label size, in a tighter, shorter pill.
+        textRatio = 0.50f,
+        padRatio = 0.30f,
     )
 }
 
@@ -293,7 +299,7 @@ private fun Canvas.heroRows(s: ReceiptScene, card: RectF, l: Float, r: Float, de
     tokenLogo(s.logo, s.copy.unit, l + logoR, heroTop + logoR, logoR, s.accent, s.fonts, s.primary)
     val tx = l + logoR * 2 + 34f
     val chipRect = verdictChip(s, r, heroTop + 26f, 50f, alignRight = true)
-    val dirRect = directionChip(s, tx, heroTop + 24f, 54f)
+    val dirRect = directionChip(s, tx, heroTop + 24f, DIRECTION_CHIP_H)
     s.snapshot?.name?.let { name ->
         val namePaint = textPaint(s.fonts.medium, 28f, s.muted)
         val room = (chipRect?.left ?: r) - 20f - (dirRect.right + 18f)
@@ -353,12 +359,12 @@ private fun Canvas.heroMedal(s: ReceiptScene, card: RectF, l: Float, r: Float, d
     y += logoR * 2 + 60f
 
     // Direction chip and the quiet name, centred as one row.
-    val dirW = directionChip(s, 0f, 0f, 46f, measureOnly = true).width()
+    val dirW = directionChip(s, 0f, 0f, DIRECTION_CHIP_H, measureOnly = true).width()
     val namePaint = textPaint(s.fonts.medium, 28f, s.muted)
     val name = s.snapshot?.name?.let { namePaint.fit(it, r - l - dirW - 18f, 22f) }
     val rowW = dirW + (name?.let { 18f + namePaint.measureText(it) } ?: 0f)
     val rowX = cx - rowW / 2
-    directionChip(s, rowX, y + 8f, 46f)
+    directionChip(s, rowX, y + 8f, DIRECTION_CHIP_H)
     name?.let { drawText(it, rowX + dirW + 18f, y + 8f + namePaint.capHeight / 2, namePaint) }
     y += 42f
     val symPaint = textPaint(s.fonts.semibold, 80f, s.primary, tracking = -0.025f).apply { textAlign = Paint.Align.CENTER }
