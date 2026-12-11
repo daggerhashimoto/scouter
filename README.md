@@ -23,7 +23,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 ## Quick start for judges
 
-1. **Install the store APK.** Download `scouter-0.3.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
+1. **Install the store APK.** Download `scouter-0.4.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
 2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT** and offers the real one. Swipe to Trade, pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money.
 3. **Connect the wallet (optional).** On Home, tap the Seeker connect button, then **Sign in with Solana**. A real swap needs mainnet SOL or USDC; amounts start at $1.
 
@@ -48,7 +48,7 @@ Play Protect blocks tap-installing **any** APK that declares an accessibility se
 **Installing the scanner build:**
 
 ```sh
-adb install -r scouter-scanner-0.3.0.apk
+adb install -r scouter-scanner-0.4.0.apk
 ```
 
 Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
@@ -60,11 +60,13 @@ Then open the phone's **Accessibility** settings (Scouter's setup card links the
 - **The pill.** A small overlay at the screen edge. In the scanner build it follows the tokens on screen (up to 8) and shows `$JUP` or `$JUP +2`, then tucks away. If one of them is a copycat, the pill turns red and leads with it until it scrolls off screen. In the store build a tap scouts the clipboard.
 - **HUD card.** Price with a sparkline, top pool liquidity, top 10 holder share, mint authority, a status badge and the main reason behind it. Swipe to Trade.
 - **Multi-token picker.** A message with several tokens shows them all first, each marked **VERIFIED**, **xSTOCK**, **UNVERIFIED** or **COPYCAT**. A bare `$TICKER` resolves to the verified token, with "N copycats filtered out" and the clones hidden behind a toggle.
-- **Trade sheet.** OHLCV candles (15m, 1h, 4h, 1d), Buy/Sell with SOL or USDC, amount chips ($1, $5, $10, $25, Custom, plus MAX once a connected wallet holds the input token), a live Jupiter quote, the **CoinGecko spread** check, the full **Scouter check** with every reason and the safety grid under Details, and the **Seed Vault** swap button. A copycat gets a red banner and an "Open real" link to the verified token.
+- **Trade sheet.** OHLCV candles (15m, 1h, 4h, 1d), Buy/Sell with SOL or USDC, amount chips ($1, $5, $10, $25, Custom, plus MAX once a connected wallet holds the input token), a live Jupiter quote, the **CoinGecko spread** check, the full **Scouter check** with every reason and the safety grid under Details, and the **Seed Vault** swap button. A copycat gets a red banner and an "Open real" link to the verified token. With a wallet connected, it pays with whatever the wallet can afford, and says so (with a one-tap fix) when it can't.
+- **Hold to swap anyway.** A real swap of a COPYCAT or DANGER token needs a 1.2 s hold, not a tap.
+- **Receipt.** After a fill: the amount counts up, then **Share** posts a receipt image (logo, price line with the fill marked, the Scouter verdict) back into the chat, **View on Solscan** for real swaps, and **Back to chat**. A paper receipt says "simulated" on its amount line, not just in a banner, and the image never shows a wallet address.
 - **Your bag.** With a wallet connected, the HUD shows what you hold of that token, its value and P&L (needs the Worker's CoinGecko Analyst key).
 - **Spotted.** Every token you open is logged, with "% since spotted" from live prices.
 - **Sandbox.** A permission-free demo feed with real tokens, xStocks and one planted fake.
-- **Paper fill.** Records the live quote as a fill and shows the receipt, for judges with an empty wallet.
+- **Paper fill.** Records the live quote as a fill and shows the receipt, for judges with an empty wallet. It always works, even when the wallet can't afford the amount.
 - **Other entry points.** Paste an address or `$TICKER` on Home, or share a Telegram or X message to Scouter from the Android share sheet.
 
 ## How CoinGecko API is used
@@ -161,7 +163,7 @@ It builds both flavors with R8, refuses to run without a release keystore or to 
 Each GitHub release lists the SHA-256 printed by `scripts/release.sh`. Check your download before installing:
 
 ```sh
-shasum -a 256 scouter-0.3.0.apk
+shasum -a 256 scouter-0.4.0.apk
 ```
 
 <!-- TODO: release URL and SHA-256 at submission -->

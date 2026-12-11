@@ -78,6 +78,12 @@ fun BadgeKind.isAlarm(): Boolean = this == BadgeKind.COPYCAT || this == BadgeKin
 /** Every string the image draws, decided once for both compositions. */
 data class ReceiptCopy(
     val paper: Boolean,
+    /** A buy (true) or a sell: told apart by shape and words, never by a new colour. */
+    val buy: Boolean,
+    /** The direction chip: `BOUGHT`, `SOLD`, `PAPER BUY`, `PAPER SELL`. */
+    val direction: String,
+    /** The chart marker's tag: `Bought here`, `Sold here`, `Paper buy here`, `Paper sell here`. */
+    val markerLabel: String,
     /** `Bought`, `Sold`, `Paper buy`, `Paper sell`. */
     val verb: String,
     /** `$BONK`. */
@@ -86,7 +92,7 @@ data class ReceiptCopy(
     val amount: String,
     /** Its unit: `BONK`. */
     val unit: String,
-    /** The other leg and its dollar value: `0.007142 SOL · $1.00`, drawn after "for". */
+    /** The other leg and its dollar value: `0.007142 SOL · $1.00`; "for …" on a buy, "→ …" (the proceeds) on a sell. */
     val counter: String,
     val price: HudPriceParts,
     val route: String,
@@ -107,6 +113,15 @@ fun receiptCopy(receipt: SwapReceipt): ReceiptCopy {
     val usd = receipt.usdValue?.takeIf { it.isFinite() && it > 0.0 }?.let(::formatBagUsd)
     return ReceiptCopy(
         paper = receipt.paper,
+        buy = buy,
+        direction = when {
+            receipt.paper -> if (buy) "PAPER BUY" else "PAPER SELL"
+            else -> if (buy) "BOUGHT" else "SOLD"
+        },
+        markerLabel = when {
+            receipt.paper -> if (buy) "Paper buy here" else "Paper sell here"
+            else -> if (buy) "Bought here" else "Sold here"
+        },
         verb = when {
             receipt.paper -> if (buy) "Paper buy" else "Paper sell"
             else -> if (buy) "Bought" else "Sold"

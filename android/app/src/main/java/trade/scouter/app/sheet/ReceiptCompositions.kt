@@ -15,6 +15,7 @@ import androidx.core.graphics.withSave
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.Obsidian
+import trade.scouter.app.ui.theme.OnMint
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
@@ -104,8 +105,24 @@ private const val SIMULATED_TAG_HEIGHT = 48f
 private fun ReceiptScene.chipWidth(label: String, height: Float): Float =
     Canvas().chip(label, 0f, 0f, height, accent, fonts, measureOnly = true).width()
 
-/** "for 0.007142 SOL · $1.00", fitted to [available]. */
-private fun Canvas.counterLine(s: ReceiptScene, x: Float, baseline: Float, size: Float, available: Float, center: Float? = null) {
+/**
+ * Under the hero amount. A buy: quiet "for 0.007142 SOL · $1.00". A sell leads with its proceeds,
+ * brighter: "→ 0.0213 SOL · $1.27". [flow] picks the sell form (A only; B keeps "for").
+ */
+private fun Canvas.counterLine(s: ReceiptScene, x: Float, baseline: Float, size: Float, available: Float, center: Float? = null, flow: Boolean = false) {
+    if (flow && !s.copy.buy) {
+        val body = textPaint(s.fonts.semibold, size * 1.06f, s.primary, tabular = true)
+        val arrowW = body.textSize * 0.80f
+        val gap = body.textSize * 0.36f
+        body.textSize = fitTextSize(body.textSize, arrowW + gap + body.measureText(s.copy.counter), available, size * 0.6f)
+        val aw = body.textSize * 0.80f
+        val g = body.textSize * 0.36f
+        val text = ellipsize(s.copy.counter, available - aw - g) { body.measureText(it) }
+        val start = if (center != null) center - (aw + g + body.measureText(text)) / 2 else x
+        flowArrow(start, baseline - body.capHeight / 2, aw, body.textSize * 0.09f, s.accentText.argb())
+        drawText(text, start + aw + g, baseline, body)
+        return
+    }
     val lead = textPaint(s.fonts.medium, size, s.muted)
     val body = textPaint(s.fonts.medium, size, s.secondary, tabular = true)
     val natural = lead.measureText("for ") + body.measureText(s.copy.counter)
@@ -116,6 +133,31 @@ private fun Canvas.counterLine(s: ReceiptScene, x: Float, baseline: Float, size:
     val start = if (center != null) center - (lead.measureText("for ") + body.measureText(text)) / 2 else x
     drawText("for ", start, baseline, lead)
     drawText(text, start + lead.measureText("for "), baseline, body)
+}
+
+/** → : a shaft and an open head, [w] wide, centred on [cy]. */
+private fun Canvas.flowArrow(x: Float, cy: Float, w: Float, stroke: Float, color: Int) {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; this.color = color; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    drawLine(x, cy, x + w, cy, p)
+    drawPath(Path().apply { moveTo(x + w * 0.62f, cy - w * 0.36f); lineTo(x + w, cy); lineTo(x + w * 0.62f, cy + w * 0.36f) }, p)
+}
+
+/**
+ * The direction chip: ↗ BOUGHT / PAPER BUY solid in the accent, ↘ SOLD / PAPER SELL hollow.
+ * Shape, glyph and words tell buy from sell; the colour stays the accent (mint on chain, violet on paper).
+ */
+private fun Canvas.directionChip(s: ReceiptScene, x: Float, cy: Float, height: Float, measureOnly: Boolean = false): RectF {
+    val solid = s.copy.buy
+    return chip(
+        s.copy.direction, x, cy, height, s.accent, s.fonts,
+        textColor = if (!solid) s.accentText else if (s.paper) Color.White else OnMint,
+        glyph = if (s.copy.buy) Glyph.RISE else Glyph.FALL,
+        fillAlpha = if (solid) 1f else 0.10f,
+        glow = solid,
+        measureOnly = measureOnly,
+        border = 1f,
+        borderWidth = if (solid) 2f else 3.5f,
+    )
 }
 
 /** The alarm reason under the token: a dot and one line in the badge's colour. */
@@ -251,10 +293,12 @@ private fun Canvas.heroRows(s: ReceiptScene, card: RectF, l: Float, r: Float, de
     tokenLogo(s.logo, s.copy.unit, l + logoR, heroTop + logoR, logoR, s.accent, s.fonts, s.primary)
     val tx = l + logoR * 2 + 34f
     val chipRect = verdictChip(s, r, heroTop + 26f, 50f, alignRight = true)
-    val verbPaint = textPaint(s.fonts.medium, 30f, s.muted)
-    val verbLine = listOfNotNull(s.copy.verb, s.snapshot?.name).joinToString(" · ")
-    val verbRoom = (chipRect?.left ?: r) - 24f - tx
-    drawText(verbPaint.fit(verbLine, verbRoom, 22f), tx, heroTop + 36f, verbPaint)
+    val dirRect = directionChip(s, tx, heroTop + 24f, 54f)
+    s.snapshot?.name?.let { name ->
+        val namePaint = textPaint(s.fonts.medium, 28f, s.muted)
+        val room = (chipRect?.left ?: r) - 20f - (dirRect.right + 18f)
+        if (room > 60f) drawText(namePaint.fit(name, room, 22f), dirRect.right + 18f, heroTop + 24f + namePaint.capHeight / 2, namePaint)
+    }
     val symPaint = textPaint(s.fonts.semibold, 80f, s.primary, tracking = -0.025f)
     drawText(symPaint.fit(s.copy.symbol, r - tx, 40f), tx, heroTop + logoR * 2 - 6f, symPaint)
     var y = heroTop + logoR * 2
@@ -266,7 +310,7 @@ private fun Canvas.heroRows(s: ReceiptScene, card: RectF, l: Float, r: Float, de
     val run = AmountRun(s, 132f, r - l)
     val amountBase = y + 46f + run.capHeight
     run.draw(this, l - 4f, amountBase)
-    counterLine(s, l, amountBase + 62f, 36f, r - l)
+    counterLine(s, l, amountBase + 62f, 36f, r - l, flow = true)
 
     val top = amountBase + 62f + 30f
     val bottom = details - 30f
@@ -280,8 +324,8 @@ private fun Canvas.heroRows(s: ReceiptScene, card: RectF, l: Float, r: Float, de
     }
     chartLabel(s, l, top + 30f, (r - l) * 0.62f)
     dropLine(end, bottom - 8f, s.accent)
-    fillMarker(end, s.accent)
-    markerTag(if (s.paper) "Paper fill here" else "Filled here", end, s.accent, s.fonts, s.primary, r + 20f)
+    fillMarker(end, s.accent, shape = if (s.copy.buy) MarkerShape.BUY else MarkerShape.SELL)
+    markerTag(s.copy.markerLabel, end, s.accent, s.fonts, s.primary, r + 20f)
 }
 
 /**
@@ -294,7 +338,7 @@ private fun Canvas.heroMedal(s: ReceiptScene, card: RectF, l: Float, r: Float, d
     val run = AmountRun(s, 128f, r - l)
     val chipH = 50f
     // Stack: logo, gap, verb, symbol, chip, [warning], gap, amount, counter.
-    val heights = listOf(logoR * 2, 60f + 30f, 22f + 58f, if (s.badge != null) 26f + chipH else 0f, if (s.warning != null) 50f else 0f, 70f + run.capHeight, 58f)
+    val heights = listOf(logoR * 2, 60f + 42f, 22f + 58f, if (s.badge != null) 26f + chipH else 0f, if (s.warning != null) 50f else 0f, 70f + run.capHeight, 58f)
     val total = heights.sum()
     val regionTop = card.top + 40f
     val regionBottom = details - 30f
@@ -308,10 +352,15 @@ private fun Canvas.heroMedal(s: ReceiptScene, card: RectF, l: Float, r: Float, d
     tokenLogo(s.logo, s.copy.unit, logoC.x, logoC.y, logoR, s.accent, s.fonts, s.primary)
     y += logoR * 2 + 60f
 
-    val verbPaint = textPaint(s.fonts.medium, 30f, s.muted).apply { textAlign = Paint.Align.CENTER }
-    val verbLine = listOfNotNull(s.copy.verb, s.snapshot?.name).joinToString(" · ")
-    drawText(verbPaint.fit(verbLine, r - l, 22f), cx, y + 22f, verbPaint)
-    y += 30f
+    // Direction chip and the quiet name, centred as one row.
+    val dirW = directionChip(s, 0f, 0f, 46f, measureOnly = true).width()
+    val namePaint = textPaint(s.fonts.medium, 28f, s.muted)
+    val name = s.snapshot?.name?.let { namePaint.fit(it, r - l - dirW - 18f, 22f) }
+    val rowW = dirW + (name?.let { 18f + namePaint.measureText(it) } ?: 0f)
+    val rowX = cx - rowW / 2
+    directionChip(s, rowX, y + 8f, 46f)
+    name?.let { drawText(it, rowX + dirW + 18f, y + 8f + namePaint.capHeight / 2, namePaint) }
+    y += 42f
     val symPaint = textPaint(s.fonts.semibold, 80f, s.primary, tracking = -0.025f).apply { textAlign = Paint.Align.CENTER }
     drawText(symPaint.fit(s.copy.symbol, r - l, 40f), cx, y + 80f, symPaint)
     y += 22f + 58f
@@ -327,7 +376,7 @@ private fun Canvas.heroMedal(s: ReceiptScene, card: RectF, l: Float, r: Float, d
     }
     val base = y + 70f + run.capHeight
     run.draw(this, cx - run.width / 2, base)
-    counterLine(s, l, base + 58f, 34f, r - l, center = cx)
+    counterLine(s, l, base + 58f, 34f, r - l, center = cx, flow = true)
 }
 
 /** "BONK / USD · 1H", fitted: the symbol is user data. */

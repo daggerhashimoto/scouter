@@ -67,6 +67,8 @@ object ReceiptFixtures {
         )
         val sell = receipt("fx-sell", false, Side.SELL, jup, "2557000", "21304115", 0.4957, 1.27)
         add(Case("sell", sell, ReceiptSnapshot(sell.id, "Jupiter", JUP_LOGO, BadgeKind.VERIFIED, null, closes(1.1, 0.4957, drift = -0.03), "15m")))
+        val paperSell = sell.copy(id = "fx-paper-sell", paper = true, signature = null)
+        add(Case("paper-sell", paperSell, ReceiptSnapshot(paperSell.id, "Jupiter", JUP_LOGO, BadgeKind.VERIFIED, null, closes(1.1, 0.4957, drift = -0.03), "15m")))
         val ticker = receipt("fx-ticker", true, Side.BUY, longTicker, "35714285", "419111483000", 0.00001193, 5.0)
         add(Case("edge-ticker", ticker, ReceiptSnapshot(ticker.id, "Pepe Moon Cats Inu Coin Official", null, BadgeKind.UNVERIFIED, null, closes(3.3, 0.00001193, drift = 0.25), "15m")))
         val big = receipt("fx-amount", true, Side.BUY, bonk, "1792857142", "13516424357123", 0.000001857, 251.0)

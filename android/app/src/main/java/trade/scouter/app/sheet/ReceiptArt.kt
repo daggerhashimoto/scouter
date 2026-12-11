@@ -181,7 +181,7 @@ internal fun Canvas.wordmark(x: Float, baseline: Float, size: Float, accent: Col
     return tx + paint.measureText("Scouter")
 }
 
-internal enum class Glyph { NONE, CHECK, WARN, DOT }
+internal enum class Glyph { NONE, CHECK, WARN, DOT, RISE, FALL }
 
 /**
  * A status chip: tinted fill, coloured hairline, bold tracked label, optional glyph. [glow] lights
@@ -201,6 +201,8 @@ internal fun Canvas.chip(
     alignRight: Boolean = false,
     fillAlpha: Float = 0.15f,
     measureOnly: Boolean = false,
+    border: Float? = null,
+    borderWidth: Float = 2f,
 ): RectF {
     val paint = textPaint(fonts.bold, height * 0.42f, textColor.argb(), tracking = 0.10f)
     val padH = height * 0.40f
@@ -214,10 +216,11 @@ internal fun Canvas.chip(
         drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color.argb(0.55f); maskFilter = BlurMaskFilter(height * 0.55f, BlurMaskFilter.Blur.OUTER) })
     }
     drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color.argb(fillAlpha) })
-    drawRoundRect(RectF(rect.left + 1f, rect.top + 1f, rect.right - 1f, rect.bottom - 1f), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val i = borderWidth / 2
+    drawRoundRect(RectF(rect.left + i, rect.top + i, rect.right - i, rect.bottom - i), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2f
-        this.color = color.argb(if (glow) 0.75f else 0.42f)
+        strokeWidth = borderWidth
+        this.color = color.argb(border ?: if (glow) 0.75f else 0.42f)
     })
     var tx = rect.left + padH
     if (glyph != Glyph.NONE) {
@@ -238,6 +241,19 @@ internal fun Canvas.chip(
                 drawCircle(tx + g / 2, gy + g * 0.27f, height * 0.035f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = textColor.argb() })
             }
             Glyph.DOT -> drawCircle(tx + g / 2, gy, g * 0.28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = textColor.argb() })
+            Glyph.RISE, Glyph.FALL -> {
+                // ↗ or ↘: a diagonal with a two-stroke head at its far end.
+                val up = glyph == Glyph.RISE
+                val sx = tx + g * 0.06f
+                val sy = if (up) gy + g * 0.40f else gy - g * 0.40f
+                val ex = tx + g * 0.86f
+                val ey = if (up) gy - g * 0.40f else gy + g * 0.40f
+                val bold = Paint(stroke).apply { strokeWidth = height * 0.08f }
+                drawLine(sx, sy, ex, ey, bold)
+                drawPath(Path().apply {
+                    moveTo(ex - g * 0.50f, ey); lineTo(ex, ey); lineTo(ex, if (up) ey + g * 0.50f else ey - g * 0.50f)
+                }, bold)
+            }
             Glyph.NONE -> Unit
         }
         tx += glyphW
@@ -375,8 +391,25 @@ internal fun Canvas.guides(rect: RectF, count: Int, alpha: Int = 16) {
     }
 }
 
-/** The "filled here" marker: a halo, a ring and a bright core at [p]. */
-internal fun Canvas.fillMarker(p: PointF, accent: Color, scale: Float = 1f) {
+/** Which way the fill went, for the marker's core: a dot (unknown), ▲ (buy) or ▼ (sell). */
+internal enum class MarkerShape { DOT, BUY, SELL }
+
+/** The "filled here" marker: a halo, a ring and a bright core at [p] ([shape]: dot, ▲ or ▼). */
+internal fun Canvas.fillMarker(p: PointF, accent: Color, scale: Float = 1f, shape: MarkerShape = MarkerShape.DOT) {
+    if (shape != MarkerShape.DOT) {
+        drawCircle(p.x, p.y, 34f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb(0.40f); maskFilter = BlurMaskFilter(24f * scale, BlurMaskFilter.Blur.NORMAL) })
+        drawCircle(p.x, p.y, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0141920.toInt() })
+        drawCircle(p.x, p.y, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f * scale; color = accent.argb() })
+        val t = 11f * scale
+        val dir = if (shape == MarkerShape.BUY) -1f else 1f // ▲ points up, ▼ down
+        drawPath(Path().apply {
+            moveTo(p.x, p.y + dir * t)
+            lineTo(p.x + t * 0.95f, p.y - dir * t * 0.62f)
+            lineTo(p.x - t * 0.95f, p.y - dir * t * 0.62f)
+            close()
+        }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb(); strokeJoin = Paint.Join.ROUND; style = Paint.Style.FILL_AND_STROKE; strokeWidth = 2f })
+        return
+    }
     drawCircle(p.x, p.y, 30f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb(0.40f); maskFilter = BlurMaskFilter(22f * scale, BlurMaskFilter.Blur.NORMAL) })
     drawCircle(p.x, p.y, 17f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb(0.18f) })
     drawCircle(p.x, p.y, 17f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * scale; color = accent.argb(0.85f) })

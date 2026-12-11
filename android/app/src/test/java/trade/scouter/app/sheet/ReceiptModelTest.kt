@@ -149,6 +149,16 @@ class ReceiptModelTest {
     }
 
     @Test
+    fun `direction words and marker labels tell buy from sell, and paper from on chain`() {
+        val onchainBuy = paperBuy.copy(paper = false, signature = "sig")
+        val paperSell = sell.copy(paper = true, signature = null)
+        assertEquals(listOf(true, "BOUGHT", "Bought here"), receiptCopy(onchainBuy).let { listOf(it.buy, it.direction, it.markerLabel) })
+        assertEquals(listOf(false, "SOLD", "Sold here"), receiptCopy(sell).let { listOf(it.buy, it.direction, it.markerLabel) })
+        assertEquals(listOf(true, "PAPER BUY", "Paper buy here"), receiptCopy(paperBuy).let { listOf(it.buy, it.direction, it.markerLabel) })
+        assertEquals(listOf(false, "PAPER SELL", "Paper sell here"), receiptCopy(paperSell).let { listOf(it.buy, it.direction, it.markerLabel) })
+    }
+
+    @Test
     fun `the copy never carries a percentage`() {
         listOf(receiptCopy(paperBuy), receiptCopy(sell)).forEach { copy ->
             listOf(copy.verb, copy.amount, copy.counter, copy.status, copy.time).forEach { assertFalse(it, '%' in it) }
