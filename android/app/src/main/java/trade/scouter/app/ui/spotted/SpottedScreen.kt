@@ -54,6 +54,7 @@ import trade.scouter.app.ui.components.signedPercent
 import trade.scouter.app.ui.components.formatTimeAgo
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.AppType
@@ -225,12 +226,14 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
                 Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(8.dp))
+            val prices = buildAnnotatedString {
+                append(hudPriceText(entry.firstPriceUsd))
+                append("  →  ")
+                append(hudPriceText(nowPrice))
+            }
             Text(
-                buildAnnotatedString {
-                    append(hudPriceText(entry.firstPriceUsd))
-                    append("  →  ")
-                    append(hudPriceText(nowPrice))
-                },
+                prices,
+                Modifier.spokenPrices(prices),
                 style = HudType.Value,
                 color = TextSecondary,
                 maxLines = 1,

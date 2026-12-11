@@ -63,6 +63,7 @@ import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.tone
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
@@ -131,9 +132,10 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     )
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        val price = hudPriceText(hud.priceUsd)
         BasicText(
-            hudPriceText(hud.priceUsd),
-            Modifier.weight(1f, fill = false),
+            price,
+            Modifier.weight(1f, fill = false).spokenPrices(price),
             style = HudType.Price.copy(color = TextPrimary),
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = HudType.Price.fontSize, stepSize = 1.sp),
@@ -461,7 +463,8 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
                 Spacer(Modifier.height(5.dp))
                 Skeleton(Modifier.size(width = 40.dp, height = 10.dp))
             } else {
-                Text(hudPriceText(row.priceUsd), style = HudType.Value, color = TextPrimary, maxLines = 1)
+                val price = hudPriceText(row.priceUsd)
+                Text(price, Modifier.spokenPrices(price), style = HudType.Value, color = TextPrimary, maxLines = 1)
                 Spacer(Modifier.height(3.dp))
                 Text(signedPercent(row.change24h), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(row.change24h))
             }

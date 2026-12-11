@@ -88,6 +88,7 @@ import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.formatUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
@@ -385,17 +386,19 @@ private fun ColumnScope.Footer(request: SheetRequest) {
 private fun SubLine(hud: TokenHud, fair: FairPrice?) {
     val change = hud.change.h24
     val spread = fair?.spreadBps
+    val line = buildAnnotatedString {
+        withStyle(SpanStyle(color = TextSecondary)) { append(hudPriceText(hud.priceUsd)) }
+        append("  ")
+        withStyle(SpanStyle(color = changeColor(change))) { append(signedPercent(change)) }
+        withStyle(SpanStyle(color = TextMuted)) { append(" 24h") }
+        if (spread != null) {
+            withStyle(SpanStyle(color = TextMuted)) { append("  ·  CoinGecko spread ") }
+            withStyle(SpanStyle(color = if (fair.warning) Amber else Mint)) { append(String.format(Locale.US, "%+.2f%%", spread / 100).replace('-', '\u2212')) }
+        }
+    }
     Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = TextSecondary)) { append(hudPriceText(hud.priceUsd)) }
-            append("  ")
-            withStyle(SpanStyle(color = changeColor(change))) { append(signedPercent(change)) }
-            withStyle(SpanStyle(color = TextMuted)) { append(" 24h") }
-            if (spread != null) {
-                withStyle(SpanStyle(color = TextMuted)) { append("  ·  CoinGecko spread ") }
-                withStyle(SpanStyle(color = if (fair.warning) Amber else Mint)) { append(String.format(Locale.US, "%+.2f%%", spread / 100).replace('-', '\u2212')) }
-            }
-        },
+        line,
+        Modifier.spokenPrices(line),
         style = HudType.Label.copy(fontSize = HudType.Value.fontSize),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

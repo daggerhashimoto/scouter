@@ -40,6 +40,12 @@ fun hudPriceParts(value: Double?): HudPriceParts {
     return HudPriceParts("$0.0", zeros, fraction.drop(zeros))
 }
 
+/**
+ * The plain value of a [hudPriceParts] price, for screen readers: `$0.00000001774` where the HUD
+ * shows `$0.0₇1774`. Same rounding as the display (four significant digits).
+ */
+fun hudPricePlain(value: Double?): String = formatUsd(value)
+
 /** `$1.91M`, `$56.3K`, `$812`. */
 fun formatCompactUsd(value: Double?): String {
     if (value == null || !value.isFinite()) return DASH

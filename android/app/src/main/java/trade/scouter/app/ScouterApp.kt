@@ -22,6 +22,7 @@ import trade.scouter.app.data.createHttpClient
 import trade.scouter.app.overlay.OverlayController
 import trade.scouter.app.scanner.Detection
 import trade.scouter.app.scanner.ScouterAccessibilityService
+import trade.scouter.app.sheet.WalletBagCache
 import trade.scouter.app.swap.PaperFillStore
 import trade.scouter.app.wallet.QuietCancelPresenter
 import java.io.File
@@ -44,6 +45,9 @@ class ScouterApp : Application() {
     val httpClient by lazy { createHttpClient() }
     val api by lazy { ScouterApi(httpClient, BuildConfig.SCOUTER_API_BASE_URL) }
     val settings by lazy { SettingsStore(this) }
+
+    /** "Your bag": one shared whole-wallet answer per 30 s, prefetched when a sheet opens. Main thread only. */
+    val walletBags by lazy { WalletBagCache(scope, api::wallet) }
 
     /** Simulated fills from the sheet's default Paper executor. */
     val paperFills by lazy { PaperFillStore(File(filesDir, "paper_fills.json")) }

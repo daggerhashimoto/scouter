@@ -1,9 +1,11 @@
 package trade.scouter.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -35,8 +37,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,11 +56,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -67,7 +72,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import trade.scouter.app.lab.LabLog
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.GlassHairline
@@ -344,9 +352,22 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier)
     }
 }
 
+/** The slider's thumb position in px, its travel, and the commit gate. Main thread only. */
+private class SlideState {
+    val gate = SwipeGate()
+    var offset by mutableFloatStateOf(0f)
+
+    /** Thumb travel in px: the track width less the thumb and its inset on both sides. */
+    var travel = 1f
+    var motion: Job? = null
+    val fraction: Float get() = (offset / travel).coerceIn(0f, 1f)
+}
+
 /**
- * "Swipe to Trade": drag the thumb past 60 % and release to [onComplete]. A tap on the track also
- * completes, for accessibility. Only navigates; it never signs anything.
+ * "Swipe to Trade": drag anywhere on the track. The rules are [SwipeGate]'s: release past 62 %, a
+ * rightward fling, or a drag to 95 % commits; anything else springs back. On commit the thumb runs
+ * to the end and then [onComplete] fires, once. A tap on the track (or the accessibility click)
+ * commits too. Only navigates; it never signs anything.
  */
 @Composable
 fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifier: Modifier = Modifier) {
@@ -354,7 +375,42 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
     val accent = tone.accent ?: Mint
     val trackShape = CircleShape
     val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val complete by rememberUpdatedState(onComplete)
+    val state = remember { SlideState() }
+
+    fun commit() {
+        state.motion?.cancel()
+        state.motion = scope.launch {
+            val remaining = 1f - state.fraction
+            try {
+                animate(state.offset, state.travel, animationSpec = tween((70 + 110 * remaining).roundToInt(), easing = FastOutSlowInEasing)) { v, _ ->
+                    state.offset = v
+                }
+            } finally {
+                complete() // even if the run to the end is cut short: the commit already happened
+            }
+            // Normally the HUD has morphed into the sheet by now and this is gone. If not, re-arm.
+            delay(RESET_AFTER_COMMIT_MS)
+            state.gate.reset()
+            animate(state.offset, 0f, animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { v, _ -> state.offset = v }
+        }
+    }
+
+    fun springBack(velocityPx: Float) {
+        state.motion?.cancel()
+        state.motion = scope.launch {
+            animate(state.offset, 0f, initialVelocity = velocityPx.coerceAtMost(0f), animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) { v, _ ->
+                state.offset = v.coerceIn(0f, state.travel)
+            }
+        }
+    }
+
+    fun tap() {
+        if (state.gate.onTap() == SwipeEvent.COMMIT) commit()
+    }
+
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -367,19 +423,41 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
                     Modifier.background(Brush.verticalGradient(listOf(Color(0xFF3AF7AA), Mint, Color(0xFF0FD487))))
                 },
             )
-            .semantics {
-                role = Role.Button
-                onClick(label) { onComplete(); true }
-            }
-            .clickable(onClick = onComplete),
+            .clickable(role = Role.Button, onClickLabel = label, onClick = ::tap)
+            .draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { delta ->
+                    if (!state.gate.committed) {
+                        val previous = state.fraction
+                        state.offset = (state.offset + delta).coerceIn(0f, state.travel)
+                        when (state.gate.onDrag(previous, state.fraction)) {
+                            SwipeEvent.ARMED -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            SwipeEvent.COMMIT -> {
+                                LabLog.log("Swipe committed mid-drag at ${(state.fraction * 100).roundToInt()}%")
+                                commit()
+                            }
+                            else -> Unit
+                        }
+                    }
+                },
+                onDragStarted = { if (!state.gate.committed) state.motion?.cancel() },
+                onDragStopped = { velocityPx ->
+                    val event = state.gate.onRelease(state.fraction, velocityPx / density.density)
+                    LabLog.log("Swipe release at ${(state.fraction * 100).roundToInt()}%, ${(velocityPx / density.density).roundToInt()} dp/s: $event")
+                    when (event) {
+                        SwipeEvent.COMMIT -> commit()
+                        SwipeEvent.SPRING_BACK -> springBack(velocityPx)
+                        else -> Unit
+                    }
+                },
+            ),
     ) {
-        val density = LocalDensity.current
         val thumb = 44.dp
         val inset = 4.dp
-        val max = with(density) { (maxWidth - thumb - inset * 2).toPx() }.coerceAtLeast(1f)
-        val progress = (offset.value / max).coerceIn(0f, 1f)
+        // The thumb starts `inset` in from the left and must stop `inset` in from the right.
+        state.travel = with(density) { (maxWidth - thumb - inset * 2).toPx() }.coerceAtLeast(1f)
         Row(
-            Modifier.align(Alignment.Center).graphicsLayer { alpha = (1f - progress * 1.6f).coerceIn(0f, 1f) },
+            Modifier.align(Alignment.Center).graphicsLayer { alpha = (1f - state.fraction * 1.6f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -389,29 +467,19 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
         Box(
             Modifier
                 .padding(inset)
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .offset { IntOffset(state.offset.coerceIn(0f, state.travel).roundToInt(), 0) }
                 .size(thumb)
                 .clip(CircleShape)
-                .background(if (loud) accent.copy(alpha = 0.22f) else OnMint.copy(alpha = 0.9f))
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, max)) } },
-                    onDragStopped = {
-                        if (offset.value > max * 0.6f) {
-                            offset.animateTo(max, tween(120))
-                            onComplete()
-                            offset.snapTo(0f)
-                        } else {
-                            offset.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
-                        }
-                    },
-                ),
+                .background(if (loud) accent.copy(alpha = 0.22f) else OnMint.copy(alpha = 0.9f)),
             contentAlignment = Alignment.Center,
         ) {
             ChevronGlyph(if (loud) accent else Mint, Modifier.size(width = 9.dp, height = 14.dp))
         }
     }
 }
+
+/** After a commit, how long the slider waits before re-arming in case it is still on screen. */
+private const val RESET_AFTER_COMMIT_MS = 1_200L
 
 /** → drawn as a path, so it matches stroke weights everywhere. */
 @Composable
@@ -488,12 +556,46 @@ fun FingerprintGlyph(color: Color, modifier: Modifier = Modifier) {
 fun hudPriceText(value: Double?): AnnotatedString {
     val parts = hudPriceParts(value)
     return buildAnnotatedString {
+        // Screen readers would say "$0.071774" for `$0.0₇1774`: tag the range with the plain value for [spokenPrices].
+        if (parts.zeros > 0) pushStringAnnotation(SPOKEN_TAG, hudPricePlain(value))
         append(parts.lead)
         if (parts.zeros > 0) {
             withStyle(SpanStyle(fontSize = 0.58.em, baselineShift = BaselineShift(-0.16f))) { append(parts.zeros.toString()) }
             append(parts.digits)
+            pop()
         }
     }
+}
+
+private const val SPOKEN_TAG = "spoken"
+
+/**
+ * What a screen reader should say for [this] text: every [hudPriceText] price in it is replaced by
+ * its plain value (`$0.0₇1774` → `$0.00000001774`). Null when the text has no subscript price.
+ */
+fun AnnotatedString.spokenText(): String? {
+    val prices = getStringAnnotations(SPOKEN_TAG, 0, length).sortedBy { it.start }
+    if (prices.isEmpty()) return null
+    val shown = text
+    return buildString {
+        var at = 0
+        prices.forEach { price ->
+            if (price.start < at) return@forEach
+            append(shown, at, price.start)
+            append(price.item)
+            at = price.end
+        }
+        append(shown, at, shown.length)
+    }
+}
+
+/**
+ * For a Text showing [text]: a contentDescription that reads its subscript-zero prices in full.
+ * Use it wherever [hudPriceText] is shown, alone or inside a longer line. A no-op for other text.
+ */
+fun Modifier.spokenPrices(text: AnnotatedString): Modifier {
+    val spoken = text.spokenText() ?: return this
+    return semantics { contentDescription = spoken }
 }
 
 /** Tone for a whole status: the HUD card's hairline and glow follow it. */

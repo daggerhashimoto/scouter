@@ -1,6 +1,7 @@
 package trade.scouter.app.sheet
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -127,6 +130,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     /** Mints already logged to Spotted by this sheet. Main thread only. */
     private val recordedMints = mutableSetOf<String>()
 
+    /** For the one "Wallet bag ready" timing line. */
+    private val openedAt = SystemClock.elapsedRealtime()
+
     init {
         // The sheet can open from the share sheet without MainActivity ever running.
         viewModelScope.launch { runCatching { seekerConnect.restore() } }
@@ -156,11 +162,11 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     /** Bags by mint for the sheet's lifetime, so going back and forth between tokens doesn't refetch. Main thread only. */
     private val bagCache = mutableMapOf<String, WalletBag>()
 
-    /** Set when a real swap lands: older balances are pre-swap and aren't shown. */
-    private var swappedAtMillis: Long? = null
     private val bagReload = MutableStateFlow(0)
 
     init {
+        // Ask for the whole wallet as soon as the address is known, while the token still resolves.
+        viewModelScope.launch { walletAddress.filterNotNull().first().let(app.walletBags::prefetch) }
         // Beside the token load, never in front of it: keyed on (wallet, mint), so it also starts
         // when restore() brings the wallet back after the token is already showing.
         viewModelScope.launch {
@@ -171,7 +177,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _swap.map { it.receipt }.distinctUntilChanged().collect { receipt ->
                 if (receipt != null && !receipt.paper) {
-                    swappedAtMillis = receipt.timeMillis
+                    app.walletBags.onSwapped(receipt.timeMillis)
                     bagCache.clear()
                     _bag.value = null
                     bagReload.update { it + 1 }
@@ -396,9 +402,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Loads the bag for [mint] from the cache or the Worker. After a real swap the Worker's 30 s
-     * cache still answers with the old balances, so it polls until CoinGecko's `asOf` passes the swap.
-     * Every failure only hides the row. The address is never logged.
+     * Loads the bag for [mint] from this sheet's cache or the app's [WalletBagCache]. After a real
+     * swap the Worker's 30 s cache still answers with the old balances, so it polls until
+     * CoinGecko's `asOf` passes the swap. Every failure only hides the row. The address is never logged.
      */
     private suspend fun loadBag(wallet: String, mint: String) {
         bagCache[mint]?.takeIf { it.wallet == wallet }?.let {
@@ -407,21 +413,22 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         }
         repeat(BAG_ATTEMPTS) { attempt ->
             if (attempt > 0) delay(BAG_RETRY_MS)
-            val response = try {
-                api.wallet(wallet, bagMints(mint))
+            val loaded = try {
+                app.walletBags.bag(wallet, mint)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Not LabLog.error: an exception's message can carry the request URL, and so the address.
                 LabLog.log("Wallet bag failed: ${(e as? WorkerException)?.code ?: e::class.simpleName}")
                 return
-            }
-            val loaded = walletBag(wallet, mint, response) ?: return // public mode: no bag
-            if (bagIsCurrent(loaded, swappedAtMillis)) {
+            } ?: return // public mode: no bag
+            if (bagIsCurrent(loaded, app.walletBags.swappedAtMillis)) {
                 bagCache[mint] = loaded
                 _bag.value = loaded
+                LabLog.log("Wallet bag ready ${SystemClock.elapsedRealtime() - openedAt} ms after the sheet opened")
                 return
             }
+            app.walletBags.refresh() // pre-swap balances: ask the Worker again next time
         }
     }
 

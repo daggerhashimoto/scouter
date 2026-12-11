@@ -60,6 +60,7 @@ import trade.scouter.app.ui.components.StatusBadge
 import trade.scouter.app.ui.components.changeTint
 import trade.scouter.app.ui.components.signedPercent
 import trade.scouter.app.ui.components.hudPriceText
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.GlassTone
@@ -152,7 +153,8 @@ private fun PriceColumn(price: TokenPrice?, loading: Boolean) {
             Spacer(Modifier.height(6.dp))
             SkeletonBar(40.dp, height = 10.dp)
         } else {
-            Text(hudPriceText(price?.usd), style = HudType.ValueStrong.copy(fontSize = AppType.Body.fontSize), color = TextPrimary, maxLines = 1)
+            val priceText = hudPriceText(price?.usd)
+            Text(priceText, Modifier.spokenPrices(priceText), style = HudType.ValueStrong.copy(fontSize = AppType.Body.fontSize), color = TextPrimary, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             Text(signedPercent(price?.change24h), style = HudType.Label, color = changeTint(price?.change24h), maxLines = 1)
         }
@@ -243,7 +245,8 @@ private fun PriceChip(detected: Detected, prices: PricesResponse?, onScout: (Str
     ) {
         Text(label, style = HudType.ValueStrong.copy(fontSize = HudType.Label.fontSize), color = TextPrimary)
         if (price?.usd != null) {
-            Text(hudPriceText(price.usd), style = HudType.Label, color = TextSecondary)
+            val priceText = hudPriceText(price.usd)
+            Text(priceText, Modifier.spokenPrices(priceText), style = HudType.Label, color = TextSecondary)
             Text(signedPercent(price.change24h), style = HudType.Label, color = changeTint(price.change24h))
         }
     }
