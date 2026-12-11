@@ -23,7 +23,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 ## Quick start for judges
 
-1. **Install the store APK.** Download `scouter-0.4.1.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
+1. **Install the store APK.** Download `scouter-0.5.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
 2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT** and offers the real one. Swipe to Trade, pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money.
 3. **Connect the wallet (optional).** On Home, tap the Seeker connect button, then **Sign in with Solana**. A real swap needs mainnet SOL or USDC; amounts start at $1.
 
@@ -48,7 +48,7 @@ Play Protect blocks tap-installing **any** APK that declares an accessibility se
 **Installing the scanner build:**
 
 ```sh
-adb install -r scouter-scanner-0.4.1.apk
+adb install -r scouter-scanner-0.5.0.apk
 ```
 
 Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
@@ -164,7 +164,7 @@ It builds both flavors with R8, refuses to run without a release keystore or to 
 Each GitHub release lists the SHA-256 printed by `scripts/release.sh`. Check your download before installing:
 
 ```sh
-shasum -a 256 scouter-0.4.1.apk
+shasum -a 256 scouter-0.5.0.apk
 ```
 
 <!-- TODO: release URL and SHA-256 at submission -->
