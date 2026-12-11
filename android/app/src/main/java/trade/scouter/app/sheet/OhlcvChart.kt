@@ -27,7 +27,9 @@ import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextMuted
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Hand-drawn candlestick chart over faint gridlines, with volume along the bottom sixth.
@@ -63,8 +65,7 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
         }
 
-        var hi = candles.maxOf { it.high }
-        var lo = candles.minOf { it.low }
+        var (lo, hi) = chartRange(candles)
         if (hi <= lo) { // flat: pad so the line sits mid-chart
             val pad = if (hi == 0.0) 1.0 else hi * 0.01
             hi += pad
@@ -74,7 +75,9 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
 
         val slot = size.width / max(candles.size, MIN_SLOTS)
         val body = (slot * 0.62f).coerceAtLeast(1f)
-        fun y(price: Double): Float = (priceTop + priceHeight * (1 - (price - lo) / (hi - lo))).toFloat()
+        // Clamped: a wick beyond the range (see chartRange) runs to the chart edge and stops there.
+        fun y(price: Double): Float =
+            (priceTop + priceHeight * (1 - (price - lo) / (hi - lo))).toFloat().coerceIn(priceTop, priceTop + priceHeight)
 
         // Dashed baseline at the first open, so the move over the window reads at a glance.
         drawLine(
@@ -113,6 +116,21 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             drawCircle(tint.copy(alpha = dot), radius = 2.6.dp.toPx(), center = end)
         }
     }
+}
+
+/**
+ * The price range to draw, as (low, high): every candle body, plus the wicks that reach no further
+ * than twice the bodies' own range beyond them. Longer wicks are clipped at the chart edge. CoinGecko's
+ * daily data can hold a single bad print (JUP's top pool, June 2025: a $9,967 high while JUP traded
+ * near $0.50) that would otherwise flatten every other candle into a line.
+ */
+internal fun chartRange(candles: List<Candle>): Pair<Double, Double> {
+    val bodyHi = candles.maxOf { max(it.open, it.close) }
+    val bodyLo = candles.minOf { min(it.open, it.close) }
+    val reach = (2 * (bodyHi - bodyLo)).takeIf { it > 0 } ?: (abs(bodyHi) * 0.5).takeIf { it > 0 } ?: 1.0
+    val hi = candles.maxOf { c -> c.high.takeIf { it <= bodyHi + reach } ?: bodyHi }.coerceAtLeast(bodyHi)
+    val lo = candles.minOf { c -> c.low.takeIf { it >= bodyLo - reach } ?: bodyLo }.coerceAtMost(bodyLo)
+    return lo to hi
 }
 
 /** Few candles stay thin instead of stretching across the whole width. */
