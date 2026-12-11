@@ -23,18 +23,20 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 ## Quick start for judges
 
-1. **Install the store APK.** Download `scouter-0.5.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
-2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT** and offers the real one. Swipe to Trade, pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money.
+1. **Install the store APK.** On the phone, download `scouter-0.5.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases). The browser may warn **"File might be harmful"**: tap **Download anyway**, then open the file.
+   - If Android says it isn't allowed to install unknown apps from this source, tap **Settings**, turn on **Allow from this source**, go back and open the file again.
+   - Tap **Install**. Play Protect shows **"App scan recommended"** (before or after that tap, depending on the phone): tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
+2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT**. **Swipe to review** opens the trade sheet, where **Open real** switches to the verified TSLAx. Pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money. (On a verified token the card says **Swipe to Trade**.)
 3. **Connect the wallet (optional).** On Home, tap **Connect with Seeker**, then **Sign in with Solana**. On an Android phone that isn't a Seeker, the button reads **Connect wallet** and opens your installed Solana wallet app instead of Seed Vault. A real swap needs mainnet SOL or USDC; amounts start at $1.
 
 ### Turn on the pill
 
 The pill floats over other apps, so it needs **Display over other apps**. Android restricts that permission for apps installed from a file, so the first attempt is denied. Unlock it once:
 
-1. On Home, use the setup card to grant **Display over other apps**. Android answers "App was denied access".
-2. Open **App info** for Scouter (the setup card has a button for it), tap **⋮** (top right) and choose **Allow restricted settings**. Confirm with your PIN or fingerprint.
+1. On Home, tap **Allow** next to **Display over other apps** in the setup card. Android opens its list of apps: find **Scouter** (it shows *Disabled*) and switch it on. Android answers **"App was denied access"**. Tap **Close**.
+2. Open **App info** for Scouter (the setup card has a button for it), tap **⋮** (top right) and choose **Allow restricted settings**. Confirm with your fingerprint or PIN (**"Verify that it's you"**).
 3. Go back and allow **Display over other apps** again. It now works.
-4. Turn on **Start pill**. Copy a mint address or a `$TICKER` in any chat, then tap the pill.
+4. Optionally allow **Notifications** (the pill's notification has a Stop button). Then tap **Start** next to **Start the pill**. Copy a mint address or a `$TICKER` in any chat, then tap the pill.
 
 ## Two builds, and why
 
