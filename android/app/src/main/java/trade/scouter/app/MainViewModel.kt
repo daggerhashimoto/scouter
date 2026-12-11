@@ -10,12 +10,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import trade.scouter.app.data.WorkerException
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.wallet.logWalletFailure
@@ -24,6 +27,8 @@ import trade.scouter.app.wallet.walletMessage
 data class WalletUiState(
     val address: String? = null,
     val signedIn: Boolean = false,
+    val hasSgt: Boolean = false,
+    val skrDomain: String? = null,
     val isLoading: Boolean = false,
     val message: String? = null,
 )
@@ -38,10 +43,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val activity = MutableStateFlow(WalletActivity())
 
-    /** Address and SIWS state come from DataStore, so the chip shows at once on the next launch. */
+    /** Address, SIWS and Seeker identity come from DataStore, so the card shows at once on the next launch. */
     val uiState: StateFlow<WalletUiState> =
-        combine(settings.walletAddress, settings.signedIn, activity) { address, signedIn, a ->
-            WalletUiState(address, signedIn && address != null, a.isLoading, a.message)
+        combine(
+            settings.walletAddress,
+            settings.signedIn,
+            settings.walletHasSgt,
+            settings.walletSkrDomain,
+            activity,
+        ) { address, signedIn, hasSgt, skrDomain, a ->
+            WalletUiState(
+                address = address,
+                signedIn = signedIn && address != null,
+                hasSgt = hasSgt && address != null,
+                skrDomain = if (address != null) skrDomain else null,
+                isLoading = a.isLoading,
+                message = a.message,
+            )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, WalletUiState())
 
     init {
@@ -50,6 +68,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         seekerConnect.authorization
             .onEach { auth -> auth?.accounts?.firstOrNull()?.address?.let { settings.setWallet(it) } }
             .launchIn(viewModelScope)
+        // Fetch Seeker Genesis Token + `.skr` domain whenever a wallet is connected; failures stay silent.
+        viewModelScope.launch {
+            settings.walletAddress.distinctUntilChanged().collectLatest { addr ->
+                if (addr != null) refreshIdentity(addr)
+            }
+        }
         viewModelScope.launch {
             try {
                 if (seekerConnect.restore() == null) settings.clearWallet()
@@ -58,6 +82,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 LabLog.error("Wallet restore", e) // keep the saved chip; the next action reconnects
             }
+        }
+    }
+
+    private suspend fun refreshIdentity(address: String) {
+        try {
+            val id = app.walletIdentity.get(address)
+            settings.setWalletIdentity(address, id.hasSgt, id.skrDomain, id.partial)
+            // Log status only: never log the wallet address or resolved .skr domain.
+            LabLog.log("Wallet identity: sgt=${id.hasSgt} hasSkr=${id.skrDomain != null} partial=${id.partial}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Failure kind only: Ktor exception messages can carry the request URL (and so the address).
+            LabLog.log("Wallet identity failed: ${(e as? WorkerException)?.code ?: e.javaClass.simpleName}")
         }
     }
 
@@ -83,6 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 seekerConnect.disconnect()
             } finally {
+                app.walletIdentity.clear()
                 settings.clearWallet() // forget the chip even if the wallet session is already gone
             }
             "Disconnected"

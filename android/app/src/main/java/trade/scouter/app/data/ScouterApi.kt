@@ -92,6 +92,14 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
     }
 
     /**
+     * Seeker identity: Seeker Genesis Token (SGT) ownership + primary `.skr` domain.
+     * The address goes in the path; never log the URL or this call's exceptions' messages.
+     */
+    suspend fun identity(address: String): WalletIdentityResponse = call {
+        client.get("$baseUrl/v1/identity/${address.encodeURLPathPart()}").body()
+    }
+
+    /**
      * Jupiter swap order plus the Worker's fair-price check. Without [taker] it is a quote only
      * (`transaction` is null); with it, the order carries the unsigned transaction to sign.
      */

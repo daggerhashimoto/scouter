@@ -111,6 +111,7 @@ private fun LabBody(
                     OutlinedButton(onClick = actions.connect, enabled = !state.busy) { Text("Connect") }
                     OutlinedButton(onClick = actions.signIn, enabled = !state.busy) { Text("SIWS") }
                     OutlinedButton(onClick = actions.signMessage, enabled = !state.busy && address != null) { Text("Sign message") }
+                    OutlinedButton(onClick = viewModel::checkIdentity, enabled = !state.busy && address != null) { Text("Check SGT/.skr") }
                     OutlinedButton(onClick = viewModel::disconnect, enabled = address != null) { Text("Disconnect") }
                 }
             }

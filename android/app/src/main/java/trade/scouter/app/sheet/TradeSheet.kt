@@ -108,6 +108,7 @@ import trade.scouter.app.ui.components.hudPriceText
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.home.walletDisplayName
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
@@ -173,6 +174,7 @@ fun TradeSheetContent(
     bag: WalletBag? = null,
     exit: ReceiptExit = ReceiptExit.DONE,
     initialDetails: Boolean = false,
+    walletSkrDomain: String? = null,
 ) {
     val reducedMotion = rememberReducedMotion()
     // The sheet is bottom-anchored: animating its height moves its top edge smoothly instead of jumping.
@@ -183,7 +185,7 @@ fun TradeSheetContent(
             Spacer(Modifier.height(10.dp))
             Text("Scouter", style = HudType.Caption, color = TextMuted)
         }
-        TradeSheetBody(request, intel, list, swap, walletAddress, intelActions, swapActions, bag, exit, initialDetails)
+        TradeSheetBody(request, intel, list, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
     }
 }
 
@@ -194,6 +196,7 @@ private fun TradeSheetBody(
     list: TokenListState,
     swap: SwapUiState,
     walletAddress: String?,
+    walletSkrDomain: String?,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -239,7 +242,7 @@ private fun TradeSheetBody(
                     // Not ready to trade: the same states the HUD shows, at sheet width.
                     SheetPhase.STATES -> Column(Modifier.padding(bottom = 16.dp)) { HudStates(request, intel, list, hudActions) }
                     SheetPhase.SKELETON -> TradeSkeleton(queryLabel(request.token))
-                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, intelActions, swapActions, bag, exit, initialDetails) }
+                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails) }
                 }
             }
         }
@@ -254,6 +257,7 @@ private fun ColumnScope.Trade(
     hud: TokenHud,
     swap: SwapUiState,
     walletAddress: String?,
+    walletSkrDomain: String?,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -327,7 +331,7 @@ private fun ColumnScope.Trade(
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, intelActions, swapActions, bag, token, pay, badge, symbol, initialDetails)
+                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, token, pay, badge, symbol, initialDetails)
             }
         }
     }
@@ -341,6 +345,7 @@ private fun TradeForm(
     hud: TokenHud,
     swap: SwapUiState,
     walletAddress: String?,
+    walletSkrDomain: String?,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -478,7 +483,7 @@ private fun TradeForm(
         }
     }
     AnimatedVisibility(details, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        Details(request, intel, hud, walletAddress, intelActions)
+        Details(request, intel, hud, walletAddress, walletSkrDomain, intelActions)
     }
     Spacer(Modifier.height(6.dp))
 }
@@ -747,7 +752,7 @@ private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset, wallet: Wa
 
 /** Collapsed by default: the Scouter check, safety, market, other matches, mint and fine print. */
 @Composable
-private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, walletAddress: String?, actions: IntelActions) {
+private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, walletAddress: String?, walletSkrDomain: String?, actions: IntelActions) {
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp).glassInset(RoundedCornerShape(16.dp)).padding(14.dp)) {
         hud.scouterCheck?.let { check ->
@@ -807,7 +812,7 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
             if (walletAddress == null) {
                 "Paper fill records a simulated trade. Connect a wallet on Home to sign real swaps."
             } else {
-                "Paper fill records a simulated trade. ${LocalWalletKind.current.subject} swaps real funds from ${walletAddress.shortAddress()}."
+                "Paper fill records a simulated trade. ${LocalWalletKind.current.subject} swaps real funds from ${walletDisplayName(walletAddress, walletSkrDomain)}."
             },
             Modifier.padding(top = 6.dp),
             style = HudType.Caption,

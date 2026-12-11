@@ -29,6 +29,7 @@ import trade.scouter.app.sheet.ResolveCache
 import trade.scouter.app.sheet.WalletBagCache
 import trade.scouter.app.swap.PaperFillStore
 import trade.scouter.app.wallet.QuietCancelPresenter
+import trade.scouter.app.wallet.WalletIdentityCache
 import trade.scouter.app.wallet.WalletKind
 import java.io.File
 
@@ -56,6 +57,9 @@ class ScouterApp : Application() {
 
     /** "Your bag": one shared whole-wallet answer per 30 s, prefetched when a sheet opens. Main thread only. */
     val walletBags by lazy { WalletBagCache(scope, api::wallet) }
+
+    /** Seeker identity (SGT + `.skr` domain): one answer per address per 10 min. Main thread only. */
+    val walletIdentity by lazy { WalletIdentityCache(scope, api::identity) }
 
     /**
      * `/v1/resolve` answers for 10 minutes, shared by the pill's copycat warning and the sheet's

@@ -112,6 +112,7 @@ open class SheetActivity : ComponentActivity() {
                 val intel by vm.intel.collectAsStateWithLifecycle()
                 val swap by vm.swap.collectAsStateWithLifecycle()
                 val wallet by vm.walletAddress.collectAsStateWithLifecycle()
+                val walletSkr by vm.walletSkrDomain.collectAsStateWithLifecycle()
                 val list by vm.list.collectAsStateWithLifecycle()
                 val expanded by vm.expanded.collectAsStateWithLifecycle()
                 val bag by vm.bag.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ open class SheetActivity : ComponentActivity() {
                     tone = hudTone(request, intel),
                     onDismissed = ::close,
                     hud = { HudContent(request, intel, list, hudActions, bag) },
-                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit) },
+                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit, walletSkrDomain = walletSkr) },
                     dismissRequest = exitRequests.intValue,
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.

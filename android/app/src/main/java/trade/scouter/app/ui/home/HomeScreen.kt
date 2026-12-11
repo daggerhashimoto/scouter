@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
@@ -57,6 +58,8 @@ import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
+import trade.scouter.app.ui.theme.Violet
+import trade.scouter.app.ui.theme.VioletText
 import trade.scouter.app.wallet.LocalWalletKind
 import trade.scouter.app.wallet.WalletKind
 
@@ -142,6 +145,14 @@ fun WalletCard(
                 state.signedIn -> TagBadge("Signed in", Mint)
                 else -> TagBadge("Connected", TextSecondary)
             }
+            if (state.address != null && state.hasSgt) {
+                Spacer(Modifier.width(6.dp))
+                TagBadge(
+                    "Seeker SGT",
+                    VioletText,
+                    Modifier.semantics { contentDescription = "Seeker Genesis Token verified" },
+                )
+            }
         }
         if (state.address == null) {
             Spacer(Modifier.height(4.dp))
@@ -155,14 +166,25 @@ fun WalletCard(
             }
         } else {
             Spacer(Modifier.height(16.dp))
+            val skr = state.skrDomain?.takeIf { it.isNotBlank() }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AddressMark(state.address)
+                AddressMark(state.address, skr, state.hasSgt)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(state.address.shortAddress(), style = AppType.Symbol, color = TextPrimary, maxLines = 1)
+                    Text(
+                        walletDisplayName(state.address, skr),
+                        style = AppType.Symbol,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        if (state.signedIn) "Signed in with Solana" else walletKind.connectedCaption,
+                        when {
+                            skr != null -> state.address.shortAddress()
+                            state.signedIn -> "Signed in with Solana"
+                            else -> walletKind.connectedCaption
+                        },
                         style = HudType.Label,
                         color = TextMuted,
                         maxLines = 1,
@@ -182,18 +204,32 @@ fun WalletCard(
     }
 }
 
-/** A neutral monogram for the connected address. */
+/** Shows the wallet's `.skr` name when resolved, otherwise the shortened address. */
+internal fun walletDisplayName(address: String, skrDomain: String?): String =
+    skrDomain?.trim()?.takeIf { it.isNotEmpty() } ?: address.shortAddress()
+
+/** Two-character monogram: from the `.skr` label when known, otherwise the first two chars of the address. */
+internal fun walletMonogram(address: String, skrDomain: String?): String {
+    val label = skrDomain?.trim()?.removeSuffix(".skr")?.trim()?.takeIf { it.isNotEmpty() }
+    return label?.take(2)?.uppercase() ?: address.take(2)
+}
+
+/** Monogram for the connected wallet; subtly violet-tinted when a Seeker Genesis Token is verified. */
 @Composable
-private fun AddressMark(address: String) {
+private fun AddressMark(address: String, skrDomain: String? = null, hasSgt: Boolean = false) {
     Box(
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(SurfaceRaised)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+            .background(if (hasSgt) Violet.copy(alpha = 0.14f) else SurfaceRaised)
+            .border(1.dp, if (hasSgt) VioletText.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(address.take(2), style = HudType.ValueStrong, color = TextSecondary)
+        Text(
+            walletMonogram(address, skrDomain),
+            style = HudType.ValueStrong,
+            color = if (hasSgt) VioletText else TextSecondary,
+        )
     }
 }
 
@@ -254,6 +290,24 @@ private fun HomeConnectedPreview() {
             SetupState(hasScanner = false, onboardingDismissed = true),
             SetupActions(),
             WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
+            {}, {}, {}, {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun HomeSeekerIdentityPreview() {
+    ScouterTheme {
+        HomeScreen(
+            SetupState(hasScanner = false, onboardingDismissed = true),
+            SetupActions(),
+            WalletUiState(
+                address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU",
+                signedIn = true,
+                hasSgt = true,
+                skrDomain = "alice.skr",
+            ),
             {}, {}, {}, {},
         )
     }

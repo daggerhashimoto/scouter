@@ -42,3 +42,19 @@ data class WalletToken(
     val unrealizedPnlUsd: Double? = null,
     val pnlPct: Double? = null,
 )
+
+/**
+ * Seeker identity from `GET /v1/identity/:addr`: Seeker Genesis Token (Token-2022 SGT) +
+ * primary `.skr` domain. Every field is nullable or defaulted so decoding never fails.
+ */
+@Serializable
+data class WalletIdentityResponse(
+    /** True when the wallet holds an SGT, false when it does not, null when the RPC check failed. */
+    val hasSgt: Boolean? = null,
+    /** Primary `.skr` name (e.g. `alice.skr`), or null when absent or unchecked. */
+    val skrDomain: String? = null,
+    /** True when one of the two Solana RPC checks failed and the answer was not cached. */
+    val partial: Boolean = false,
+    val stale: Boolean = false,
+    val mode: String? = null,
+)

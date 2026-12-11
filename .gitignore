@@ -16,6 +16,7 @@ PLAN.md
 # Android
 local.properties
 .gradle/
+.kotlin/
 build/
 .idea/
 *.iml

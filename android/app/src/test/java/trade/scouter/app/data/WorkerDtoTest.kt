@@ -158,6 +158,30 @@ class WorkerDtoTest {
         assertNull(displaySymbol(" "))
     }
 
+    @Test
+    fun `wallet identity decodes SGT, skr domain and partial flags`() {
+        val full = ScouterJson.decodeFromString<WalletIdentityResponse>(
+            """{"hasSgt":true,"skrDomain":"alice.skr","partial":false,"stale":false,"mode":"analyst"}""",
+        )
+        assertEquals(true, full.hasSgt)
+        assertEquals("alice.skr", full.skrDomain)
+        assertFalse(full.partial)
+        assertFalse(full.stale)
+
+        val plain = ScouterJson.decodeFromString<WalletIdentityResponse>(
+            """{"hasSgt":false,"skrDomain":null,"partial":false,"stale":false,"mode":"public"}""",
+        )
+        assertEquals(false, plain.hasSgt)
+        assertNull(plain.skrDomain)
+
+        val partial = ScouterJson.decodeFromString<WalletIdentityResponse>(
+            """{"hasSgt":null,"skrDomain":"alice.skr","partial":true}""",
+        )
+        assertNull(partial.hasSgt)
+        assertEquals("alice.skr", partial.skrDomain)
+        assertTrue(partial.partial)
+    }
+
     private companion object {
         const val TSLAX = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB"
         const val FAKE = "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump"

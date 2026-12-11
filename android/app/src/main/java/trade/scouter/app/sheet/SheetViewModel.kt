@@ -122,6 +122,12 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         .map { it?.accounts?.firstOrNull()?.address }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Primary `.skr` domain for [walletAddress] when already resolved; never blocks the sheet. */
+    val walletSkrDomain: StateFlow<String?> =
+        combine(walletAddress, app.settings.walletAddress, app.settings.walletSkrDomain) { live, saved, skr ->
+            if (live != null && live == saved) skr else null
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private var started = false
     private var lastToken: Detected? = null
     private var intelJob: Job? = null

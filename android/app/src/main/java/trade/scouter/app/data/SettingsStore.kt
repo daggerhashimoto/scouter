@@ -41,18 +41,48 @@ class SettingsStore(context: Context) {
     /** Whether [walletAddress] completed Sign In With Solana. */
     val signedIn: Flow<Boolean> = store.data.map { it[SIGNED_IN] ?: false }
 
-    /** Records a connected wallet. A different address than before resets [signedIn]. */
+    /** Cached Seeker Genesis Token check for [walletAddress]; false until verified. */
+    val walletHasSgt: Flow<Boolean> = store.data.map { it[WALLET_HAS_SGT] ?: false }
+
+    /** Cached primary `.skr` domain for [walletAddress], or null when absent/unknown. */
+    val walletSkrDomain: Flow<String?> = store.data.map { it[WALLET_SKR_DOMAIN] }
+
+    /** Records a connected wallet. A different address than before resets [signedIn] and identity. */
     suspend fun setWallet(address: String) {
         store.edit {
-            if (it[WALLET_ADDRESS] != address) it[SIGNED_IN] = false
+            if (it[WALLET_ADDRESS] != address) {
+                it[SIGNED_IN] = false
+                it.remove(WALLET_HAS_SGT)
+                it.remove(WALLET_SKR_DOMAIN)
+            }
             it[WALLET_ADDRESS] = address
         }
     }
 
     suspend fun setSignedIn(address: String) {
         store.edit {
+            if (it[WALLET_ADDRESS] != address) {
+                it.remove(WALLET_HAS_SGT)
+                it.remove(WALLET_SKR_DOMAIN)
+            }
             it[WALLET_ADDRESS] = address
             it[SIGNED_IN] = true
+        }
+    }
+
+    /**
+     * Persists Seeker identity for [address] if it is still the connected wallet.
+     * On a [partial] answer, only non-null fields are updated so previously known data isn't wiped.
+     */
+    suspend fun setWalletIdentity(address: String, hasSgt: Boolean?, skrDomain: String?, partial: Boolean) {
+        store.edit {
+            if (it[WALLET_ADDRESS] != address) return@edit
+            if (hasSgt != null) it[WALLET_HAS_SGT] = hasSgt
+            val cleanSkr = skrDomain?.trim()?.takeIf { s -> s.isNotEmpty() }
+            when {
+                cleanSkr != null -> it[WALLET_SKR_DOMAIN] = cleanSkr
+                !partial -> it.remove(WALLET_SKR_DOMAIN)
+            }
         }
     }
 
@@ -60,6 +90,8 @@ class SettingsStore(context: Context) {
         store.edit {
             it.remove(WALLET_ADDRESS)
             it.remove(SIGNED_IN)
+            it.remove(WALLET_HAS_SGT)
+            it.remove(WALLET_SKR_DOMAIN)
         }
     }
 
@@ -69,5 +101,7 @@ class SettingsStore(context: Context) {
         val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
         val WALLET_ADDRESS = stringPreferencesKey("wallet_address")
         val SIGNED_IN = booleanPreferencesKey("wallet_signed_in")
+        val WALLET_HAS_SGT = booleanPreferencesKey("wallet_has_sgt")
+        val WALLET_SKR_DOMAIN = stringPreferencesKey("wallet_skr_domain")
     }
 }

@@ -103,6 +103,18 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         LabLog.log("Disconnected")
     }
 
+    fun checkIdentity() = viewModelScope.launch {
+        val addr = address ?: return@launch LabLog.log("Identity: connect a wallet first")
+        try {
+            val r = app.api.identity(addr)
+            LabLog.log("Identity: hasSgt=${r.hasSgt} skr=${r.skrDomain ?: "none"} partial=${r.partial} stale=${r.stale}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LabLog.error("Identity", e)
+        }
+    }
+
     fun pingWorker() = viewModelScope.launch {
         try {
             LabLog.log("Health: ${app.api.health().take(300)}")
