@@ -25,7 +25,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 1. **Install the store APK.** Download `scouter-0.5.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases) on the phone and open it. Play Protect shows **"App scan recommended"**: tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
 2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT** and offers the real one. Swipe to Trade, pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money.
-3. **Connect the wallet (optional).** On Home, tap the Seeker connect button, then **Sign in with Solana**. A real swap needs mainnet SOL or USDC; amounts start at $1.
+3. **Connect the wallet (optional).** On Home, tap **Connect with Seeker**, then **Sign in with Solana**. On an Android phone that isn't a Seeker, the button reads **Connect wallet** and opens your installed Solana wallet app instead of Seed Vault. A real swap needs mainnet SOL or USDC; amounts start at $1.
 
 ### Turn on the pill
 
@@ -95,6 +95,7 @@ All market and safety data comes from the **CoinGecko on-chain API** (Solana net
 - **Seeker Connect.** One `SeekerConnect` client (`com.solanamobile:seeker-connect` 0.2.0) handles **connect** and **Sign-In With Solana** (`signIn`, statement "Sign in to Scouter") from Home.
 - **Seed Vault signing.** The swap is **Jupiter Swap V2**: the Worker gets an order with your address as taker, the app has the Seed Vault wallet sign it with `signTransactions`, and the Worker submits it to Jupiter's `/execute`. The wallet asks for your fingerprint. There is no Solana SDK and no key material in the app. A cancelled prompt is treated as "cancelled", not an error.
 - **Phone-only features.** The overlay pill and the accessibility scanner only make sense on a phone: they work on top of Telegram and X, and the trade sheet opens as a half-sheet over the chat in its own task, so dismissing it returns you to the conversation.
+- **Other Android phones.** Seeker Connect reports whether the Seeker's certified wallet will answer. If it won't, Mobile Wallet Adapter hands off to whichever Solana wallet is installed, and the app says "wallet" wherever it would say Seed Vault. Only Seed Vault on a Seeker has been tested.
 - **Mainnet.** The chain is `solana:mainnet` everywhere; real swaps run on mainnet.
 
 ## Architecture

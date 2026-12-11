@@ -86,6 +86,8 @@ import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.DisclosureGlyph
 import trade.scouter.app.ui.components.FingerprintGlyph
+import trade.scouter.app.wallet.LocalWalletKind
+import trade.scouter.app.wallet.WalletKind
 import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.EmphasizedDecelerate
@@ -438,11 +440,12 @@ private fun TradeForm(
         else -> Mint
     }
     val canSign = ready && walletAddress != null && shortfall == null
+    val walletKind = LocalWalletKind.current
     val ctaLabel = when {
         swap.filling -> "Working…"
-        shortfall != null -> "Seed Vault · Not enough ${shortfall.spend.symbol}"
+        shortfall != null -> "${walletKind.action} · Not enough ${shortfall.spend.symbol}"
         requiresHold(badge) -> "Hold to swap anyway"
-        else -> ctaText(swap, token, pay)
+        else -> ctaText(swap, token, pay, walletKind)
     }
     if (requiresHold(badge) && shortfall == null && !swap.filling) {
         // A real swap of a DANGER or COPYCAT token takes a deliberate hold, not a tap.
@@ -728,17 +731,17 @@ private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, sym
     }
 }
 
-private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset): String {
+private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset, wallet: WalletKind): String {
     if (swap.max) {
         // The exact amount is in the quote strip just above; the CTA keeps the pair readable.
         val output = if (swap.side == Side.BUY) token.symbol else pay.asset.symbol
-        return "Seed Vault · Swap MAX ${spendAsset(swap.side, token, pay).symbol} → $output"
+        return "${wallet.action} · Swap MAX ${spendAsset(swap.side, token, pay).symbol} → $output"
     }
     val usd = swap.usd?.let { "$" + it.stripTrailingZeros().toPlainString() + " " }.orEmpty()
     return if (swap.side == Side.BUY) {
-        "Seed Vault · Swap $usd${pay.asset.symbol} → ${token.symbol}"
+        "${wallet.action} · Swap $usd${pay.asset.symbol} → ${token.symbol}"
     } else {
-        "Seed Vault · Swap $usd${token.symbol} → ${pay.asset.symbol}"
+        "${wallet.action} · Swap $usd${token.symbol} → ${pay.asset.symbol}"
     }
 }
 
@@ -804,7 +807,7 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
             if (walletAddress == null) {
                 "Paper fill records a simulated trade. Connect a wallet on Home to sign real swaps."
             } else {
-                "Paper fill records a simulated trade. Seed Vault swaps real funds from ${walletAddress.shortAddress()}."
+                "Paper fill records a simulated trade. ${LocalWalletKind.current.subject} swaps real funds from ${walletAddress.shortAddress()}."
             },
             Modifier.padding(top = 6.dp),
             style = HudType.Caption,
@@ -917,7 +920,7 @@ private fun ConfirmDialog(ticket: SwapTicket, onConfirm: () -> Unit, onCancel: (
                 Text("Your wallet will ask you to approve. This uses real funds.", Modifier.padding(top = 8.dp), style = HudType.Body, color = TextMuted)
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Sign with Seed Vault", style = HudType.BodyStrong, color = Mint) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(LocalWalletKind.current.signWith, style = HudType.BodyStrong, color = Mint) } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel", style = HudType.BodyStrong, color = TextSecondary) } },
     )
 }

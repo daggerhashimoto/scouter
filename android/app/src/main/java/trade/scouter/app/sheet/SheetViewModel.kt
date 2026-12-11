@@ -652,7 +652,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private fun failed(what: String, e: Exception) {
         if (e is SeekerConnectException) {
             logWalletFailure(what, e)
-            val note = walletMessage(e)
+            val note = walletMessage(e, app.walletKind())
             _swap.update { it.copy(filling = false, problem = null, walletNote = note) }
             return
         }

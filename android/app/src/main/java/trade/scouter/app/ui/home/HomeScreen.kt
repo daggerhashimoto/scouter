@@ -57,6 +57,8 @@ import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
+import trade.scouter.app.wallet.LocalWalletKind
+import trade.scouter.app.wallet.WalletKind
 
 @Composable
 fun HomeScreen(
@@ -130,6 +132,7 @@ fun WalletCard(
     onSignIn: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
+    val walletKind = LocalWalletKind.current
     GlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Wallet", style = AppType.CardTitle, color = TextPrimary)
@@ -142,9 +145,14 @@ fun WalletCard(
         }
         if (state.address == null) {
             Spacer(Modifier.height(4.dp))
-            Text("Connect your Seeker wallet to sign in and swap.", style = AppType.Body, color = TextMuted)
+            Text(walletKind.connectPrompt, style = AppType.Body, color = TextMuted)
             Spacer(Modifier.height(16.dp))
-            SeekerConnectButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading)
+            if (walletKind == WalletKind.SEED_VAULT) {
+                SeekerConnectButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading)
+            } else {
+                // Seeker Connect's own button says "Connect with Seeker"; elsewhere any Solana wallet answers.
+                PrimaryCta("Connect wallet", onConnect, enabled = !state.isLoading)
+            }
         } else {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +162,7 @@ fun WalletCard(
                     Text(state.address.shortAddress(), style = AppType.Symbol, color = TextPrimary, maxLines = 1)
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        if (state.signedIn) "Signed in with Solana" else "Seeker wallet",
+                        if (state.signedIn) "Signed in with Solana" else walletKind.connectedCaption,
                         style = HudType.Label,
                         color = TextMuted,
                         maxLines = 1,

@@ -29,6 +29,7 @@ import trade.scouter.app.sheet.ResolveCache
 import trade.scouter.app.sheet.WalletBagCache
 import trade.scouter.app.swap.PaperFillStore
 import trade.scouter.app.wallet.QuietCancelPresenter
+import trade.scouter.app.wallet.WalletKind
 import java.io.File
 
 /** App-scoped singletons. Everything is lazy: the base context isn't attached at construction. */
@@ -45,6 +46,9 @@ class ScouterApp : Application() {
             QuietCancelPresenter(walletDialogs),
         )
     }
+
+    /** Seed Vault on a Seeker, a neutral "wallet" elsewhere. A package lookup: cheap, and current each call. */
+    fun walletKind(): WalletKind = WalletKind.of(seekerConnect.walletAvailability())
 
     val httpClient by lazy { createHttpClient() }
     val api by lazy { ScouterApi(httpClient, BuildConfig.SCOUTER_API_BASE_URL) }

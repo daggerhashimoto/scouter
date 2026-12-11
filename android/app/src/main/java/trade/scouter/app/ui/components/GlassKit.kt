@@ -104,6 +104,7 @@ import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.VioletText
 import trade.scouter.app.ui.theme.glass
 import kotlin.math.roundToInt
+import trade.scouter.app.wallet.LocalWalletKind
 
 // The Obsidian Glass kit used by the pill, the HUD and the trade sheet.
 
@@ -666,10 +667,11 @@ fun DisclosureGlyph(color: Color, up: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A drawn fingerprint: nested open arcs, for the Seed Vault action. */
+/** A drawn fingerprint: nested open arcs, for the wallet action (Seed Vault on a Seeker). */
 @Composable
 fun FingerprintGlyph(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.semantics { contentDescription = "Seed Vault" }) {
+    val label = LocalWalletKind.current.action
+    Canvas(modifier.semantics { contentDescription = label }) {
         val s = 1.5.dp.toPx()
         val c = Offset(size.width / 2, size.height * 0.56f)
         val rings = listOf(0.14f to (200f to 300f), 0.27f to (190f to 330f), 0.40f to (185f to 345f), 0.52f to (200f to 300f))

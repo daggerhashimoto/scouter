@@ -98,7 +98,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             throw e // coroutine cancellation; a wallet cancel arrives as SeekerConnectException
         } catch (e: Exception) {
             logWalletFailure("Wallet", e)
-            activity.update { it.copy(message = walletMessage(e).text) } // Home shows every message muted
+            activity.update { it.copy(message = walletMessage(e, app.walletKind()).text) } // Home shows every message muted
         } finally {
             activity.update { it.copy(isLoading = false) }
         }

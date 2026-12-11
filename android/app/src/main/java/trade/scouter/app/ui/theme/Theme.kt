@@ -3,6 +3,7 @@ package trade.scouter.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import trade.scouter.app.wallet.ProvideWalletKind
 
 private val ObsidianGlass = darkColorScheme(
     primary = Mint,
@@ -32,5 +33,5 @@ private val ObsidianGlass = darkColorScheme(
 /** "Obsidian Glass": dark only, no dynamic color. */
 @Composable
 fun ScouterTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = ObsidianGlass, typography = Typography, content = content)
+    MaterialTheme(colorScheme = ObsidianGlass, typography = Typography) { ProvideWalletKind(content) }
 }

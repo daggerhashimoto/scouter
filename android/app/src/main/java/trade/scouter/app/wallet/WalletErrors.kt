@@ -9,6 +9,7 @@ import trade.scouter.app.lab.LabLog
 data class WalletMessage(val text: String, val cancelled: Boolean = false)
 
 const val WALLET_UNREACHABLE = "Couldn't reach the wallet. If it's your first time, finish setting up Seed Vault Wallet, then try again."
+const val WALLET_UNREACHABLE_OTHER = "Couldn't reach the wallet. Open your Solana wallet app once to finish setting it up, then try again."
 const val WALLET_CANCELLED = "Cancelled in wallet."
 const val WALLET_GENERIC = "Wallet error. Try again."
 const val WALLET_NOT_FOUND = "No Solana wallet found on this phone."
@@ -41,10 +42,10 @@ class QuietCancelPresenter(private val inner: SeekerConnectPresenter) : SeekerCo
  * the wallet's approve screen) is a [SeekerConnectException] that usually *wraps* a
  * [CancellationException]; it is not one itself, so it maps to [WALLET_CANCELLED].
  */
-fun walletMessage(t: Throwable): WalletMessage {
+fun walletMessage(t: Throwable, kind: WalletKind = WalletKind.SEED_VAULT): WalletMessage {
     if (t is CancellationException) throw t
     return when ((t as? SeekerConnectException)?.code) {
-        SeekerConnectException.Code.ASSOCIATION_FAILED -> WalletMessage(WALLET_UNREACHABLE)
+        SeekerConnectException.Code.ASSOCIATION_FAILED -> WalletMessage(kind.unreachable)
         SeekerConnectException.Code.NO_WALLET_FOUND -> WalletMessage(WALLET_NOT_FOUND)
         in USER_CANCEL_CODES -> WalletMessage(WALLET_CANCELLED, cancelled = true)
         else -> WalletMessage(WALLET_GENERIC)
