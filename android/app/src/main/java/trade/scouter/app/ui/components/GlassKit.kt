@@ -175,20 +175,28 @@ fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
     }
 }
 
-/** Text tabs: the selected one in mint, the rest muted. */
+/** Text tabs: the selected one in mint, the rest muted. [label] turns an option into its text. */
 @Composable
-fun TextTabs(options: List<String>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TextTabs(
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: (String) -> String = { it },
+) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEach { option ->
             val on = option == selected
             Text(
-                option,
+                label(option),
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Tab) { onSelect(option) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 style = HudType.Label.copy(fontSize = HudType.Value.fontSize),
                 color = if (on) Mint else TextMuted,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

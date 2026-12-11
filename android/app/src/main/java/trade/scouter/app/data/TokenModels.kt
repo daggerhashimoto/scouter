@@ -72,6 +72,8 @@ data class TokenHud(
     val holders: Holders? = null,
     val topPool: TopPool? = null,
     val timeframe: String? = null,
+    /** tf codes worth offering for this token, in display order; null from a Worker before 1w/1mo. */
+    val timeframes: List<String>? = null,
     /** `[t, o, h, l, c, v]` rows ascending by t (unix seconds). Use [candleList]. */
     val candles: List<List<Double>> = emptyList(),
     /** Analyst mode only. */

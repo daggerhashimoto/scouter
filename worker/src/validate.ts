@@ -77,7 +77,9 @@ export const resolveBatchQuerySchema = z
   })
   .strict();
 
-export const TIMEFRAMES =["5m", "15m", "1h", "4h", "1d"] as const;
+/** 1w and 1mo are built by the Worker from daily candles (candles.ts). Not "1M": it must not
+ * differ from a minute code only by case. */
+export const TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d", "1w", "1mo"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
 export const tokenQuerySchema = z

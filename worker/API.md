@@ -291,7 +291,7 @@ The HUD payload for one token.
 | Param | Rule |
 |---|---|
 | `:mint` | Mint (path). |
-| `tf` | Optional candle timeframe: `5m`, `15m`, `1h` (default), `4h`, `1d`. Up to 60 candles. |
+| `tf` | Optional candle timeframe: `5m`, `15m`, `1h` (default), `4h`, `1d`, `1w`, `1mo`. Up to 60 candles. Any of them is answered; `timeframes` says which are worth offering. |
 
 ```ts
 {
@@ -309,7 +309,8 @@ The HUD payload for one token.
   holders: { count: number|null, top10Pct: number|null,
              distribution: { top_10?: number, "11_20"?: number, "21_40"?: number, rest?: number } | null },
   topPool: { address: string, dex: string|null, name: string|null, createdAt: string|null } | null,
-  timeframe: "5m"|"15m"|"1h"|"4h"|"1d",
+  timeframe: "5m"|"15m"|"1h"|"4h"|"1d"|"1w"|"1mo",
+  timeframes: string[],                  // tf codes to offer, in display order, e.g. ["15m","1h","4h","1d","1w","1mo"]
   candles: [t, o, h, l, c, v][],         // ascending by t (unix seconds), USD, from the top pool; [] if unavailable
   topHolders: { rank: number|null, address: string, label: string|null, amount: number|null,
                 percentage: number|null, valueUsd: number|null }[] | null,   // analyst mode only, else null
@@ -326,6 +327,18 @@ Notes:
 - Top pool choice: the first GT top pool paired against SOL/USDC/USDT, preferring pools where the
   token is the base. SOL and USDC are pinned to the Orca SOL/USDC pool, because GT's top-pool list
   for them was full of junk pools claiming billions in reserves.
+- **Weekly and monthly candles.** CoinGecko's daily OHLCV only allows `aggregate=1`, so `1w` and
+  `1mo` are aggregated by the Worker from daily candles: ISO weeks starting Monday 00:00 UTC and
+  calendar months UTC, `t` = bucket start, open of the first day, max high, min low, close of the
+  last day, summed volume. The newest candle is the current, partial week or month. One daily call
+  covers about 6 months; in analyst mode the Worker fetches older pages in parallel with
+  `before_timestamp` (back to the pool's creation, at most 60 buckets, never before September 2021)
+  and caches them for 12 h. If an older page fails, the candles stop at the gap. Public mode uses
+  the most recent page only (the public API keeps 180 days).
+- **`timeframes`** is computed from `topPool.createdAt`, clamped to the mode's history window
+  (analyst: September 2021 on; public: 180 days): `15m`, `1h`, `4h`, `1d` always, `1w` with at
+  least 10 weeks of history, `1mo` with at least 9 months (so never in public mode). No top pool or
+  no `createdAt` offers neither long one. `5m` is still accepted but not listed.
 - There is no honeypot field on Solana; none is exposed.
 - `scouterCheck` rules (first level that matches wins; `reasons` lists every triggered rule, DANGER
   first, then informational notes):
@@ -340,7 +353,8 @@ Notes:
   - Note: TSLAx (top 10 hold 65.9 %) and SOL (59.8 %) both get **CAUTION** under these rules,
     because holder concentration also counts for trusted tokens.
 
-Example `GET /v1/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB?tf=1h` (trimmed: 3 of 60 candles):
+Example `GET /v1/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB?tf=1h` (trimmed: 3 of 60 candles; captured
+before `timeframes` existed, which this pool now gets as `["15m","1h","4h","1d","1w"]` in public mode):
 
 ```json
 {

@@ -66,7 +66,11 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         client.get("$baseUrl/v1/resolve/batch") { parameter("q", queries.joinToString(",") { it.removePrefix("$") }) }.body()
     }
 
-    /** HUD payload for one token; [timeframe] is one of `5m`, `15m`, `1h`, `4h`, `1d`. */
+    /**
+     * HUD payload for one token; [timeframe] is one of `5m`, `15m`, `1h`, `4h`, `1d`, `1w`, `1mo`.
+     * The Worker builds `1w`/`1mo` from daily candles; the payload's `timeframes` lists the ones
+     * this token offers.
+     */
     suspend fun token(mint: String, timeframe: String? = null): TokenHud = call {
         client.get("$baseUrl/v1/token/${mint.encodeURLPathPart()}") { parameter("tf", timeframe) }.body()
     }

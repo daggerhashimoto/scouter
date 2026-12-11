@@ -1,6 +1,8 @@
 import { cached, type CacheCtx, type CacheStatus } from "./cache";
+import { DAILY_PAGE_LIMIT, mergePages } from "./candles";
 import { canonicalByMint } from "./canonical";
 import { modeOf, type Env } from "./env";
+import { parseCandles } from "./hud";
 import type { JupToken } from "./resolve";
 import { cgGet, jupGet } from "./upstream";
 import { UpstreamError } from "./errors";
@@ -17,6 +19,8 @@ const CG_TTL = {
 } as const;
 
 export const TTL = {
+  /** Daily OHLCV pages before today's: closed days don't change. */
+  ohlcvHistory: 12 * 3600,
   topHolders: 120,
   jupSearch: 120,
   tokenMeta: 6 * 3600,
@@ -111,6 +115,46 @@ export function getPoolOhlcv(ctx: CacheCtx, route: string, pool: string, spec: O
         token: mint,
       }),
   );
+}
+
+/**
+ * Analyst-only. Daily candles of the pages before page 0 (one per before_timestamp, newest first),
+ * fetched in parallel and merged ascending. They are cached as one long-lived entry, because every
+ * Cache API call counts toward the Worker's 50-subrequest cap: one entry per page would put a cold
+ * 1mo near it. If a page fails, only the pages newer than it are returned and nothing is cached.
+ */
+export async function getDailyHistory(
+  ctx: CacheCtx,
+  route: string,
+  pool: string,
+  mint: string,
+  befores: number[],
+): Promise<{ value: number[][]; status: CacheStatus }> {
+  const key = `${modeOf(ctx.env)}:ohlcv_days:${pool}:${mint}:${befores[0]}:${befores.length}`;
+  let partial: number[][] = [];
+  try {
+    return await cached(ctx, key, TTL.ohlcvHistory, async () => {
+      const pages = await Promise.all(
+        befores.map((before) =>
+          cgGet(ctx.env, route, `/networks/solana/pools/${pool}/ohlcv/day`, {
+            aggregate: "1",
+            limit: String(DAILY_PAGE_LIMIT),
+            currency: "usd",
+            token: mint,
+            before_timestamp: String(before),
+          }).then(parseCandles, () => null),
+        ),
+      );
+      const merged = mergePages(pages);
+      if (pages.includes(null)) {
+        partial = merged;
+        throw new Error("ohlcv history page failed");
+      }
+      return merged;
+    });
+  } catch {
+    return { value: partial, status: "MISS" };
+  }
 }
 
 /** Analyst-only. Caller must check mode first. */

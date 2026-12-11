@@ -80,6 +80,18 @@ check "token TSLAx 1h" 200 '.symbol == "TSLAx" and (.priceUsd|type) == "number" 
 warn_if "token TSLAx 1h" '(.candles|length) == 0 or .stale == true or .gtScore == null'
 sleep "$PAUSE"
 
+# Weekly/monthly are aggregated by the Worker from daily candles: Monday / 1st-of-month buckets.
+# TSLAx's top pool dates from 2026-02, so 1w is offered in both modes and 1mo only in analyst mode.
+req GET "/v1/token/$TSLAX?tf=1w"
+check "token TSLAx 1w" 200 '.timeframe == "1w" and any(.timeframes[]; . == "1w") and (.candles|length) <= 60 and (.candles|map((.[0] / 86400 + 3) % 7 == 0)|all)' '{timeframes, candles: (.candles|length), first: (.candles[0][0]|if . then todate else null end), stale}'
+warn_if "token TSLAx 1w" '(.candles|length) == 0 or .stale == true'
+sleep "$PAUSE"
+
+req GET "/v1/token/$TSLAX?tf=1mo"
+check "token TSLAx 1mo" 200 '.timeframe == "1mo" and (any(.timeframes[]; . == "1mo") == (.mode == "analyst")) and (.candles|length) <= 60 and (.candles|map(.[0]|todate|endswith("-01T00:00:00Z"))|all)' '{mode, candles: (.candles|length), first: (.candles[0][0]|if . then todate else null end), stale}'
+warn_if "token TSLAx 1mo" '(.candles|length) == 0 or .stale == true'
+sleep "$PAUSE"
+
 req GET "/v1/token/$SOL?tf=15m"
 check "token SOL 15m" 200 '.decimals == 9 and (.priceUsd|type) == "number"' '{symbol, priceUsd, pool: .topPool.name, candles: (.candles|length), verdict: .scouterCheck.verdict, stale}'
 warn_if "token SOL 15m" '(.candles|length) == 0 or .stale == true'
@@ -109,6 +121,9 @@ check "swap/order rejects unknown param" 400 '.error.code == "BAD_REQUEST"' '.er
 
 req GET "/v1/token/notamint"
 check "token rejects bad mint" 400 '.error.code == "BAD_REQUEST"' '.error.code'
+
+req GET "/v1/token/$TSLAX?tf=1M"
+check "token rejects tf=1M (month is 1mo)" 400 '.error.code == "BAD_REQUEST"' '.error.code'
 
 req GET "/v1/nope"
 check "unknown route" 404 '.error.code == "NOT_FOUND"' '.error.code'

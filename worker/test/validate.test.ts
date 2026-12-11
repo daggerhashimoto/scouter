@@ -6,6 +6,7 @@ import {
   orderQuerySchema,
   parseResolveQuery,
   pricesQuerySchema,
+  tokenQuerySchema,
 } from "../src/validate";
 import { SOL, TSLAX, USDC } from "./helpers";
 
@@ -75,6 +76,13 @@ describe("query schemas", () => {
     expect(orderQuerySchema.safeParse({ ...ok, outputMint: SOL }).success).toBe(false);
     expect(orderQuerySchema.safeParse({ ...ok, slippageBps: "5000" }).success).toBe(false);
     expect(orderQuerySchema.safeParse({ ...ok, taker: "x" }).success).toBe(false);
+  });
+  it("token tf: intraday, daily, 1w and 1mo; junk and case variants rejected", () => {
+    for (const tf of ["5m", "15m", "1h", "4h", "1d", "1w", "1mo"]) expect(tokenQuerySchema.safeParse({ tf }).success, tf).toBe(true);
+    expect(tokenQuerySchema.safeParse({}).success).toBe(true);
+    for (const tf of ["1M", "1W", "1D", "2w", "1month", "1mo ", "7d", "", "1w,1mo"]) {
+      expect(tokenQuerySchema.safeParse({ tf }).success, tf).toBe(false);
+    }
   });
   it("execute body: base64 + requestId only", () => {
     const tx = "A".repeat(200);

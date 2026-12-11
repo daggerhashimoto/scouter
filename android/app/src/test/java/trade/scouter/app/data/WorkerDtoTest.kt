@@ -80,6 +80,17 @@ class WorkerDtoTest {
     }
 
     @Test
+    fun `timeframes decode when sent and stay null from an older Worker`() {
+        assertNull(fixture<TokenHud>("token_tslax.json").timeframes) // captured before 1w/1mo
+        val t = ScouterJson.decodeFromString<TokenHud>(
+            """{"mint":"$TSLAX","timeframe":"1w","timeframes":["15m","1h","4h","1d","1w","1mo"],"candles":[[1796947200,1,2,0.5,1.5,7]]}""",
+        )
+        assertEquals(listOf("15m", "1h", "4h", "1d", "1w", "1mo"), t.timeframes)
+        assertEquals("1w", t.timeframe)
+        assertEquals(1, t.candleList.size)
+    }
+
+    @Test
     fun `fake TSLAx is DANGER with thin liquidity`() {
         val t = fixture<TokenHud>("token_fake_tslax.json")
         assertEquals(Verdict.DANGER, t.scouterCheck?.verdict)

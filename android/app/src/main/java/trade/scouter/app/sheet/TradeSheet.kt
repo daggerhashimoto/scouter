@@ -279,7 +279,7 @@ private fun ColumnScope.Trade(
     // Chart card
     Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextTabs(SheetViewModel.TIMEFRAMES, intel.timeframe, intelActions.onTimeframe, Modifier.weight(1f))
+            TextTabs(Timeframes.tabs(hud.timeframes), intel.timeframe, intelActions.onTimeframe, Modifier.weight(1f), label = Timeframes::label)
             if (intel.loading) Skeleton(Modifier.size(width = 28.dp, height = 6.dp), CircleShape)
             if (hud.stale) Text("cached", Modifier.padding(start = 8.dp), style = HudType.Caption, color = TextMuted)
         }
@@ -521,7 +521,7 @@ private fun ColumnScope.TradeSkeleton(title: String) {
     Placeholder(Modifier.width(180.dp)) { Text("$0.00", style = HudType.Label.copy(fontSize = HudType.Value.fontSize), maxLines = 1) }
     Spacer(Modifier.height(14.dp))
     Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
-        TextTabs(SheetViewModel.TIMEFRAMES, "", {})
+        TextTabs(Timeframes.DEFAULT, "", {}, label = Timeframes::label)
         Skeleton(Modifier.padding(start = 6.dp, top = 6.dp).fillMaxWidth().height(132.dp), RoundedCornerShape(10.dp))
     }
     Spacer(Modifier.height(12.dp))

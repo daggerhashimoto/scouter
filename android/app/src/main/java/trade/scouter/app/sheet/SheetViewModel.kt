@@ -365,7 +365,13 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         if (!sameToken) _swap.update(::freshSwap)
         if (_swap.value.quotePrices.isEmpty()) viewModelScope.launch { loadQuotePrices() }
         try {
-            val hud = api.token(mint, _intel.value.timeframe)
+            var hud = api.token(mint, _intel.value.timeframe)
+            val timeframe = Timeframes.effective(_intel.value.timeframe, hud.timeframes)
+            if (timeframe != _intel.value.timeframe) {
+                // A long timeframe kept from the previous token, which this one is too young for.
+                _intel.update { it.copy(timeframe = timeframe) }
+                hud = api.token(mint, timeframe)
+            }
             _intel.update { it.copy(hud = hud, loading = false) }
             recordSpotted(mint, hud, candidate)
         } catch (e: CancellationException) {
@@ -658,7 +664,6 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        val TIMEFRAMES = listOf("15m", "1h", "4h", "1d")
         private const val MAX_CUSTOM_CHARS = 10
 
         /** Bag fetches per load: one normally; after a real swap, polls until the balances move (about 2 min). */

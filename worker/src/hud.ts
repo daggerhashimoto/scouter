@@ -1,8 +1,12 @@
 import { toNum, type OhlcvSpec } from "./services";
+import type { LongTimeframe } from "./candles";
 import type { Timeframe } from "./validate";
 
-/** Timeframe → GeckoTerminal OHLCV timeframe + aggregate (GT allows minute 1/5/15, hour 1/4/12, day 1). */
-export const TF_MAP: Record<Timeframe, OhlcvSpec> = {
+/**
+ * Timeframe → GeckoTerminal OHLCV timeframe + aggregate (GT allows minute 1/5/15, hour 1/4/12, day 1).
+ * 1w and 1mo have no upstream aggregate; they are built from daily candles (candles.ts).
+ */
+export const TF_MAP: Record<Exclude<Timeframe, LongTimeframe>, OhlcvSpec> = {
   "5m": { timeframe: "minute", aggregate: 5 },
   "15m": { timeframe: "minute", aggregate: 15 },
   "1h": { timeframe: "hour", aggregate: 1 },

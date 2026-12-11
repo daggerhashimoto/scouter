@@ -1,6 +1,16 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { combineStatus, type CacheCtx, type CacheStatus } from "./cache";
+import {
+  DAILY_PAGE_LIMIT,
+  aggregateCandles,
+  availableTimeframes,
+  isLongTimeframe,
+  isoToSec,
+  mergePages,
+  planHistoryPages,
+  type LongTimeframe,
+} from "./candles";
 import { canonicalByMint, canonicalByTicker } from "./canonical";
 import { ATTRIBUTION, modeOf, type AppEnv, type Env } from "./env";
 import { ApiError, UpstreamError, errorBody, knownErrorResponse } from "./errors";
@@ -24,12 +34,14 @@ import {
   getCgInfo,
   getCgPool,
   getCgToken,
+  getDailyHistory,
   getPoolOhlcv,
   getPrices,
   getTokenMeta,
   getTopHolders,
   jupSearch,
   toNum,
+  type OhlcvSpec,
 } from "./services";
 import { jupGet, jupPost } from "./upstream";
 import {
@@ -213,6 +225,39 @@ app.get("/v1/resolve/batch", async (c) => {
   return c.json({ results, mode: modeOf(c.env) });
 });
 
+interface CandleResult {
+  candles: number[][];
+  statuses: CacheStatus[];
+}
+
+const DAILY: OhlcvSpec = { timeframe: "day", aggregate: 1 };
+
+/**
+ * 1w/1mo candles, aggregated from daily ones: page 0 (no before_timestamp, the normal OHLCV TTL)
+ * and, in analyst mode, the older pages it needs, all in parallel. Null when page 0 fails.
+ */
+async function longCandles(
+  ctx: CacheCtx,
+  route: string,
+  pool: string,
+  mint: string,
+  tf: LongTimeframe,
+  createdAtSec: number | null,
+  nowSec: number,
+): Promise<CandleResult | null> {
+  const befores = planHistoryPages(tf, modeOf(ctx.env), createdAtSec, nowSec, CANDLE_LIMIT);
+  const [page0, history] = await Promise.all([
+    getPoolOhlcv(ctx, route, pool, DAILY, mint, DAILY_PAGE_LIMIT).catch(() => null),
+    befores.length ? getDailyHistory(ctx, route, pool, mint, befores) : Promise.resolve(null),
+  ]);
+  if (!page0) return null;
+  const daily = mergePages([parseCandles(page0.value), history?.value ?? []]);
+  return {
+    candles: aggregateCandles(daily, tf, createdAtSec, CANDLE_LIMIT),
+    statuses: history ? [page0.status, history.status] : [page0.status],
+  };
+}
+
 app.get("/v1/token/:mint", async (c) => {
   const mint = parseOr400(mintParamSchema, c.req.param("mint"));
   const { tf = "1h" } = parseOr400(tokenQuerySchema, c.req.query());
@@ -239,9 +284,16 @@ app.get("/v1/token/:mint", async (c) => {
   const topPool =
     (pinnedRes ? poolFromResource((pinnedRes.value as any)?.data, mint) : null) ?? pickTopPool(tokRes.value, mint);
 
-  const candlesP = topPool
-    ? getPoolOhlcv(ctx, route, topPool.address, TF_MAP[tf], mint, CANDLE_LIMIT).catch(() => null)
-    : Promise.resolve(null);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const createdAtSec = isoToSec(topPool?.createdAt);
+  const candlesP: Promise<CandleResult | null> = !topPool
+    ? Promise.resolve(null)
+    : isLongTimeframe(tf)
+      ? longCandles(ctx, route, topPool.address, mint, tf, createdAtSec, nowSec)
+      : getPoolOhlcv(ctx, route, topPool.address, TF_MAP[tf], mint, CANDLE_LIMIT).then(
+          (r) => ({ candles: parseCandles(r.value), statuses: [r.status] }),
+          () => null,
+        );
   // Pool price changes describe the pool's base token; when our token is the quote side
   // (typical for SOL/USDC), fall back to simple token_price for h24 and leave the rest null.
   const priceP =
@@ -261,7 +313,8 @@ app.get("/v1/token/:mint", async (c) => {
   const poolAgeHours = hoursSince(topPool?.createdAt ?? null);
 
   const cacheStatus = combineStatus(
-    ...[tokRes, infoRes, ohlcvRes, priceRes, topRes, pinnedRes].filter(Boolean).map((r) => r!.status),
+    ...[tokRes, infoRes, priceRes, topRes, pinnedRes].filter(Boolean).map((r) => r!.status),
+    ...(ohlcvRes?.statuses ?? []),
   );
   c.header("x-scouter-cache", cacheStatus);
 
@@ -286,7 +339,9 @@ app.get("/v1/token/:mint", async (c) => {
       ? { address: topPool.address, dex: topPool.dex, name: topPool.name, createdAt: topPool.createdAt }
       : null,
     timeframe: tf,
-    candles: ohlcvRes ? parseCandles(ohlcvRes.value) : [],
+    // tf codes to offer, in display order; 1w/1mo only with enough top-pool history
+    timeframes: availableTimeframes(mode, createdAtSec, nowSec),
+    candles: ohlcvRes?.candles ?? [],
     topHolders: mode === "analyst" && topRes ? parseTopHolders(topRes.value) : null,
     isCanonical,
     isVerified: meta.isVerified,

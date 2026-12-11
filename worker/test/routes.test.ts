@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { SOL, TSLAX, USDC, call, defaultUpstream, fx, json, makeEnv, stubFetch } from "./helpers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DAY_SEC } from "../src/candles";
+import { SOL, TSLAX, USDC, call, defaultUpstream, fx, json, makeEnv, stubFetch, type Handler } from "./helpers";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -190,6 +191,143 @@ describe("GET /v1/token/:mint", () => {
     for (const p of [`/v1/token/notamint`, `/v1/token/${TSLAX}?tf=2h`, `/v1/token/${TSLAX}?foo=1`, `/v1/token/..%2F..%2Fsimple`]) {
       expect((await call(p)).status, p).toBe(400);
     }
+  });
+});
+
+describe("GET /v1/token/:mint weekly + monthly", () => {
+  const NOW = Date.parse("2026-12-11T15:30:00Z");
+  const TODAY = Math.floor(NOW / 1000 / DAY_SEC) * DAY_SEC;
+  const TOP_POOL = "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF";
+  const isMonday = (t: number) => (t / DAY_SEC + 3) % 7 === 0;
+
+  /** The TSLAx token fixture with its top pool created at `createdAt` (null = no top pool at all). */
+  function tokenWithPool(createdAt: string | null) {
+    const t = structuredClone(fx.gtTokenTslax) as any;
+    if (createdAt === null) {
+      t.data.relationships.top_pools.data = [];
+      t.included = [];
+    } else {
+      t.included.find((p: any) => p.id === `solana_${TOP_POOL}`).attributes.pool_created_at = createdAt;
+    }
+    return t;
+  }
+
+  /**
+   * Upstream daily OHLCV like CoinGecko's: ~183 days ending at before_timestamp (inclusive) or
+   * today, none before the pool existed, newest first, volume 1 per day. `fail` lists
+   * before_timestamps (0 = page 0) that answer 500.
+   */
+  function dailyOhlcv(createdAt: string, fail: number[] = []): Handler {
+    const created = Math.floor(Date.parse(createdAt) / 1000 / DAY_SEC) * DAY_SEC;
+    return (u) => {
+      if (u.pathname.endsWith(`/networks/solana/tokens/${TSLAX}`)) return json(tokenWithPool(createdAt));
+      if (!u.pathname.endsWith(`/pools/${TOP_POOL}/ohlcv/day`)) return undefined;
+      const before = Number(u.searchParams.get("before_timestamp") ?? TODAY);
+      if (fail.includes(u.searchParams.has("before_timestamp") ? before : 0)) return json({}, 500);
+      const list: number[][] = [];
+      for (let t = before; t >= Math.max(before - 182 * DAY_SEC, created); t -= DAY_SEC) list.push([t, 1, 2, 0.5, 1.5, 1]);
+      return json({ data: { attributes: { ohlcv_list: list } } });
+    };
+  }
+
+  const ohlcvCalls = (calls: { url: URL }[]) => calls.filter((c) => c.url.pathname.includes("/ohlcv/"));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("analyst 1w: daily page 0 + the older page the pool needs, deduped into Monday candles", async () => {
+    const calls = stubFetch(dailyOhlcv("2026-02-11T11:43:11Z"), defaultUpstream);
+    const res = await call(`/v1/token/${TSLAX}?tf=1w`, {}, analystEnv());
+    expect(res.status).toBe(200);
+    const b: any = await res.json();
+    expect(b.timeframe).toBe("1w");
+    expect(b.timeframes).toEqual(["15m", "1h", "4h", "1d", "1w", "1mo"]);
+    const o = ohlcvCalls(calls);
+    expect(o.map((c) => c.url.searchParams.get("before_timestamp"))).toEqual([null, String(TODAY - 180 * DAY_SEC)]);
+    for (const c of o) {
+      expect(c.url.host).toBe("pro-api.coingecko.com");
+      expect(c.url.searchParams.get("aggregate")).toBe("1");
+      expect(c.url.searchParams.get("limit")).toBe("1000");
+      expect(c.url.searchParams.get("token")).toBe(TSLAX);
+    }
+    // the pool's own first week (Mon Feb 9) through the current, partial one (Mon Dec 7)
+    expect(b.candles[0][0]).toBe(Date.parse("2026-02-09T00:00:00Z") / 1000);
+    expect(b.candles.at(-1)[0]).toBe(Date.parse("2026-12-07T00:00:00Z") / 1000);
+    expect(b.candles).toHaveLength(44);
+    for (const c of b.candles) expect(isMonday(c[0])).toBe(true);
+    // overlapping days between the pages count once: full weeks hold 7 days of volume
+    expect(b.candles.slice(1, -1).every((c: number[]) => c[5] === 7)).toBe(true);
+    expect(b.candles.at(-1)[5]).toBe(5); // Mon..Fri
+  });
+
+  it("analyst 1mo on an old pool: 10 older pages in parallel, 60 monthly candles", async () => {
+    const calls = stubFetch(dailyOhlcv("2020-01-01T00:00:00Z"), defaultUpstream);
+    const b: any = await (await call(`/v1/token/${TSLAX}?tf=1mo`, {}, analystEnv())).json();
+    const befores = ohlcvCalls(calls).map((c) => c.url.searchParams.get("before_timestamp"));
+    expect(befores).toEqual([null, ...Array.from({ length: 10 }, (_, i) => String(TODAY - (i + 1) * 180 * DAY_SEC))]);
+    expect(b.timeframe).toBe("1mo");
+    expect(b.candles).toHaveLength(60);
+    expect(b.candles[0][0]).toBe(Date.parse("2022-01-01T00:00:00Z") / 1000);
+    expect(b.candles.at(-1)[0]).toBe(Date.parse("2026-12-01T00:00:00Z") / 1000);
+    expect(b.candles[1][5]).toBe(28); // Feb 2022, no double-counted overlap days
+  });
+
+  it("a failed middle page truncates at the hole instead of aggregating across it", async () => {
+    const hole = TODAY - 540 * DAY_SEC;
+    const calls = stubFetch(dailyOhlcv("2020-01-01T00:00:00Z", [hole]), defaultUpstream);
+    const res = await call(`/v1/token/${TSLAX}?tf=1mo`, {}, analystEnv());
+    expect(res.status).toBe(200);
+    const b: any = await res.json();
+    expect(ohlcvCalls(calls)).toHaveLength(11);
+    // pages 0..2 reach back to TODAY − 542d; the month that cut through is dropped
+    const oldestDay = TODAY - 542 * DAY_SEC;
+    expect(b.candles[0][0]).toBeGreaterThan(oldestDay);
+    expect(b.candles.length).toBeLessThan(19);
+    for (let i = 1; i < b.candles.length; i++) expect(b.candles[i][0]).toBeGreaterThan(b.candles[i - 1][0]);
+  });
+
+  it("page 0 failing means no candles, as for other timeframes", async () => {
+    stubFetch(dailyOhlcv("2020-01-01T00:00:00Z", [0]), defaultUpstream);
+    const b: any = await (await call(`/v1/token/${TSLAX}?tf=1w`, {}, analystEnv())).json();
+    expect(b.candles).toEqual([]);
+    expect(b.timeframes).toContain("1w");
+  });
+
+  it("public mode: page 0 only; weekly offered, monthly never", async () => {
+    for (const tf of ["1w", "1mo"]) {
+      const calls = stubFetch(dailyOhlcv("2020-01-01T00:00:00Z"), defaultUpstream);
+      const res = await call(`/v1/token/${TSLAX}?tf=${tf}`);
+      expect(res.status, tf).toBe(200);
+      const b: any = await res.json();
+      expect(b.timeframes).toEqual(["15m", "1h", "4h", "1d", "1w"]);
+      const o = ohlcvCalls(calls);
+      expect(o).toHaveLength(1);
+      expect(o[0].url.host).toBe("api.geckoterminal.com");
+      expect(o[0].url.searchParams.has("before_timestamp")).toBe(false);
+      expect(b.candles.length).toBeGreaterThan(0);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("intraday payloads carry timeframes too; no top pool offers neither long one", async () => {
+    stubFetch(dailyOhlcv("2026-02-11T11:43:11Z"), defaultUpstream);
+    const b: any = await (await call(`/v1/token/${TSLAX}?tf=1h`, {}, analystEnv())).json();
+    expect(b.timeframes).toEqual(["15m", "1h", "4h", "1d", "1w", "1mo"]);
+    vi.restoreAllMocks();
+    const calls = stubFetch((u) => (u.pathname.endsWith(`/networks/solana/tokens/${TSLAX}`) ? json(tokenWithPool(null)) : undefined), defaultUpstream);
+    const nb: any = await (await call(`/v1/token/${TSLAX}?tf=1mo`, {}, analystEnv())).json();
+    expect(nb.topPool).toBeNull();
+    expect(nb.timeframes).toEqual(["15m", "1h", "4h", "1d"]);
+    expect(nb.candles).toEqual([]);
+    expect(ohlcvCalls(calls)).toHaveLength(0);
+  });
+
+  it("rejects a month code that differs from minutes only by case", async () => {
+    stubFetch();
+    for (const tf of ["1M", "1W", "2w"]) expect((await call(`/v1/token/${TSLAX}?tf=${tf}`)).status, tf).toBe(400);
   });
 });
 

@@ -36,7 +36,7 @@ internal class ReceiptScene(
     val closes: List<Double>? = receiptChart(snapshot)
     val badge: BadgeKind? = snapshot?.badge
     val warning: String? = snapshot?.warning?.takeIf { badge?.isAlarm() == true }
-    val chartLabel: String = listOfNotNull("${copy.unit} / USD", snapshot?.timeframe?.uppercase()).joinToString(" · ")
+    val chartLabel: String = listOfNotNull("${copy.unit} / USD", snapshot?.timeframe?.let(Timeframes::label)).joinToString(" · ")
     val primary = TextPrimary.argb()
     val secondary = TextSecondary.argb()
     val muted = TextMuted.argb()
