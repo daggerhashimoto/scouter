@@ -8,20 +8,28 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/sandbox.jpg" width="160" alt="Sandbox tab with verified tokens, a planted fake TSLAx marked COPYCAT, and xStocks"></td>
-    <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="160" alt="Picker over posts by the xStocks account on X: four tokens on screen, TSLAx, NVDAx, SPYx and AAPLx, each marked xSTOCK"></td>
-    <td align="center"><img src="docs/screenshots/hud-verified.jpg" width="160" alt="HUD card for TSLAx over an xStocks post on X: price, sparkline, top pool liquidity, top 10 holders, mint issuer, xSTOCK and VERIFIED badges"></td>
-    <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="160" alt="Trade sheet for TSLAx/SOL over an xStocks post on X: weekly candles, amount chips, CoinGecko spread and the Seed Vault button"></td>
-    <td align="center"><img src="docs/screenshots/receipt.jpg" width="160" alt="Paper fill receipt for $5 of TSLAx: amount received, SOL paid, fill price, Share and Back to chat"></td>
+    <td align="center"><img src="docs/screenshots/telegram-picker.jpg" width="240" alt="Picker over a real Solana memecoin group on Telegram: five tokens on screen, two different tokens both called CATMAS and a third ticker marked UNVERIFIED, XMAS and VIRTUAL marked VERIFIED"></td>
+    <td align="center"><img src="docs/screenshots/telegram-danger.jpg" width="240" alt="HUD card for the CATMAS address posted in the chat, marked DANGER: top pool $1.6K, top 10 holders 97%, very thin liquidity, Swipe to review"></td>
+    <td align="center"><img src="docs/screenshots/hud-picker.jpg" width="240" alt="Picker over posts by the xStocks account on X: four tokens on screen, TSLAx, NVDAx, SPYx and AAPLx, each marked xSTOCK"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Sandbox: no wallet, no permissions; the fake TSLAx is flagged</sub></td>
-    <td align="center"><sub>Four tokens on screen in the real X app</sub></td>
-    <td align="center"><sub>HUD card for the real TSLAx, over X</sub></td>
-    <td align="center"><sub>Trade sheet with weekly candles and the Seed Vault swap</sub></td>
-    <td align="center"><sub>Paper fill: the receipt, no funds moved</sub></td>
+    <td align="center"><sub>A real memecoin group on Telegram: two different tokens both called $CATMAS</sub></td>
+    <td align="center"><sub>The CATMAS address posted in the chat: DANGER, $1.6K of liquidity</sub></td>
+    <td align="center"><sub>The same pill over xStocks posts on X</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/trade-sheet.jpg" width="240" alt="Trade sheet for JUP/SOL over X: weekly candles, a $0.25 sell quoted on Jupiter, CoinGecko spread and the Seed Vault swap button"></td>
+    <td align="center"><img src="docs/screenshots/receipt.jpg" width="240" alt="Receipt of a real swap: 0.00436686 SOL received for 1.3083 JUP, landed on Solana, View on Solscan, Share and Back to chat"></td>
+    <td align="center"><img src="docs/screenshots/spotted.jpg" width="240" alt="Spotted tab: tokens checked from Telegram, X and the clipboard, each with its price then and now and the change since it was spotted"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Trade sheet: a $0.25 JUP sell, ready to sign with Seed Vault</sub></td>
+    <td align="center"><sub>That swap, landed on Solana</sub></td>
+    <td align="center"><sub>Spotted: what you checked, and how it has moved since</sub></td>
   </tr>
 </table>
+
+All six were taken on a Seeker over the real Telegram and X apps; the receipt is a real mainnet swap.
 
 ## Quick start for judges
 
