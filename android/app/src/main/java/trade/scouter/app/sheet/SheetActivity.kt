@@ -149,8 +149,13 @@ open class SheetActivity : ComponentActivity() {
     private fun shareReceipt(receipt: SwapReceipt) {
         lifecycleScope.launch {
             try {
-                val uri = withContext(Dispatchers.IO) { ReceiptImage.uri(this@SheetActivity, ReceiptImage.write(this@SheetActivity, receipt)) }
-                LabLog.log("Receipt image ready (paper=${receipt.paper})")
+                val snapshot = viewModel.swap.value.receiptSnapshot?.takeIf { it.receiptId == receipt.id }
+                val context = this@SheetActivity
+                val uri = withContext(Dispatchers.IO) {
+                    val logo = ReceiptImage.loadLogo(context, snapshot?.logoUrl) // at most 1.5 s; null draws the monogram
+                    ReceiptImage.uri(context, ReceiptImage.write(context, receipt, snapshot, logo))
+                }
+                LabLog.log("Receipt image ready (paper=${receipt.paper} style=${ReceiptImage.style(context)} snapshot=${snapshot != null})")
                 startActivity(ReceiptImage.shareIntent(uri, receiptShareText(receipt)))
             } catch (e: CancellationException) {
                 throw e

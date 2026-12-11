@@ -22,6 +22,7 @@ import trade.scouter.app.ui.home.SetupState
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedBody
 import trade.scouter.app.ui.spotted.SpottedPrices
+import trade.scouter.app.sheet.ReceiptStyle
 import trade.scouter.app.ui.theme.ScouterTheme
 
 /**
@@ -33,7 +34,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
  *
  * Screens: `home-setup`, `home-first-run` (scanner flavor, no grants), `home-connected`, `home-signed-in`, `spotted-empty`, `settings-scanner`.
  * Trade sheet ([SheetFixtures]): `receipt-paper`, `receipt-onchain`, `hold` (completion only logs), `insufficient`,
- * `holders`, and the share images `receipt-image-paper`, `receipt-image-onchain`. Fixtures lock to portrait.
+ * `holders`, and the share images `receipt-image-paper`, `receipt-image-onchain` (`--es style B` for the ticket),
+ * `receipt-image-batch` (every case, A and B, to `cache/receipt-fixtures/`). Fixtures lock to portrait.
  */
 class ScreenFixtureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +50,7 @@ class ScreenFixtureActivity : ComponentActivity() {
         if (screen in SheetFixtures.SCREENS) {
             setContent {
                 ScouterTheme {
-                    Box(Modifier.fillMaxSize().obsidianBackdrop()) { SheetFixtures.Screen(screen, onClose = ::finish) }
+                    Box(Modifier.fillMaxSize().obsidianBackdrop()) { SheetFixtures.Screen(screen, onClose = ::finish, style = if (intent.getStringExtra("style") == "B") ReceiptStyle.TICKET else ReceiptStyle.HERO) }
                 }
             }
             return

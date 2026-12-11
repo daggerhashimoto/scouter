@@ -99,6 +99,8 @@ data class SwapUiState(
     val confirming: SwapTicket? = null,
     val filling: Boolean = false,
     val receipt: SwapReceipt? = null,
+    /** What the sheet had loaded for [receipt]'s token when it landed: logo, verdict, closes, for the share image. */
+    val receiptSnapshot: ReceiptSnapshot? = null,
     /** MAX: spend the whole wallet balance of the input asset (less a SOL reserve) instead of [usd]. */
     val max: Boolean = false,
 )
@@ -494,7 +496,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Any form change invalidates the quote and fetches a new one when an amount is set. */
     private fun updateForm(change: (SwapUiState) -> SwapUiState) {
-        _swap.update { change(it).copy(ticket = null, problem = null, walletNote = null, unavailable = null, receipt = null, confirming = null) }
+        _swap.update { change(it).copy(ticket = null, problem = null, walletNote = null, unavailable = null, receipt = null, receiptSnapshot = null, confirming = null) }
         quote()
     }
 
@@ -610,7 +612,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissReceipt() {
         // MAX is never carried into the next trade: the balance it was sized from just changed.
-        _swap.update { it.copy(receipt = null, max = false) }
+        _swap.update { it.copy(receipt = null, receiptSnapshot = null, max = false) }
     }
 
     private fun seedVaultExecutor(host: ComponentActivity): SwapExecutor? {
@@ -624,7 +626,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         try {
             val receipt = executor.execute(ticket)
             LabLog.log("Fill ok: paper=${receipt.paper} in=${receipt.inAmount} out=${receipt.outAmount} sig=${receipt.signature}")
-            _swap.update { it.copy(filling = false, receipt = receipt, ticket = null) }
+            // Snapshot at fill time, from what is on screen now: the share image must not depend on later loads.
+            val snapshot = receiptSnapshot(_intel.value, receipt)
+            _swap.update { it.copy(filling = false, receipt = receipt, receiptSnapshot = snapshot, ticket = null) }
         } catch (e: CancellationException) {
             // Coroutine cancellation only: a cancel in the wallet is a SeekerConnectException (SESSION_CLOSED).
             _swap.update { it.copy(filling = false) }

@@ -40,6 +40,7 @@ import trade.scouter.app.sheet.IntelActions
 import trade.scouter.app.sheet.IntelState
 import trade.scouter.app.sheet.ReceiptExit
 import trade.scouter.app.sheet.ReceiptImage
+import trade.scouter.app.sheet.ReceiptStyle
 import trade.scouter.app.sheet.SheetHost
 import trade.scouter.app.sheet.SheetRequest
 import trade.scouter.app.sheet.SwapActions
@@ -67,7 +68,7 @@ import kotlin.math.sin
  * logs, so nothing here can reach a wallet.
  */
 object SheetFixtures {
-    val SCREENS = setOf("receipt-paper", "receipt-onchain", "hold", "insufficient", "holders", "receipt-image-paper", "receipt-image-onchain")
+    val SCREENS = setOf("receipt-paper", "receipt-onchain", "hold", "insufficient", "holders", "receipt-image-paper", "receipt-image-onchain", "receipt-image-batch")
 
     private const val WALLET = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"
     private const val BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
@@ -128,9 +129,14 @@ object SheetFixtures {
     )
 
     @Composable
-    fun Screen(screen: String, onClose: () -> Unit) {
+    fun Screen(screen: String, onClose: () -> Unit, style: ReceiptStyle = ReceiptStyle.HERO) {
+        if (screen == "receipt-image-batch") {
+            ReceiptBatchScreen()
+            return
+        }
         if (screen.startsWith("receipt-image")) {
-            ReceiptImageScreen(receipt(paper = screen.endsWith("paper")))
+            val case = ReceiptFixtures.CASES.first { it.name == if (screen.endsWith("paper")) "paper" else "onchain" }
+            ReceiptImageScreen(case, style)
             return
         }
         val log: (String) -> Unit = { LabLog.log("Fixture $screen: $it") }
@@ -185,15 +191,16 @@ object SheetFixtures {
 
     private data class Quad(val intel: IntelState, val swap: SwapUiState, val wallet: String?, val bag: WalletBag?)
 
-    /** The share image as it would be sent, plus a FileProvider round trip (logged) to prove the path is shareable. */
+    /** The share image as it would be sent (logo through Coil), plus a FileProvider round trip (logged) to prove the path is shareable. */
     @Composable
-    private fun ReceiptImageScreen(receipt: SwapReceipt) {
+    private fun ReceiptImageScreen(case: ReceiptFixtures.Case, style: ReceiptStyle) {
         val context = LocalContext.current
         var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(receipt.id) {
+        LaunchedEffect(case.name, style) {
             bitmap = withContext(Dispatchers.IO) {
-                writeAndLog(context, receipt)
-                ReceiptImage.render(context, receipt)
+                val logo = ReceiptImage.loadLogo(context, case.snapshot?.logoUrl)
+                writeAndLog(context, case, logo, style)
+                ReceiptImage.render(context, case.receipt, case.snapshot, logo, style)
             }
         }
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.Center) {
@@ -206,9 +213,29 @@ object SheetFixtures {
         }
     }
 
-    private fun writeAndLog(context: Context, receipt: SwapReceipt) {
+    /** Renders every [ReceiptFixtures] case in A and B to files, then says so. */
+    @Composable
+    private fun ReceiptBatchScreen() {
+        val context = LocalContext.current
+        var status by remember { mutableStateOf("Rendering share-image fixtures…") }
+        LaunchedEffect(Unit) {
+            status = try {
+                val files = withContext(Dispatchers.IO) { ReceiptFixtures.renderAll(context) }
+                LabLog.log("Receipt fixtures done: ${files.size} files in cache/${ReceiptFixtures.DIR}")
+                "Done: ${files.size} files in cache/${ReceiptFixtures.DIR}"
+            } catch (e: Exception) {
+                LabLog.error("Receipt fixtures", e)
+                "Failed: ${e.message}"
+            }
+        }
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(status, style = HudType.Body, color = TextMuted)
+        }
+    }
+
+    private fun writeAndLog(context: Context, case: ReceiptFixtures.Case, logo: Bitmap?, style: ReceiptStyle) {
         try {
-            val file = ReceiptImage.write(context, receipt)
+            val file = ReceiptImage.write(context, case.receipt, case.snapshot, logo, style)
             val uri = ReceiptImage.uri(context, file)
             LabLog.log("Fixture receipt image: ${file.length()} bytes, uri=$uri, files in receipts/: ${file.parentFile?.list()?.size}")
         } catch (e: Exception) {
