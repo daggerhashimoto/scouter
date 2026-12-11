@@ -36,6 +36,18 @@ class WorkerDtoTest {
     }
 
     @Test
+    fun `resolve batch keeps item order, full results and per-item errors`() {
+        val r = fixture<ResolveBatchResponse>("resolve_batch.json")
+        assertEquals(listOf("\$WIF", FAKE, "bad!"), r.results.map { it.q })
+        val (wif, fake, bad) = r.results
+        assertEquals("EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", wif.result?.best?.mint)
+        assertNull(wif.error)
+        assertEquals(Verification.COPYCAT, fake.result?.best?.scouterCheck)
+        assertNull(bad.result)
+        assertEquals("BAD_REQUEST", bad.error?.code)
+    }
+
+    @Test
     fun `resolve by a clone mint returns it as a copycat`() {
         val r = fixture<ResolveResponse>("resolve_fake_tslax.json")
         assertEquals("mint", r.query.kind)

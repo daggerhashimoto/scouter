@@ -22,6 +22,16 @@ data class ResolveResponse(
 @Serializable
 data class ResolveQuery(val kind: String, val value: String)
 
+/**
+ * `GET /v1/resolve/batch?q=`: one entry per item sent, in the same order. Exactly one of
+ * [ResolveBatchItem.result] (the `/v1/resolve` body) and [ResolveBatchItem.error] is set.
+ */
+@Serializable
+data class ResolveBatchResponse(val results: List<ResolveBatchItem> = emptyList(), val mode: String? = null)
+
+@Serializable
+data class ResolveBatchItem(val q: String, val result: ResolveResponse? = null, val error: ApiErrorDetail? = null)
+
 @Serializable
 data class Candidate(
     val mint: String,

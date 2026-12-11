@@ -64,8 +64,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
  *   --ez light false --es screen set --es hud 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
  * ```
  * - `light`: light variant.
- * - `screen`: `jup` or `set` publishes a fake on-screen token set to [ScreenTokensHub] (the pill
- *   reacts in either flavor); `clear` empties it.
+ * - `screen`: `jup`, `set` or `copycat` (`$JUP` and the fake TSLAx CA) publishes a fake on-screen
+ *   token set to [ScreenTokensHub] (the pill reacts in either flavor); `clear` empties it.
  * - `hud`: comma-separated queries to open in the HUD; with `--ez sheet true`, the trade sheet.
  * - `copy`: `ca` or `message` puts the test CA or test message on the clipboard.
  * - `source`: the source package the HUD is opened for, e.g. `org.telegram.messenger` for the footer.
@@ -119,6 +119,8 @@ class DesignBackdropActivity : ComponentActivity() {
         when (intent.getStringExtra(EXTRA_SCREEN)) {
             "jup" -> handler.postDelayed({ publish(listOf(Detected.Cashtag("JUP"))) }, 900)
             "set" -> handler.postDelayed({ publish(TokenExtractor.extract(TEST_MESSAGE)) }, 900)
+            // $JUP above a fake TSLAx CA: the copycat should lead the pill and turn it red.
+            "copycat" -> handler.postDelayed({ publish(listOf(Detected.Cashtag("JUP"), Detected.Mint(TEST_CA))) }, 900)
             "clear" -> ScreenTokensHub.clear()
         }
         val hud = intent.getStringExtra(EXTRA_HUD)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }

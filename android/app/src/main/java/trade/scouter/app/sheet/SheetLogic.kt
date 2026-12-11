@@ -19,6 +19,7 @@ import trade.scouter.app.swap.Side
 import trade.scouter.app.swap.USDC_MINT
 import trade.scouter.app.swap.planMaxSwap
 import trade.scouter.app.swap.spendAsset
+import trade.scouter.app.ui.components.BadgeKind
 import java.math.BigInteger
 import java.time.Instant
 
@@ -66,6 +67,18 @@ fun rowCandidate(resolve: ResolveResponse, token: Detected): Candidate? = when (
     is Detected.Mint -> resolve.candidates.firstOrNull { it.mint == token.address }
     is Detected.Cashtag -> resolve.best ?: resolve.candidates.firstOrNull()
 }
+
+/**
+ * The tokens in [tokens] whose list row would carry the COPYCAT badge ([rowCandidate] then
+ * [rowBadge], exactly as the sheet decides), keyed by [Detected.key], with the copycat's own
+ * symbol to show (`TSLAx` for a fake TSLAx mint). Tokens [resolved] doesn't know are left out.
+ */
+fun copycatsOnScreen(tokens: List<Detected>, resolved: (Detected) -> ResolveResponse?): Map<String, String> =
+    tokens.mapNotNull { token ->
+        val candidate = resolved(token)?.let { rowCandidate(it, token) }
+        if (candidate == null || rowBadge(candidate) != BadgeKind.COPYCAT_DANGER) return@mapNotNull null
+        token.key to (displaySymbol(candidate.symbol) ?: queryLabel(token).removePrefix("$"))
+    }.toMap()
 
 /** Search box input as a sheet query: a bare word is treated as a ticker. */
 fun searchQuery(input: String): String {

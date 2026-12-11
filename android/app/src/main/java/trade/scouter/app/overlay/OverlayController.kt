@@ -14,16 +14,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.lab.LabLog
+import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.ScreenTokensHub
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
+import trade.scouter.app.sheet.copycatsOnScreen
 
 /**
  * Owns the edge pill: state, window and taps. [PillService] is its only host in both flavors:
@@ -31,6 +34,10 @@ import trade.scouter.app.sheet.SheetRequest
  * (needs the overlay permission, which is also the background-activity-launch exemption the
  * tap relies on). The pill follows [ScreenTokensHub]: the scanner flavor's accessibility service
  * publishes the tokens on screen there; in `store` only the debug Lab does. Main thread only.
+ *
+ * Copycat warning: once a set has settled for [SETTLE_MS], the tokens without a cached verdict are
+ * looked up in one `/v1/resolve/batch` call through [ScouterApp.resolves] (which also spaces the
+ * batches). A token judged COPYCAT, as the sheet's list would badge it, turns the pill red.
  */
 class OverlayController(private val app: ScouterApp) {
 
@@ -44,12 +51,15 @@ class OverlayController(private val app: ScouterApp) {
     private var label by mutableStateOf<String?>(null)
     private var count by mutableIntStateOf(0)
     private var flash by mutableIntStateOf(0)
+    private var danger by mutableStateOf(false)
+    private var alarm by mutableIntStateOf(0)
     private var pillY = 400
 
     private var host: Context? = null
     private var window: PillWindow? = null
     private var openSheets = 0
     private var tokensJob: Job? = null
+    private var lookupJob: Job? = null
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
     private val tuck = Runnable { refreshLabel() }
@@ -71,8 +81,11 @@ class OverlayController(private val app: ScouterApp) {
         _running.value = true
         tokensJob = scope.launch {
             ScreenTokensHub.state.collect {
-                if (state.onSnapshot(it, SystemClock.elapsedRealtime())) flash++
+                val fresh = state.onSnapshot(it, SystemClock.elapsedRealtime())
+                // Verdicts already cached apply at once; a new copycat pulses red instead of mint.
+                if (!applyVerdicts() && fresh && !state.danger) flash++
                 refreshLabel()
+                scheduleLookup(it.tokens)
             }
         }
         if (openSheets == 0) attach()
@@ -82,6 +95,7 @@ class OverlayController(private val app: ScouterApp) {
     fun stop() {
         _running.value = false
         tokensJob?.cancel()
+        lookupJob?.cancel()
         handler.removeCallbacks(tuck)
         detach()
         host = null
@@ -89,6 +103,7 @@ class OverlayController(private val app: ScouterApp) {
         state.clear()
         label = null
         count = 0
+        danger = false
     }
 
     /** Called by every sheet (HUD or trade sheet) on open: the pill must not overlap it or the wallet prompt. */
@@ -103,13 +118,34 @@ class OverlayController(private val app: ScouterApp) {
         if (_running.value && openSheets == 0) attach()
     }
 
-    /** Shows the current label and count, and schedules the tuck. */
+    /** Shows the current label and count, and schedules the tuck (none while a copycat holds it out). */
     private fun refreshLabel() {
         val now = SystemClock.elapsedRealtime()
         label = state.label(now)
         count = state.count
+        danger = state.danger
         handler.removeCallbacks(tuck)
-        if (label != null) handler.postDelayed(tuck, PillState.LABEL_MS)
+        if (label != null && !danger) handler.postDelayed(tuck, PillState.LABEL_MS)
+    }
+
+    /** Feeds the cached verdicts for the tokens on screen to [state]; true when a copycat appeared for the first time (red pulse). */
+    private fun applyVerdicts(): Boolean {
+        val tokens = (state.target() as? PillTarget.Tokens)?.tokens.orEmpty()
+        val first = state.onCopycats(copycatsOnScreen(tokens, app.resolves::cached))
+        if (first) alarm++
+        return first
+    }
+
+    /** After the set settles, one batch for the tokens without a verdict. A newer set cancels the wait. */
+    private fun scheduleLookup(tokens: List<Detected>) {
+        lookupJob?.cancel()
+        if (app.resolves.unseen(tokens).isEmpty()) return
+        lookupJob = scope.launch {
+            delay(SETTLE_MS)
+            app.resolves.resolve(tokens)
+            applyVerdicts()
+            refreshLabel()
+        }
     }
 
     private fun attach() {
@@ -121,7 +157,7 @@ class OverlayController(private val app: ScouterApp) {
             return
         }
         val pill = PillWindow(host, TYPE_APPLICATION_OVERLAY, pillY, onMoved = { pillY = it }, onTap = ::openSheet) {
-            Pill(label, count, flash)
+            Pill(label, count, flash, danger, alarm)
         }
         try {
             pill.show()
@@ -158,12 +194,20 @@ class OverlayController(private val app: ScouterApp) {
                 app.armClipboardScout()
                 SheetActivity.clipboardIntent(host, sheetActivity, anchorY)
             }
-        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+            // No system task-open animation on top of the HUD's own grow out of the pill (SheetHost).
+            // ActivityOptions.makeCustomAnimation(0, 0) is not honored for a new task on the Seeker.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try {
             host.startActivity(intent)
             handler.postDelayed(launchWatchdog, 2_000)
         } catch (e: RuntimeException) {
             LabLog.error("Pill startActivity", e)
         }
+    }
+
+    companion object {
+        /** How long a published set must stay unchanged before its tokens are looked up. */
+        const val SETTLE_MS = 400L
     }
 }

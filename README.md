@@ -53,11 +53,11 @@ adb install -r scouter-scanner-0.3.0.apk
 
 Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
 
-**Scanner privacy.** The service only receives events from Telegram (`org.telegram.messenger`, `org.telegram.messenger.web`) and X (`com.twitter.android`). It reads on-screen text on the phone, matches `$TICKER`s and Solana addresses, and discards the text immediately. Only the matched tokens leave the service. Editable and password fields are skipped, so the keyboard and the message you are typing are never read. Screen text is never stored, logged or uploaded; only a token you open is looked up through the Worker.
+**Scanner privacy.** The service only receives events from Telegram (`org.telegram.messenger`, `org.telegram.messenger.web`) and X (`com.twitter.android`). It reads on-screen text on the phone, matches `$TICKER`s and Solana addresses, and discards the text immediately. Only the matched tokens leave the service. Editable and password fields are skipped, so the keyboard and the message you are typing are never read. Screen text is never stored, logged or uploaded. So the pill can warn you before you tap, the tokens it sees on screen (ticker symbols and mint addresses only, never message text) are looked up through the Worker, which doesn't log requests.
 
 ## Features
 
-- **The pill.** A small overlay at the screen edge. In the scanner build it follows the tokens on screen (up to 8) and shows `$JUP` or `$JUP +2`, then tucks away. In the store build a tap scouts the clipboard.
+- **The pill.** A small overlay at the screen edge. In the scanner build it follows the tokens on screen (up to 8) and shows `$JUP` or `$JUP +2`, then tucks away. If one of them is a copycat, the pill turns red and leads with it until it scrolls off screen. In the store build a tap scouts the clipboard.
 - **HUD card.** Price with a sparkline, top pool liquidity, top 10 holder share, mint authority, a status badge and the main reason behind it. Swipe to Trade.
 - **Multi-token picker.** A message with several tokens shows them all first, each marked **VERIFIED**, **xSTOCK**, **UNVERIFIED** or **COPYCAT**. A bare `$TICKER` resolves to the verified token, with "N copycats filtered out" and the clones hidden behind a toggle.
 - **Trade sheet.** OHLCV candles (15m, 1h, 4h, 1d), Buy/Sell with SOL or USDC, amount chips ($1, $5, $10, $25, Custom, plus MAX once a connected wallet holds the input token), a live Jupiter quote, the **CoinGecko spread** check, the full **Scouter check** with every reason and the safety grid under Details, and the **Seed Vault** swap button. A copycat gets a red banner and an "Open real" link to the verified token.
@@ -105,7 +105,7 @@ flowchart LR
 ```
 
 - **Android app** (`android/`): pill (`overlay/`), scanner (`scanner/`), HUD and trade sheet (`sheet/SheetActivity`), Home, Sandbox, Spotted and Settings tabs. It holds **no API keys**. Developer notes: [`android/README.md`](android/README.md).
-- **Worker** (`worker/`, TypeScript, Hono, zod): **holds the CoinGecko and Jupiter keys**, exposes seven fixed, validated routes (it is not an open relay), **caches** CoinGecko and Jupiter reads, and **rate-limits** each IP to 60 requests a minute. Route contract: [`worker/API.md`](worker/API.md).
+- **Worker** (`worker/`, TypeScript, Hono, zod): **holds the CoinGecko and Jupiter keys**, exposes eight fixed, validated routes (it is not an open relay), **caches** CoinGecko and Jupiter reads, and **rate-limits** each IP to 60 requests a minute. Route contract: [`worker/API.md`](worker/API.md).
 - **Jupiter** is used for ticker search and the verified flag (Tokens V2 `search`), and for swaps (Swap V2 `order` and `execute`).
 
 ## Build from source

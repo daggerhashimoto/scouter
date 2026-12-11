@@ -2,6 +2,7 @@ package trade.scouter.app
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
@@ -18,10 +19,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import trade.scouter.app.data.ScouterApi
 import trade.scouter.app.data.SettingsStore
 import trade.scouter.app.data.SpottedStore
+import trade.scouter.app.data.WorkerException
 import trade.scouter.app.data.createHttpClient
+import trade.scouter.app.lab.LabLog
 import trade.scouter.app.overlay.OverlayController
 import trade.scouter.app.scanner.Detection
 import trade.scouter.app.scanner.ScouterAccessibilityService
+import trade.scouter.app.sheet.ResolveCache
 import trade.scouter.app.sheet.WalletBagCache
 import trade.scouter.app.swap.PaperFillStore
 import trade.scouter.app.wallet.QuietCancelPresenter
@@ -48,6 +52,20 @@ class ScouterApp : Application() {
 
     /** "Your bag": one shared whole-wallet answer per 30 s, prefetched when a sheet opens. Main thread only. */
     val walletBags by lazy { WalletBagCache(scope, api::wallet) }
+
+    /**
+     * `/v1/resolve` answers for 10 minutes, shared by the pill's copycat warning and the sheet's
+     * token list; looked up in spaced `/v1/resolve/batch` calls. Main thread only.
+     */
+    val resolves by lazy {
+        ResolveCache(
+            scope,
+            fetch = { api.resolveBatch(it).results },
+            now = SystemClock::elapsedRealtime,
+            // The failure kind only: a client exception's message can carry the request URL, and so the queries.
+            onError = { LabLog.log("Resolve batch failed: ${(it as? WorkerException)?.code ?: it.javaClass.simpleName}") },
+        )
+    }
 
     /** Simulated fills from the sheet's default Paper executor. */
     val paperFills by lazy { PaperFillStore(File(filesDir, "paper_fills.json")) }

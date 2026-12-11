@@ -54,7 +54,7 @@ class LabActions(
     val openOverlaySettings: () -> Unit,
     val openAccessibilitySettings: () -> Unit,
     val openAppInfo: () -> Unit,
-    /** Opens the design backdrop: light variant, fake screen set (`jup`, `set`, `clear`), queries to open as a HUD. */
+    /** Opens the design backdrop: light variant, fake screen set (`jup`, `set`, `copycat`, `clear`), queries to open as a HUD. */
     val backdrop: (light: Boolean, screen: String?, hud: String?) -> Unit = { _, _, _ -> },
     val copy: (String) -> Unit = {},
 )
@@ -145,6 +145,7 @@ private fun LabBody(
                     OutlinedButton(onClick = { actions.backdrop(true, null, null) }) { Text("Backdrop light") }
                     OutlinedButton(onClick = { actions.backdrop(false, "jup", null) }) { Text("Fake detection \$JUP") }
                     OutlinedButton(onClick = { actions.backdrop(false, "set", null) }) { Text("Fake on-screen set") }
+                    OutlinedButton(onClick = { actions.backdrop(false, "copycat", null) }) { Text("Fake copycat set") }
                     OutlinedButton(onClick = { actions.backdrop(false, "clear", null) }) { Text("Clear on-screen set") }
                     OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_CA) }) { Text("Copy test CA") }
                     OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_MESSAGE) }) { Text("Copy test message") }

@@ -77,7 +77,43 @@ class PillStateTest {
         assertEquals(PillTarget.Clipboard, state.target())
     }
 
+    @Test
+    fun `the topmost copycat leads, else screen order`() {
+        val fake = Detected.Mint(FAKE_TSLAX)
+        val other = Detected.Mint(BONK_MINT)
+        assertEquals(jup, leadToken(listOf(jup, wif, fake)))
+        assertEquals(fake, leadToken(listOf(jup, fake, other), mapOf(fake.key to "TSLAx", other.key to "BONK")))
+        assertEquals("\$TSLAx +2", pillLabel(listOf(jup, wif, fake), mapOf(fake.key to "TSLAx")))
+        assertEquals("\$JUP +2", pillLabel(listOf(jup, wif, fake), mapOf(Detected.Mint(USDC_MINT).key to "USDC"))) // not on screen
+        assertNull(leadToken(emptyList(), mapOf(fake.key to "TSLAx")))
+    }
+
+    @Test
+    fun `a copycat holds the label out in red, pulses once, and the pill returns to normal when it scrolls away`() {
+        val fake = Detected.Mint(FAKE_TSLAX)
+        val state = PillState(labelMs = 8_000)
+        state.onSnapshot(snap(listOf(jup, fake)), now = 0)
+        assertFalse(state.danger)
+        assertEquals("\$JUP +1", state.label(now = 0))
+
+        assertTrue(state.onCopycats(mapOf(fake.key to "TSLAx")))
+        assertTrue(state.danger)
+        assertEquals("\$TSLAx +1", state.label(now = 60_000)) // no tuck while it's on screen
+        assertFalse(state.onCopycats(mapOf(fake.key to "TSLAx"))) // one pulse per copycat
+
+        state.onSnapshot(snap(listOf(jup), new = emptyList()), now = 61_000)
+        assertFalse(state.danger)
+        assertNull(state.label(now = 61_000)) // back to the tucked handle
+        assertEquals(1, state.count)
+
+        state.onSnapshot(snap(listOf(fake, jup), new = listOf(fake)), now = 70_000)
+        assertFalse(state.onCopycats(mapOf(fake.key to "TSLAx"))) // seen before: red again, no second pulse
+        assertEquals("\$TSLAx +1", state.label(now = 70_000))
+    }
+
     private companion object {
         const val BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+        const val USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        const val FAKE_TSLAX = "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump"
     }
 }

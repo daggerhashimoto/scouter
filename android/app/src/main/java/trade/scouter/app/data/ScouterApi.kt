@@ -57,6 +57,15 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         client.get("$baseUrl/v1/resolve") { parameter("q", query.removePrefix("$")) }.body()
     }
 
+    /**
+     * Up to [MAX_RESOLVE_BATCH] resolves in one request (one hit on the Worker's rate limit).
+     * Results come back in [queries] order; a failed item has an error instead of a result.
+     */
+    suspend fun resolveBatch(queries: List<String>): ResolveBatchResponse = call {
+        require(queries.size in 1..MAX_RESOLVE_BATCH) { "1..$MAX_RESOLVE_BATCH queries" }
+        client.get("$baseUrl/v1/resolve/batch") { parameter("q", queries.joinToString(",") { it.removePrefix("$") }) }.body()
+    }
+
     /** HUD payload for one token; [timeframe] is one of `5m`, `15m`, `1h`, `4h`, `1d`. */
     suspend fun token(mint: String, timeframe: String? = null): TokenHud = call {
         client.get("$baseUrl/v1/token/${mint.encodeURLPathPart()}") { parameter("tf", timeframe) }.body()
@@ -105,6 +114,9 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
         throw e.toWorkerException()
     }
 }
+
+/** `/v1/resolve/batch` accepts at most this many items per call (worker/API.md). */
+const val MAX_RESOLVE_BATCH = 8
 
 /** `/v1/wallet` accepts at most this many mints per call (worker/API.md). */
 const val MAX_WALLET_MINTS = 10

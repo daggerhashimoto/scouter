@@ -9,8 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.solanamobile.seekerconnect.SeekerConnectException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -244,25 +242,24 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         _expanded.value = false
     }
 
-    /** Resolves every row in parallel, updating each as it lands, then batches their CoinGecko prices. */
+    /**
+     * Fills every row: verdicts the pill already looked up show at once, the rest come from one
+     * `/v1/resolve/batch` call (the shared [ScouterApp.resolves] cache). Then batches their CoinGecko prices.
+     */
     private fun loadList(tokens: List<Detected>) {
         listJob?.cancel()
-        _list.value = TokenListState(tokens.map { TokenRow(it) })
+        val resolves = app.resolves
+        fun row(token: Detected, resolve: ResolveResponse) =
+            TokenRow(token, rowCandidate(resolve, token), resolving = false, clonesFiltered = resolve.clonesFiltered)
+        _list.value = TokenListState(tokens.map { t -> resolves.cached(t)?.let { row(t, it) } ?: TokenRow(t) })
         listJob = viewModelScope.launch {
-            tokens.map { token ->
-                async {
-                    val row = try {
-                        val resolve = api.resolve(token.query)
-                        TokenRow(token, rowCandidate(resolve, token), resolving = false, clonesFiltered = resolve.clonesFiltered)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        LabLog.error("List resolve", e)
-                        TokenRow(token, resolving = false, failed = true)
-                    }
-                    _list.update { s -> s.copy(rows = s.rows.map { if (it.token.key == token.key) row else it }) }
+            val pending = _list.value.rows.filter { it.resolving }.map { it.token }
+            if (pending.isNotEmpty()) {
+                val found = resolves.resolve(pending)
+                _list.update { s ->
+                    s.copy(rows = s.rows.map { r -> if (!r.resolving) r else found[r.token.key]?.let { row(r.token, it) } ?: r.copy(resolving = false, failed = true) })
                 }
-            }.awaitAll()
+            }
             val mints = _list.value.rows.mapNotNull { it.mint }
             for (batch in priceBatches(mints)) {
                 try {
@@ -296,7 +293,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         _swap.update(::freshSwap)
         intelJob = viewModelScope.launch {
             val resolve = try {
-                api.resolve(token.query)
+                app.resolves.cached(token) ?: api.resolve(token.query).also { app.resolves.put(token, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
