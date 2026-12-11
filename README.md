@@ -25,7 +25,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
 
 ## Quick start for judges
 
-1. **Install the store APK.** On the phone, download `scouter-0.5.0.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases). The browser may warn **"File might be harmful"**: tap **Download anyway**, then open the file.
+1. **Install the store APK.** On the phone, download `scouter-0.5.1.apk` from [GitHub Releases](https://github.com/kimbotai1337/scouter/releases). The browser may warn **"File might be harmful"**: tap **Download anyway**, then open the file.
    - If Android says it isn't allowed to install unknown apps from this source, tap **Settings**, turn on **Allow from this source**, go back and open the file again.
    - Tap **Install**. Play Protect shows **"App scan recommended"** (before or after that tap, depending on the phone): tap **Scan app**, wait for **"This app looks safe"**, then **Install**.
 2. **Open the Sandbox tab.** It needs no wallet and no permissions. Tap a token to open the HUD card, as the pill would. One of them is a planted fake `$TSLAx`: Scouter marks it **COPYCAT**. **Swipe to review** opens the trade sheet, where **Open real** switches to the verified TSLAx. Pick an amount and tap **Paper fill** to see the full quote-to-receipt flow without money. (On a verified token the card says **Swipe to Trade**.)
@@ -52,7 +52,7 @@ Play Protect blocks tap-installing **any** APK that declares an accessibility se
 **Installing the scanner build:**
 
 ```sh
-adb install -r scouter-scanner-0.5.0.apk
+adb install -r scouter-scanner-0.5.1.apk
 ```
 
 Then open the phone's **Accessibility** settings (Scouter's setup card links there), find **Scouter token scanner** and switch it on. `adb install` does not trigger the restricted-settings block. Start the pill as above, open a Telegram chat or the X feed, and scroll.
@@ -169,7 +169,7 @@ It builds both flavors with R8, refuses to run without a release keystore or to 
 Each GitHub release lists the SHA-256 printed by `scripts/release.sh`. Check your download before installing:
 
 ```sh
-shasum -a 256 scouter-0.5.0.apk
+shasum -a 256 scouter-0.5.1.apk
 ```
 
 <!-- TODO: release URL and SHA-256 at submission -->
