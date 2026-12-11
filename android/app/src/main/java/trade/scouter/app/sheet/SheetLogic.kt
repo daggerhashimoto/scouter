@@ -80,6 +80,53 @@ fun copycatsOnScreen(tokens: List<Detected>, resolved: (Detected) -> ResolveResp
         token.key to (displaySymbol(candidate.symbol) ?: queryLabel(token).removePrefix("$"))
     }.toMap()
 
+/**
+ * The mint each token's list row resolves to ([rowCandidate], exactly as the sheet decides),
+ * keyed by [Detected.key]. Tokens [resolved] doesn't know, or that resolve to nothing, are left out.
+ */
+fun knownMints(tokens: List<Detected>, resolved: (Detected) -> ResolveResponse?): Map<String, String> =
+    tokens.mapNotNull { token ->
+        val mint = resolved(token)?.let { rowCandidate(it, token) }?.mint ?: return@mapNotNull null
+        token.key to mint
+    }.toMap()
+
+/**
+ * [items] with the later ones that resolve to an earlier one's mint dropped, in order: `$JUP` and
+ * JUP's own address on one screen are one token. Different mints never merge (a fake TSLAx mint
+ * stays beside the real `$TSLAx`), and an item with no known mint is always kept.
+ */
+fun <T> distinctByMint(items: List<T>, mintOf: (T) -> String?): List<T> {
+    val seen = HashSet<String>()
+    return items.filter { item -> mintOf(item)?.let(seen::add) ?: true }
+}
+
+/**
+ * The token list's rows with the duplicates merged ([distinctByMint]) by their resolved
+ * candidate's mint, each in the place of the first. Not [TokenRow.mint]: an unresolved or failed
+ * address row has no candidate yet, so it is never merged.
+ *
+ * A cashtag only opens its token directly when that token is verified ([autoPick]); otherwise it
+ * asks the user to pick. So an unverified cashtag merged with its own address takes the address
+ * row's place, and a tap still opens that exact token.
+ */
+fun distinctRows(rows: List<TokenRow>): List<TokenRow> =
+    distinctByMint(rows) { it.candidate?.mint }.map { row ->
+        val candidate = row.candidate
+        if (row.token !is Detected.Cashtag || candidate == null || candidate.scouterCheck == Verification.VERIFIED) return@map row
+        rows.firstOrNull { it.token is Detected.Mint && it.candidate?.mint == candidate.mint } ?: row
+    }
+
+/**
+ * [request] after its list merged down to the [kept] tokens. The tokens narrow to [kept], so
+ * the count, the list and Back agree. When one token is left the request is a single-token one:
+ * that token opens directly (or the one the user already picked stays), with no list to go back to.
+ */
+fun narrowedRequest(request: SheetRequest, kept: List<Detected>): SheetRequest = when {
+    kept.isEmpty() || kept == request.tokens -> request
+    kept.size == 1 -> (request.token ?: kept.single()).let { request.copy(token = it, tokens = listOf(it)) }
+    else -> request.copy(tokens = kept)
+}
+
 /** Search box input as a sheet query: a bare word is treated as a ticker. */
 fun searchQuery(input: String): String {
     val trimmed = input.trim()

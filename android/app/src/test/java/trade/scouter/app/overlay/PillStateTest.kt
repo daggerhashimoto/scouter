@@ -111,7 +111,48 @@ class PillStateTest {
         assertEquals("\$TSLAx +1", state.label(now = 70_000))
     }
 
+    @Test
+    fun `a cashtag and its own mint count once once the verdicts say so`() {
+        val jupMint = Detected.Mint(JUP_MINT)
+        val state = PillState()
+        state.onSnapshot(snap(listOf(jup, wif, jupMint)), now = 0)
+        assertEquals("\$JUP +2", state.label(now = 0)) // nothing resolved yet: all distinct
+        assertEquals(3, state.count)
+
+        state.onMints(mapOf(jup.key to JUP_MINT, jupMint.key to JUP_MINT))
+        assertEquals("\$JUP +1", state.label(now = 0))
+        assertEquals(2, state.count) // the tucked handle too
+
+        state.onSnapshot(snap(listOf(jupMint, jup), new = emptyList()), now = 1)
+        assertEquals(1, state.count)
+        assertEquals(PillTarget.Tokens(listOf(jupMint, jup), "org.telegram.messenger"), state.target()) // the sheet still gets both
+    }
+
+    @Test
+    fun `a copycat mint never merges with the real cashtag`() {
+        val tsla = Detected.Cashtag("TSLAx")
+        val fake = Detected.Mint(FAKE_TSLAX)
+        val state = PillState()
+        state.onSnapshot(snap(listOf(tsla, fake)), now = 0)
+        state.onMints(mapOf(tsla.key to REAL_TSLAX, fake.key to FAKE_TSLAX))
+        state.onCopycats(mapOf(fake.key to "TSLAx"))
+        assertEquals("\$TSLAx +1", state.label(now = 0))
+        assertEquals(2, state.count)
+    }
+
+    @Test
+    fun `clear forgets the known mints`() {
+        val jupMint = Detected.Mint(JUP_MINT)
+        val state = PillState()
+        state.onMints(mapOf(jup.key to JUP_MINT, jupMint.key to JUP_MINT))
+        state.clear()
+        state.onSnapshot(snap(listOf(jup, jupMint)), now = 0)
+        assertEquals("\$JUP +1", state.label(now = 0))
+    }
+
     private companion object {
+        const val JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+        const val REAL_TSLAX = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB"
         const val BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
         const val USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
         const val FAKE_TSLAX = "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump"

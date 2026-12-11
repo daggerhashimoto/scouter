@@ -247,20 +247,24 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Fills every row: verdicts the pill already looked up show at once, the rest come from one
      * `/v1/resolve/batch` call (the shared [ScouterApp.resolves] cache). Then batches their CoinGecko prices.
+     * Rows that resolve to the same mint merge as they land ([showRows]).
      */
     private fun loadList(tokens: List<Detected>) {
         listJob?.cancel()
         val resolves = app.resolves
         fun row(token: Detected, resolve: ResolveResponse) =
             TokenRow(token, rowCandidate(resolve, token), resolving = false, clonesFiltered = resolve.clonesFiltered)
-        _list.value = TokenListState(tokens.map { t -> resolves.cached(t)?.let { row(t, it) } ?: TokenRow(t) })
+        _list.value = TokenListState()
+        showRows(tokens.map { t -> resolves.cached(t)?.let { row(t, it) } ?: TokenRow(t) })
+        if (!_request.value.listing) return // merged down to one token, which opened directly
         listJob = viewModelScope.launch {
             val pending = _list.value.rows.filter { it.resolving }.map { it.token }
             if (pending.isNotEmpty()) {
                 val found = resolves.resolve(pending)
-                _list.update { s ->
-                    s.copy(rows = s.rows.map { r -> if (!r.resolving) r else found[r.token.key]?.let { row(r.token, it) } ?: r.copy(resolving = false, failed = true) })
-                }
+                showRows(
+                    _list.value.rows.map { r -> if (!r.resolving) r else found[r.token.key]?.let { row(r.token, it) } ?: r.copy(resolving = false, failed = true) },
+                )
+                if (_request.value.tokens.size < 2) return@launch // one token left: no list to price
             }
             val mints = _list.value.rows.mapNotNull { it.mint }
             for (batch in priceBatches(mints)) {
@@ -277,6 +281,21 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             }
             _list.update { it.copy(pricesLoaded = true) }
         }
+    }
+
+    /**
+     * Shows [rows] with the ones for the same mint merged ([distinctRows]) and narrows the request
+     * to the tokens kept ([narrowedRequest]). If that leaves one token while the list is showing, it
+     * opens like a single token. A token the user already picked is never reopened (that would reset its form).
+     */
+    private fun showRows(rows: List<TokenRow>) {
+        val kept = distinctRows(rows)
+        _list.update { it.copy(rows = kept) }
+        val before = _request.value
+        val after = narrowedRequest(before, kept.map { it.token })
+        if (after == before) return
+        _request.value = after
+        if (before.listing && !after.listing) after.token?.let(::open)
     }
 
     /** The sheet's own search box (clipboard mode with nothing found). */

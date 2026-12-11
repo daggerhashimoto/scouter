@@ -459,7 +459,8 @@ fun SearchField(onSearch: (String) -> Unit) {
 /** First step for several tokens: one row each, resolved progressively, then priced in one batch. */
 @Composable
 private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, onPick: (Detected) -> Unit) {
-    Text(listHeader(request.tokens.size, request.source), style = HudType.Symbol, color = TextPrimary)
+    // The rows, not the raw detections: `$JUP` and JUP's own address are one token.
+    Text(listHeader(list.rows.size, request.source), style = HudType.Symbol, color = TextPrimary)
     Spacer(Modifier.height(2.dp))
     Text("Pick one for the details", style = HudType.Caption, color = TextMuted)
     Spacer(Modifier.height(8.dp))

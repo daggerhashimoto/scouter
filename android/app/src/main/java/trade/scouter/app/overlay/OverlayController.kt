@@ -27,6 +27,7 @@ import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
 import trade.scouter.app.sheet.copycatsOnScreen
+import trade.scouter.app.sheet.knownMints
 
 /**
  * Owns the edge pill: state, window and taps. [PillService] is its only host in both flavors:
@@ -156,9 +157,13 @@ class OverlayController(private val app: ScouterApp) {
         if (label != null && !danger) handler.postDelayed(tuck, PillState.LABEL_MS)
     }
 
-    /** Feeds the cached verdicts for the tokens on screen to [state]; true when a copycat appeared for the first time (red pulse). */
+    /**
+     * Feeds the cached verdicts for the tokens on screen to [state]: copycats, and the mints that
+     * make two detections one token. True when a copycat appeared for the first time (red pulse).
+     */
     private fun applyVerdicts(): Boolean {
         val tokens = (state.target() as? PillTarget.Tokens)?.tokens.orEmpty()
+        state.onMints(knownMints(tokens, app.resolves::cached))
         val first = state.onCopycats(copycatsOnScreen(tokens, app.resolves::cached))
         if (first) alarm++
         return first

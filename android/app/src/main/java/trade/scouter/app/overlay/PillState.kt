@@ -2,6 +2,7 @@ package trade.scouter.app.overlay
 
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.ScreenTokens
+import trade.scouter.app.sheet.distinctByMint
 import trade.scouter.app.ui.components.shortAddress
 
 /** What a pill tap opens. */
@@ -19,6 +20,8 @@ sealed interface PillTarget {
  *   then the pill tucks to the bare handle, which still shows how many tokens are on screen.
  * - While a token on screen is a known copycat ([onCopycats]), the pill is in [danger]: it stays
  *   extended and leads with that copycat ("$TSLAx +1"). It returns to normal once it scrolls away.
+ * - Tokens the cached verdicts ([onMints]) show to be one mint count once (`$JUP` beside JUP's
+ *   own address is one token), in the label and in the tucked count. Unresolved tokens count apart.
  * - A tap opens the current set, so it follows the screen as the user scrolls. With nothing on
  *   screen it scouts the clipboard.
  */
@@ -26,6 +29,7 @@ class PillState(private val labelMs: Long = LABEL_MS) {
     private var snapshot = ScreenTokens.EMPTY
     private var labelAt = Long.MIN_VALUE
     private var copycats: Map<String, String> = emptyMap()
+    private var mints: Map<String, String> = emptyMap()
     private val alarmed = mutableSetOf<String>()
 
     /** Takes the latest snapshot; true when it brought new tokens (the pill extends and glows). */
@@ -46,15 +50,24 @@ class PillState(private val labelMs: Long = LABEL_MS) {
         return snapshot.tokens.filter { it.key in next }.map { alarmed.add(it.key) }.any { it }
     }
 
+    /** Takes the mints known for the tokens on screen ([Detected.key] to mint, see `knownMints`). */
+    fun onMints(next: Map<String, String>) {
+        mints = next
+    }
+
     fun clear() {
         snapshot = ScreenTokens.EMPTY
         labelAt = Long.MIN_VALUE
         copycats = emptyMap()
+        mints = emptyMap()
         alarmed.clear()
     }
 
-    /** Tokens on screen now. */
-    val count: Int get() = snapshot.tokens.size
+    /** The tokens on screen, one per known mint, topmost first. */
+    private val distinct: List<Detected> get() = distinctByMint(snapshot.tokens) { mints[it.key] }
+
+    /** Distinct tokens on screen now. */
+    val count: Int get() = distinct.size
 
     /** A copycat is on screen: the pill is red and leads with it. */
     val danger: Boolean get() = snapshot.tokens.any { it.key in copycats }
@@ -62,9 +75,9 @@ class PillState(private val labelMs: Long = LABEL_MS) {
     /** The label to show, or null when the pill is tucked. A copycat on screen keeps it shown. */
     fun label(now: Long): String? {
         if (snapshot.tokens.isEmpty()) return null
-        if (danger) return pillLabel(snapshot.tokens, copycats)
+        if (danger) return pillLabel(distinct, copycats)
         if (labelAt == Long.MIN_VALUE || now - labelAt >= labelMs) return null
-        return pillLabel(snapshot.tokens)
+        return pillLabel(distinct)
     }
 
     fun target(): PillTarget =
