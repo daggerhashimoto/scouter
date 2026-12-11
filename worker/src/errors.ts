@@ -6,6 +6,7 @@ export type ErrorCode =
   | "UPSTREAM_COINGECKO"
   | "UPSTREAM_JUPITER"
   | "UPSTREAM_JUPITER_REJECTED"
+  | "UPSTREAM_SOLANA"
   | "UPSTREAM_TIMEOUT"
   | "CONFIG"
   | "INTERNAL";
@@ -30,7 +31,7 @@ export function errorBody(code: ErrorCode, message: string, details?: unknown) {
 /** Thrown by upstream helpers; carries the upstream HTTP status (0 = network/timeout). */
 export class UpstreamError extends Error {
   constructor(
-    public upstream: "coingecko" | "jupiter",
+    public upstream: "coingecko" | "jupiter" | "solana",
     public status: number,
     public body?: unknown,
   ) {
@@ -45,7 +46,12 @@ export class UpstreamError extends Error {
 export function knownErrorResponse(err: unknown): { status: number; body: ReturnType<typeof errorBody> } | null {
   if (err instanceof ApiError) return { status: err.status, body: errorBody(err.code, err.message, err.details) };
   if (err instanceof UpstreamError) {
-    const code = err.upstream === "coingecko" ? "UPSTREAM_COINGECKO" : "UPSTREAM_JUPITER";
+    const code: ErrorCode =
+      err.upstream === "coingecko"
+        ? "UPSTREAM_COINGECKO"
+        : err.upstream === "jupiter"
+          ? "UPSTREAM_JUPITER"
+          : "UPSTREAM_SOLANA";
     const msg =
       err.status === 0
         ? `${err.upstream} did not respond in time`

@@ -13,6 +13,7 @@ SOL=So11111111111111111111111111111111111111112
 USDC=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
 TSLAX=XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB
 BONK=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+LITTERBOX=6tZT9AUcQn4iHMH79YZEXSy55kDLQ4VbA3PMtfLVNsFX
 PAUSE="${SMOKE_PAUSE:-4}"
 
 pass=0
@@ -102,6 +103,11 @@ check "prices SOL,USDC,TSLAx" 200 "(.prices[\"$SOL\"].usd|type) == \"number\" an
 warn_if "prices" '.stale == true'
 sleep "$PAUSE"
 
+req GET "/v1/identity/$LITTERBOX"
+check "identity <plain wallet>" 200 '(.hasSgt == false or .hasSgt == true) and (.skrDomain == null or (.skrDomain|type) == "string") and .partial == false' '{hasSgt, skrDomain, partial, stale}'
+warn_if "identity" '.stale == true'
+sleep "$PAUSE"
+
 req GET "/v1/swap/order?inputMint=$SOL&outputMint=$USDC&amount=12000000"
 check "swap/order 0.012 SOL->USDC (quote only)" 200 '.inAmount == "12000000" and (.outAmount|tonumber) > 0 and .transaction == null and (.requestId|type) == "string" and (.fairPrice == null or .fairPrice.label == "Scouter fair-price check")' '{outAmount, router, fairPrice: (.fairPrice|if . then {spreadBps, warning} else null end)}'
 warn_if "swap/order" '.fairPrice == null'
@@ -121,6 +127,9 @@ check "swap/order rejects unknown param" 400 '.error.code == "BAD_REQUEST"' '.er
 
 req GET "/v1/token/notamint"
 check "token rejects bad mint" 400 '.error.code == "BAD_REQUEST"' '.error.code'
+
+req GET "/v1/identity/notanaddress"
+check "identity rejects bad address" 400 '.error.code == "BAD_REQUEST"' '.error.code'
 
 req GET "/v1/token/$TSLAX?tf=1M"
 check "token rejects tf=1M (month is 1mo)" 400 '.error.code == "BAD_REQUEST"' '.error.code'

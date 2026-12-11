@@ -4,10 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } }, // no per-request URL logs: /v1/wallet paths carry addresses
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }, // no per-request URL logs: /v1/wallet and /v1/identity paths carry addresses
   "vars": {
-    "VERSION": "0.1.0",
-    "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+    "VERSION": "0.1.0"
   },
   // Per-IP limit, enforced per Cloudflare location. period must be 10 or 60.
   "ratelimits": [
@@ -20,4 +19,5 @@
   // Secrets (set with `wrangler secret put`, never in this file):
   //   JUPITER_API_KEY     required
   //   COINGECKO_API_KEY   optional; when set the Worker switches to the CoinGecko Pro (Analyst) onchain API
+  //   SOLANA_RPC_URL      optional; dedicated mainnet RPC for /v1/identity (public Solana RPC blocks Cloudflare Workers IPs)
 }

@@ -2,6 +2,12 @@ import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    // Match Wrangler's workerd resolution so @solana/* packages use their workerd/node entry
+    // rather than their browser entry (which asserts globalThis.isSecureContext).
+    conditions: ["workerd", "worker", "module", "node"],
+    mainFields: ["module", "main"],
+  },
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },

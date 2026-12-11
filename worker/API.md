@@ -46,7 +46,7 @@ small "delayed" hint when `stale` is true.
 | 404 | `NOT_FOUND` | Unknown route, or `/v1/token/:mint` for a token CoinGecko onchain doesn't know. |
 | 413 | `PAYLOAD_TOO_LARGE` | `/v1/swap/execute` body over 8 KiB. |
 | 429 | `RATE_LIMITED` | Per-IP limit hit. Retry after 60 s. |
-| 502 | `UPSTREAM_COINGECKO` / `UPSTREAM_JUPITER` | Upstream returned 429 or 5xx. Retry shortly. |
+| 502 | `UPSTREAM_COINGECKO` / `UPSTREAM_JUPITER` / `UPSTREAM_SOLANA` | Upstream returned 429, 403 or 5xx. Retry shortly. |
 | 502 | `UPSTREAM_TIMEOUT` | Upstream did not answer within 8 s. |
 | 500 | `INTERNAL` | Bug. |
 
@@ -556,6 +556,37 @@ Public mode (`200`):
 { "available": false, "tokens": [], "totalValueUsd": null, "totalHoldings": null, "truncated": false,
   "pnlAvailable": false, "asOf": null, "stale": false, "mode": "public", "attribution": "Data by CoinGecko API" }
 ```
+
+---
+
+## GET /v1/identity/:addr
+
+Seeker identity for a Solana wallet: **Seeker Genesis Token** ownership (Token-2022 SGT group) via
+`@solana-mobile/skr-genesis-token` and **`.skr` domain** via `@solana-mobile/skr-domain`
+(`getPrimarySkrDomain`, falling back to owned `.skr` names via `getSkrDomains` when no primary domain is set).
+
+| Param | Rule |
+|---|---|
+| `:addr` | Wallet address (path), base58, 32 bytes. |
+
+```ts
+{
+  hasSgt: boolean | null,        // true = holds an SGT, false = none, null = RPC failed while .skr succeeded
+  skrDomain: string | null,      // primary ".skr" name (e.g. "alice.skr"), or null if absent / NFT-wrapped / failed
+  partial: boolean,              // true = one of the two RPC checks failed (response is uncached: cache-control: no-store)
+  stale: boolean,                // true = stale cached copy served after a Solana RPC error
+  mode: Mode
+}
+```
+
+Notes:
+- **Caching.** Per address for 10 min (`cache-control: private, max-age=600`), with the same
+  15-minute stale-if-error window. Partial answers are never cached.
+- **No CoinGecko data.** This route reads Solana RPC only, so there is no `attribution` field.
+- **Privacy.** The address is never logged by Scouter, not echoed in the body and not put in error
+  messages.
+- **Solana RPC.** Uses `SOLANA_RPC_URL` when set (recommended in production; the public
+  `api.mainnet-beta.solana.com` blocks Cloudflare Workers egress IPs).
 
 ---
 

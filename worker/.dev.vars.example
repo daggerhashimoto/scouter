@@ -8,3 +8,7 @@ JUPITER_API_KEY=your-jupiter-api-key
 # Empty: the Worker uses the public GeckoTerminal API and the Analyst-only features are off.
 # Leave it empty until you have a key: any non-empty value switches the Worker to Analyst mode.
 COINGECKO_API_KEY=
+
+# Optional. Dedicated Solana mainnet RPC URL for /v1/identity (Seeker Genesis Token + .skr).
+# The default public RPC works locally but blocks Cloudflare Workers IPs when deployed.
+SOLANA_RPC_URL=

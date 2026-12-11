@@ -59,6 +59,7 @@ import {
   walletQuerySchema,
 } from "./validate";
 import { redactPath, scanWallet, toWalletToken } from "./wallet";
+import { IDENTITY_TTL_SEC, getWalletIdentity } from "./identity";
 
 const app = new Hono<AppEnv>();
 
@@ -431,6 +432,25 @@ app.get("/v1/wallet/:addr", async (c) => {
     stale: cacheStatus === "STALE",
     mode,
     attribution: ATTRIBUTION,
+  });
+});
+
+/**
+ * Seeker identity: Seeker Genesis Token (Token-2022 SGT) + primary `.skr` domain.
+ * Privacy: the address is never logged, echoed in the body or put in an error message.
+ */
+app.get("/v1/identity/:addr", async (c) => {
+  const addr = parseOr400(walletParamSchema, c.req.param("addr"));
+  parseOr400(z.object({}).strict(), c.req.query());
+  const r = await getWalletIdentity(cacheCtx(c), "identity", addr);
+  c.header("x-scouter-cache", r.status);
+  c.header("cache-control", r.partial ? "no-store" : `private, max-age=${IDENTITY_TTL_SEC}`);
+  return c.json({
+    hasSgt: r.value.hasSgt,
+    skrDomain: r.value.skrDomain,
+    partial: r.partial,
+    stale: r.status === "STALE",
+    mode: modeOf(c.env),
   });
 });
 

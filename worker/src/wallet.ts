@@ -253,5 +253,5 @@ export async function scanWallet(ctx: CacheCtx, route: string, addr: string, wan
 
 /** Removes the wallet address from a request path before it is logged. */
 export function redactPath(path: string): string {
-  return path.replace(/^\/v1\/wallet\/[^/?#]*/, "/v1/wallet/:addr");
+  return path.replace(/^\/v1\/(wallet|identity)\/[^/?#]*/, "/v1/$1/:addr");
 }
