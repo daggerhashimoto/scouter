@@ -34,7 +34,7 @@ function twitterArtwork(key,asset){
       '<div class="hud copycat">'+image('../02-seeker/sandbox-copycat.png')+'</div>'
   }
   if(key==='twitter-holders'){
-    // Share in the Details view of 02-seeker/telegram-details.png at capture time.
+    // Share of the BAGWORKER supply held by the ten largest accounts at capture time.
     const share=scouter.topTenShare
     visual=`<div class="share" style="--share:${share}"><span>Top 10 holders</span>
       <strong>${share}</strong><span>of supply</span></div><small>Snapshot · Data by CoinGecko API</small>`

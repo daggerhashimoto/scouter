@@ -71,7 +71,7 @@ Upload the square profile picture (400 × 400) and either banner (1500 × 500) i
   <a href="06-twitter/twitter-receipt.png"><img src="06-twitter/twitter-receipt.png" width="48%" alt="Scouter receipt for a completed SOL to NVDAx swap over X"></a>
 </p>
 
-Each 1600 × 900 image is designed for a [single-image post](https://help.x.com/en/using-x/posting-gifs-and-pictures). Use **Copy alt text** in the gallery for a description of each image. The copycat is a Sandbox exercise, the holder chart uses the [Telegram snapshot](02-seeker/telegram-details.png), and the [NVDAx receipt](02-seeker/nvdax-receipt.png) is a separate trade.
+Each 1600 × 900 image is designed for a [single-image post](https://help.x.com/en/using-x/posting-gifs-and-pictures). Use **Copy alt text** in the gallery for a description of each image. The copycat is a Sandbox exercise, the holder chart shows the [BAGWORKER token flagged in Telegram](02-seeker/telegram-danger.png), and the [NVDAx receipt](02-seeker/nvdax-receipt.png) is a separate trade.
 
 ## Telegram assets
 
@@ -96,7 +96,7 @@ The three 1200 × 1200 posts show how to compare token matches, check pool liqui
 
 ## What the captures show
 
-All ten [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts. Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The TSLAx screen shows a quote. The completed NVDAx swap is a separate user-approved transaction. The copycat in Sandbox is a planted exercise. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Data by CoinGecko API.
+All nine [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts. Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The TSLAx screen shows a quote. The completed NVDAx swap is a separate user-approved transaction. The copycat in Sandbox is a planted exercise. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Data by CoinGecko API.
 
 ## Edit and reproduce
 
@@ -111,6 +111,6 @@ node 05-source/verify.cjs
 
 Run `node 05-source/export.cjs twitter` or `node 05-source/export.cjs telegram` to render a single set. A Telegram export also updates `07-telegram/captions.txt`. Edit descriptions and captions in `content.js`, the social artwork in `social.js` and the layout in `social.css`. The X feed banner and Telegram welcome image use the same layout code as the link preview in `artboard.js`.
 
-For the website bundle, we losslessly compressed the rendered PNGs with `oxipng -o 3 --nx`. The ten original captures are unchanged.
+For the website bundle, we losslessly compressed the rendered PNGs with `oxipng -o 3 --nx`. The original captures are unchanged.
 
 Verification rewrites the listing text and checks preview counts, order, PNG type, dimensions, opacity, byte limits and text lengths. Archive files are distributed separately. Each upload uses individual images.

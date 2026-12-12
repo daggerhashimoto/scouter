@@ -18,13 +18,13 @@ const scouter = {
     scan: {src:'x-verified',line1:'Spot tokens',line2:'in your X feed.',width:914,top:397,light:0,alt:'Scouter opens the TSLAx check over an xStocks post on X.'},
     picker: {src:'telegram-picker',line1:'Two tokens.',line2:'One ticker.',width:870,top:395,light:1,alt:'Scouter finds two BAGWORKER entries in a public Telegram post. Their addresses differ.'},
     liquidity: {src:'telegram-danger',line1:'Spot thin liquidity',line2:'in Telegram.',width:879,top:399,light:2,alt:'Scouter flags a BAGWORKER mint with just $3.2K in its top liquidity pool.'},
-    holders: {src:'telegram-details',line1:'How much do',line2:'the top 10 hold?',width:657,top:361,light:3,alt:`The Details panel shows that the ten largest holders account for ${topTenShare} of the flagged token’s supply.`},
+    tickers: {src:'x-picker',line1:'Three tickers.',line2:'One X post.',width:870,top:395,light:3,alt:'Scouter lists TSLAx, NVDAx and AAPLx over the same X post.'},
     quote: {src:'x-quote',line1:'A Jupiter quote',line2:'for TSLAx.',width:654,top:361,light:4,alt:'A proposed SOL to TSLAx swap with a price chart, estimated output, price impact and Seed Vault button.'},
     receipt: {src:'nvdax-receipt',line1:'Share your',line2:'swap receipt.',width:654,top:361,light:5,alt:'A separate completed SOL to NVDAx swap on Solana. The receipt shows the transaction and sharing options over an X post.'},
     spotted: {src:'spotted',line1:'Track tokens',line2:'you checked.',width:855,top:397,light:6,alt:'Spotted lists tokens and the price change since each was first checked.'},
     sandbox: {src:'sandbox-copycat',line1:'Practice without',line2:'a wallet.',width:874,top:398,light:7,alt:'In a wallet-free Sandbox exercise, Scouter flags a deliberately planted TSLAx copycat.'}
   },
-  order: ['scan','picker','liquidity','holders','quote','receipt','spotted','sandbox'],
+  order: ['scan','picker','liquidity','tickers','quote','receipt','spotted','sandbox'],
   campaign: { 'square-feature':[1200,1200], 'link-preview':[1200,630], 'profile-header':[1500,500], 'presentation':[1920,1080] },
   folders: {twitter:'06-twitter',telegram:'07-telegram'},
   twitter: {
@@ -96,13 +96,12 @@ const scouter = {
 // Group the Seeker originals by the flow on the phone, independent of store order.
 scouter.originals = [
   {src:'x-pill',label:'X pill',alt:'The floating Scouter pill highlights TSLAx beside an xStocks post on X.'},
-  {src:'x-picker',label:'X picker',alt:'Scouter lists TSLAx, NVDAx and AAPLx over the same X post.'},
+  {...scouter.shots.tickers,label:'X picker'},
   {...scouter.shots.scan,label:'TSLAx check'},
   {...scouter.shots.quote,label:'TSLAx quote'},
   {...scouter.shots.receipt,label:'NVDAx receipt'},
   {...scouter.shots.picker,label:'Telegram picker'},
   {...scouter.shots.liquidity,label:'Risk warning'},
-  {...scouter.shots.holders,label:'Top holders'},
   {...scouter.shots.spotted,label:'Spotted'},
   {...scouter.shots.sandbox,label:'Sandbox'}
 ]

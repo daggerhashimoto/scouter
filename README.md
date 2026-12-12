@@ -47,12 +47,11 @@ Tap the pill to see all three matches. Here, selecting **TSLAx** revealed **$1.9
 
 ### Two tokens, one ticker
 
-A Telegram message mentioned `$BAGWORKER`. Two tokens matched, but only one had the address in the message. Scouter flagged **Danger** because that token had just **$3.2K** in its top pool. **Details** shows that the top ten holders, including a liquidity pool, accounted for **85.6%** of supply.
+A Telegram message mentioned `$BAGWORKER`. Two tokens matched, but only one had the address in the message. Scouter flagged **Danger** because that token had just **$3.2K** in its top pool. [The holder chart](docs/brand-kit/06-twitter/twitter-holders.png) shows that the top ten holders, including a liquidity pool, accounted for **85.6%** of supply.
 
 <p align="center">
-  <a href="docs/brand-kit/02-seeker/telegram-picker.png"><img src="docs/readme/telegram-picker.png" width="31%" alt="Two BAGWORKER results on Telegram. The first matches the address in the message."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="31%" alt="Scouter flags thin liquidity on the posted mint and shows $3.2K in its top pool."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/telegram-details.png"><img src="docs/readme/telegram-details.png" width="31%" alt="Details shows the reasons for the warning, the top ten holders at 85.6% and the largest holder marked LP."></a>
+  <a href="docs/brand-kit/02-seeker/telegram-picker.png"><img src="docs/readme/telegram-picker.png" width="39%" alt="Two BAGWORKER results on Telegram. The first matches the address in the message."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="39%" alt="Scouter flags thin liquidity on the posted mint and shows $3.2K in its top pool."></a>
 </p>
 
 ### Practice, trade and track
