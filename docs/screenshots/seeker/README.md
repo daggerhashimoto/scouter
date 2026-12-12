@@ -44,7 +44,7 @@ The mainnet receipt is from a separate trade. The TSLAx paper fill is a simulati
 
 <table>
   <tr>
-    <td align="center" width="33%"><a href="./jup-receipt.webp"><img src="./jup-receipt.webp" width="248" alt="A completed SOL to JUP swap over X, with View on Solscan and Back to chat."></a><br><sub>Mainnet receipt</sub></td>
+    <td align="center" width="33%"><a href="./jup-receipt.webp"><img src="./jup-receipt.webp" width="248" alt="A completed SOL to JUP swap over X with a link to Solscan."></a><br><sub>Mainnet receipt</sub></td>
     <td align="center" width="33%"><a href="./x-paper-fill.webp"><img src="./x-paper-fill.webp" width="248" alt="A paper receipt shows the expected result and a way back to the original post. No funds moved."></a><br><sub>Simulate the swap</sub></td>
     <td align="center" width="33%"><a href="./spotted.webp"><img src="./spotted.webp" width="248" alt="Spotted compares the price at first sight with the price at capture, on the device."></a><br><sub>See what moved</sub></td>
   </tr>

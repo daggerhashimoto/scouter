@@ -1,5 +1,6 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.data.SpottedSource
 import trade.scouter.app.data.TopHolder
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PRESETS_USD
@@ -126,18 +127,23 @@ fun warnsOnLanding(badge: BadgeKind?): Boolean = requiresHold(badge)
 /** The receipt's primary button: back to the app underneath, or just close inside Scouter. */
 enum class ReceiptExit(val label: String) {
     BACK_TO_CHAT("Back to chat"),
+    BACK_TO_X("Back to X"),
+    BACK("Back"),
     DONE("Done"),
 }
 
 /** Sources that open the sheet from Scouter's own tabs. */
 private val IN_APP_SOURCES = setOf(SheetRequest.SOURCE_SANDBOX, SheetRequest.SOURCE_SEARCH, SheetRequest.SOURCE_SPOTTED)
 
-/**
- * "Done" when Scouter's own tabs opened the sheet (it then sits in Scouter's task); "Back to chat"
- * for the pill, the share sheet and the clipboard scout, and whenever the sheet is its own task.
- */
-fun receiptExit(source: String, ownTask: Boolean): ReceiptExit =
-    if (!ownTask && source in IN_APP_SOURCES) ReceiptExit.DONE else ReceiptExit.BACK_TO_CHAT
+/** Only name the destination when the source identifies the app beneath the sheet. */
+fun receiptExit(source: String, ownTask: Boolean): ReceiptExit {
+    if (!ownTask && source in IN_APP_SOURCES) return ReceiptExit.DONE
+    return when (SpottedSource.fromRequestSource(source)) {
+        SpottedSource.X -> ReceiptExit.BACK_TO_X
+        SpottedSource.TELEGRAM -> ReceiptExit.BACK_TO_CHAT
+        else -> ReceiptExit.BACK
+    }
+}
 
 /** How concentrated the top holders are, for the bar's colour. */
 enum class Concentration { LOW, MEDIUM, HIGH }

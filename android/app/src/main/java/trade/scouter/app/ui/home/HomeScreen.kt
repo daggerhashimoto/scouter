@@ -95,7 +95,7 @@ private fun Header() {
     Column(Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 24.dp)) {
         ScouterLogo(Modifier.height(44.dp))
         Spacer(Modifier.height(8.dp))
-        Text("Check any token you see in a chat before you trade it.", style = AppType.Lede, color = TextMuted)
+        Text("Check tokens in your X feed or Telegram chats before you trade.", style = AppType.Lede, color = TextMuted)
     }
 }
 
@@ -124,8 +124,8 @@ private fun PillCard(setup: SetupState, actions: SetupActions) {
 
 private fun pillBody(setup: SetupState): String = when {
     !setup.grants.overlay -> "Needs permission to display over other apps."
-    setup.pillOn && setup.hasScanner -> "On the screen edge. It lights up when a chat names a token."
-    setup.pillOn -> "On the screen edge. Copy a CA or \$TICKER, then tap it."
+    setup.pillOn && setup.scanOn -> "The pill lights up when a post or message mentions a token."
+    setup.pillOn -> "Copy a token address or \$TICKER, then tap the pill."
     else -> "An edge tab over other apps. Tap it to scout a token."
 }
 

@@ -166,7 +166,11 @@ private fun PriceColumn(price: TokenPrice?, loading: Boolean) {
 private fun InContext(prices: PricesResponse?, onScout: (String) -> Unit) {
     var feed by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        GroupLabel("In a chat", Modifier.weight(1f), note = "Made-up messages. Tap any highlighted token.")
+        GroupLabel(
+            if (feed) "In a feed" else "In a chat",
+            Modifier.weight(1f),
+            note = if (feed) "Sample posts. Tap any highlighted token." else "Sample messages. Tap any highlighted token.",
+        )
         Segmented(
             options = listOf(false, true),
             selected = feed,

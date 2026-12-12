@@ -1,4 +1,4 @@
-// Usage: node export.cjs [banner|overlay|...]. Requires Playwright and Chromium.
+// Usage: node export.cjs [banner|scan|...]. Requires Playwright and Chromium.
 const {chromium}=require('playwright')
 const fs=require('node:fs'), path=require('node:path'), {pathToFileURL}=require('node:url')
 const d=require('./content.js')
@@ -6,17 +6,12 @@ const root=path.resolve(__dirname,'..')
 const wanted=new Set(process.argv.slice(2))
 const work=[]
 const add=(key,w,h,targets,clear=false)=>{if(!wanted.size||wanted.has(key))work.push({key,w,h,targets,clear})}
-for(const [key,shot] of Object.entries(d.shots)){
-  const targets=[]
-  for(const [build,order] of Object.entries(d.order)){
-    const i=order.indexOf(key)
-    if(i!==-1) targets.push(d.folders[build]+'/previews/'+String(i+1).padStart(2,'0')+'-'+key+'.png')
-  }
-  add(key,1080,1920,targets)
-}
-const forBoth=file=>Object.values(d.folders).map(folder=>folder+'/'+file+'.png')
-add('banner',1200,600,forBoth('banner'))
-add('icon',512,512,forBoth('icon'))
+d.order.forEach((key,i)=>{
+  const filename=String(i+1).padStart(2,'0')+'-'+key+'.png'
+  add(key,1080,1920,['01-store/previews/'+filename])
+})
+add('banner',1200,600,['01-store/banner.png'])
+add('icon',512,512,['01-store/icon.png'])
 for(const [key,[w,h]] of Object.entries(d.campaign))add(key,w,h,['04-campaign/'+key+'.png'])
 {
   const dir='03-brand'
@@ -46,7 +41,7 @@ async function run(){
     if(issues||errors.length)throw Error([key,issues,...errors].join(' '))
     const png=await page.screenshot({type:'png',omitBackground:clear})
     if(png.readUInt32BE(16)!==w||png.readUInt32BE(20)!==h||(!clear&&png[25]!==2))throw Error('PNG dimensions or opacity error for '+key)
-    if(targets[0].startsWith('0')&&/^0[12]/.test(targets[0])&&png.length>3000000)throw Error('Store image too large '+key)
+    if(targets[0].startsWith('01-store/')&&png.length>3000000)throw Error('Store image too large '+key)
     for(const out of targets){
       fs.mkdirSync(path.dirname(path.join(root,out)),{recursive:true})
       fs.writeFileSync(path.join(root,out),png)

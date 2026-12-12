@@ -1,4 +1,4 @@
-// Generate both text sheets and verify all store media, copy lengths and aspect ratios.
+// Generate the listing text and verify all store media, copy lengths and aspect ratios.
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -28,8 +28,10 @@ const checkImage=(file,w,h)=>{
   assert(png.byteLength<=3000000,file)
   return png.byteLength
 }
-for (const [build,order] of Object.entries(d.order)) {
-  const folder=d.folders[build]
+{
+  const folder='01-store'
+  const {order}=d
+  assert.deepEqual(Object.keys(d.shots).sort(),order.slice().sort())
   const dir=path.join(root,folder)
   assert(order.length>=4&&order.length<=8)
   const expected=order.map((id,i)=>String(i+1).padStart(2,'0')+'-'+id+'.png')
@@ -37,7 +39,7 @@ for (const [build,order] of Object.entries(d.order)) {
   const sizes=expected.map(name=>checkImage(folder+'/previews/'+name,1080,1920))
   checkImage(folder+'/icon.png',512,512)
   checkImage(folder+'/banner.png',1200,600)
-  const {subtitle,description,changes}=d[build]
+  const {subtitle,description,changes}=d
   assert(d.name.length<=25&&subtitle.length<=50)
   const text=[
     'App name',d.name,'','Short description',subtitle,'','Long description',

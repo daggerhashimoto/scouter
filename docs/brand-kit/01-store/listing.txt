@@ -2,21 +2,21 @@ App name
 Scouter
 
 Short description
-Check and swap Solana tokens without leaving chat
+Check Solana tokens in Telegram and your X feed
 
 Long description
-Copy a Solana token address or $TICKER, then tap the floating Scouter pill. Check the token and get a swap quote while the original chat or post stays on screen.
+Spot a ticker in your X feed or a Telegram chat? Tap the floating Scouter pill to check the token without switching apps. When several tokens appear together, pick the one you want by address.
 
-Look beyond the ticker. Compare the mint address, top pool liquidity and top ten holders’ share of supply. Scouter flags thin liquidity and possible copycats so you can review the details before deciding.
+Compare the top pool’s liquidity and the share of supply held by the ten largest wallets. Scouter flags thin liquidity and possible copycats so you can review the details before deciding.
 
-Check a Jupiter quote against CoinGecko market data. On Seeker, approve a swap in your wallet with Seed Vault. Open the transaction on Solscan or share the receipt in your chat.
+Compare a Jupiter quote with CoinGecko market data. On Seeker, approve the swap with Seed Vault, then open the transaction on Solscan or share your receipt.
 
-Try a paper trade in the Sandbox without connecting a wallet. Revisit tokens in Spotted to see how prices have moved since you checked them.
+Try a paper trade in Sandbox without a wallet. Revisit tokens in Spotted to see how prices have moved since you checked them.
 
-The floating pill needs permission to display over other apps. Scouter’s checks are indicators. They cannot guarantee a token is safe.
+You control scanning. Allow display over other apps for the pill and enable the accessibility service to detect tokens. Scouter matches text on your phone and sends matched tickers and Solana addresses for lookup. Its checks cannot guarantee a token is safe.
 
 What’s new
-Check copied tokens over a chat, review liquidity and holder concentration, and preview a Jupiter swap. Try the Sandbox without a wallet or revisit past checks in Spotted.
+Spot tokens in your X feed and Telegram chats. Compare matching addresses, check liquidity and review a Jupiter quote without switching apps.
 
 Package name
 trade.scouter.app

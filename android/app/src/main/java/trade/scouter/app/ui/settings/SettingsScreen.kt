@@ -50,7 +50,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     GlassScreen(modifier) {
-        ScreenHeader("Settings", "The pill, the scanner and what this build talks to.")
+        ScreenHeader("Settings", "Manage the pill and token detection.")
 
         GroupLabel("Pill")
         GlassPanel {
@@ -92,7 +92,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         GroupLabel("About")
         GlassPanel(padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
-            KeyValueRow("Version", BuildConfig.VERSION_NAME)
+            KeyValueRow("Version", BuildConfig.VERSION_NAME.removeSuffix("-scanner"))
             GlassDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Text("API", Modifier.padding(end = 16.dp), style = AppType.Body, color = TextMuted)

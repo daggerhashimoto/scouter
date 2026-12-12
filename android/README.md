@@ -12,18 +12,17 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools                
 ./gradlew :app:testStoreDebugUnitTest :app:testScannerDebugUnitTest \
   :app:assembleStoreDebug :app:assembleScannerDebug :app:lintStoreDebug
 
-adb install -r app/build/outputs/apk/store/debug/app-store-debug.apk      # or:
 adb install -r app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
 
-### Flavors: `store` and `scanner`
+### Android build variants
 
-Both have the applicationId `trade.scouter.app` and the same signing, so one replaces the other on the phone.
+Use `scanner` for development, screenshots and distribution. Keep `store` for testing without the accessibility service. Both use the application ID `trade.scouter.app` and the same signing key, so one replaces the other on the phone.
 
 | Flavor | What it has | Install |
 |---|---|---|
-| `store` (default) | Pill, clipboard scout, share sheet, Sandbox. **No accessibility service** in its manifest | Tap-install works with Play Protect on |
-| `scanner` | Everything in `store`, plus the Telegram/X scanner (`src/scanner/AndroidManifest.xml`) | `adb install` only: Play Protect blocks tap-installing any APK that declares an accessibility service |
+| `scanner` (default) | Pill, Telegram and X detection, clipboard scout, share sheet and Sandbox | [Install the preview with ADB](../docs/INSTALL.md) |
+| `store` (internal) | Omits the accessibility service and its controls | Install the local test APK |
 
 `BuildConfig.HAS_SCANNER` hides the scanner switch and onboarding step in `store`. `ScouterAccessibilityService` stays in `main` so shared code compiles, but only the scanner manifest declares it. The debug Lab (`src/debug`) builds in both flavors.
 
@@ -56,7 +55,7 @@ Release builds are shrunk with R8 (`proguard-rules.pro`), not debuggable, and sh
    ```
 
    Without `keystore.properties`, Gradle signs release builds with the debug key and prints a warning.
-2. **Build.** From the repo root, run `scripts/release.sh`. It builds both flavors, refuses to run without `keystore.properties` or to ship a debug-signed APK, copies `dist/scouter-<version>.apk` (store) and `dist/scouter-scanner-<version>.apk`, and prints their SHA-256 sums.
+2. **Build.** From the repo root, run `scripts/release.sh`. It builds both flavors, refuses to run without `keystore.properties` or to ship a debug-signed APK, and prints the SHA-256 sums. Distribute only `dist/scouter-scanner-<version>.apk`. Keep `dist/scouter-<version>.apk` for internal testing.
 
 The release key differs from the debug key, so uninstall a debug build before installing a release build. To decode a release stack trace, run `retrace` with `app/build/outputs/mapping/<variant>/mapping.txt` from the same build.
 

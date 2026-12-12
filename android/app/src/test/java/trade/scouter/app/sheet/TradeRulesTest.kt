@@ -169,15 +169,24 @@ class TradeRulesTest {
     }
 
     @Test
-    fun `receipt exit is Done inside Scouter and Back to chat from outside`() {
+    fun `receipt exit says Done inside Scouter and Back when the host is unknown`() {
         assertEquals(ReceiptExit.DONE, receiptExit(SheetRequest.SOURCE_SANDBOX, ownTask = false))
         assertEquals(ReceiptExit.DONE, receiptExit(SheetRequest.SOURCE_SPOTTED, ownTask = false))
         assertEquals(ReceiptExit.DONE, receiptExit(SheetRequest.SOURCE_SEARCH, ownTask = false))
-        assertEquals(ReceiptExit.BACK_TO_CHAT, receiptExit(SheetRequest.SOURCE_SHARE, ownTask = false))
-        assertEquals(ReceiptExit.BACK_TO_CHAT, receiptExit(SheetRequest.SOURCE_CLIPBOARD, ownTask = true))
-        assertEquals(ReceiptExit.BACK_TO_CHAT, receiptExit("org.telegram.messenger", ownTask = true))
+        assertEquals(ReceiptExit.BACK, receiptExit(SheetRequest.SOURCE_SHARE, ownTask = false))
+        assertEquals(ReceiptExit.BACK, receiptExit(SheetRequest.SOURCE_CLIPBOARD, ownTask = true))
+        assertEquals(ReceiptExit.BACK, receiptExit("unknown", ownTask = true))
         // The pill over the design backdrop uses a sandbox source but opens in its own task.
-        assertEquals(ReceiptExit.BACK_TO_CHAT, receiptExit(SheetRequest.SOURCE_SANDBOX, ownTask = true))
+        assertEquals(ReceiptExit.BACK, receiptExit(SheetRequest.SOURCE_SANDBOX, ownTask = true))
+    }
+
+    @Test
+    fun `receipt labels distinguish an X post from a Telegram chat`() {
+        for (ownTask in listOf(true, false)) {
+            assertEquals("Back to X", receiptExit("com.twitter.android", ownTask).label)
+            assertEquals("Back to chat", receiptExit("org.telegram.messenger", ownTask).label)
+            assertEquals("Back to chat", receiptExit("org.telegram.messenger.web", ownTask).label)
+        }
     }
 
     @Test

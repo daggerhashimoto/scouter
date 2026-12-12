@@ -16,28 +16,18 @@ function copyButton(text,label,show){
   })
   return b
 }
-function render(build){
- const d=scouter[build],folder=scouter.folders[build],scan=build==='scanner',order=scouter.order[build]
- for(const b of document.querySelectorAll('[data-build]'))b.setAttribute('aria-pressed',String(b.dataset.build===build))
- byId('subtitle').textContent=d.subtitle
- byId('buildNote').textContent=scan?'Choose this set only for the scanner APK. It shows the optional accessibility scanner finding multiple tokens in Telegram and X.':'Use this set for the default store APK. Users copy a ticker or address, then tap the floating pill to check the token.'
- byId('getAssets').href='scouter-'+build+'.zip'
- byId('getAssets').textContent=scan?'Scanner files ↓':'Standard files ↓'
- byId('getCopy').href=folder+'/listing.txt'
- for(const type of ['icon','banner']){
-   const file=folder+'/'+type+'.png'
-   byId(type).href=file
-   byId(type==='icon'?'heroIcon':'heroBanner').href=file
- }
+function renderListing(){
+ const {order}=scouter
+ byId('subtitle').textContent=scouter.subtitle
  byId('count').textContent=order.length+' images · 1080 × 1920 · PNG'
  byId('shots').innerHTML=order.map((id,i)=>{
    const n=String(i+1).padStart(2,'0')
    const label=id[0].toUpperCase()+id.slice(1)
-   return art(folder+'/previews/'+n+'-'+id+'.png',n+'  '+label,scouter.shots[id].alt)
+   return art('01-store/previews/'+n+'-'+id+'.png',n+'  '+label,scouter.shots[id].alt)
  }).join('')
  const copy=byId('copy')
  copy.replaceChildren()
- for(const [title,value] of [['Short description',d.subtitle],['Long description',d.description.join('\n\n')],['What’s new',d.changes],['Package name','trade.scouter.app']]){
+ for(const [title,value] of [['Short description',scouter.subtitle],['Long description',scouter.description.join('\n\n')],['What’s new',scouter.changes],['Package name','trade.scouter.app']]){
    const h=document.createElement('h3'),p=document.createElement('p')
    p.textContent=value
    h.textContent=title
@@ -45,8 +35,7 @@ function render(build){
    copy.append(h,p)
  }
 }
-document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>render(b.dataset.build))
-render('store')
+renderListing()
 const logos=[
  ['scouter','Primary logo'],['scouter-on-light','Logo on light',true],
  ['scouter-mark','Iris'],['scouter-mark-on-light','Iris on light',true],

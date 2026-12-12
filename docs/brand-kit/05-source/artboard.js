@@ -1,10 +1,10 @@
-// Open artboard.html#overlay at 1080 x 1920 or run export.cjs for all artwork.
+// Open artboard.html#scan at 1080 x 1920 or run export.cjs for all artwork.
 const main=document.querySelector('main')
-const key=location.hash.slice(1)||'overlay'
+const key=location.hash.slice(1)||'scan'
 const shot=scouter.shots[key]
 const image=(src,cls='')=>'<img class="'+cls+'" src="'+src+'" alt="">'
 const app=(name,cls)=>image('../03-brand/'+name+'.svg',cls)
-const phone=(name,width,top)=>'<div class="handset '+(width<700?'whole':'')+'" style="'+(width?'width:'+width+'px;top:'+top+'px':'')+'">'+image('seeker/'+name+'.png')+'</div>'
+const phone=(name,width,top)=>'<div class="handset '+(width<700?'whole':'')+'" style="'+(width?'width:'+width+'px;top:'+top+'px':'')+'">'+image('../02-seeker/'+name+'.png')+'</div>'
 
 // Several thin curves meet along the brightest edge. The spectrum runs from violet into mint.
 function light(w,h,variant=0){
@@ -27,10 +27,10 @@ if(shot){
   main.innerHTML=light(1080,1920,shot.light)+'<h1>'+shot.line1+'<span>'+shot.line2+'</span></h1>'+phone(shot.src,shot.width,shot.top)
 }else if(key==='banner'||key==='profile-header'){
   main.className='banner '+key
-  main.innerHTML=light(innerWidth,innerHeight,4)+app('scouter','name')+'<p>Trade without leaving chat.</p>'
+  main.innerHTML=light(innerWidth,innerHeight,4)+app('scouter','name')+'<p>Trade without switching apps.</p>'
 }else if(key in scouter.campaign){
   main.className='campaign '+key
-  main.innerHTML=light(innerWidth,innerHeight,2)+app('scouter','logo')+'<h1>Trade without<br><span>leaving chat.</span></h1>'+phone('x-verified')
+  main.innerHTML=light(innerWidth,innerHeight,2)+app('scouter','logo')+'<h1>Trade from<br><span>your X feed.</span></h1>'+phone('x-verified')
 }else{
   main.className='vector'
   main.innerHTML=image('../03-brand/'+key+'.svg')
