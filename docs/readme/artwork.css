@@ -31,6 +31,8 @@ p{color:#c4cfde;font-size:22px;line-height:1.32;letter-spacing:-.018em}
   box-shadow:0 0 0 2px #9ceae577,0 18px 88px #01050cdc
 }
 .floating img{position:absolute;top:-889px;left:-90px}
+#detection img{position:absolute;top:-258px}
+#detection:after{content:"";position:absolute;inset:0;border:2px solid #a5d5ed38;border-radius:inherit}
 #phone .handset{inset:0;box-shadow:inset 0 0 0 3px #212836,inset 0 0 0 5px #ffffff38}
 
 #flow{

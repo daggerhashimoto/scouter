@@ -26,10 +26,10 @@ async function render() {
     await save('architecture',1200,530,'../architecture.png')
     await save('flow',640,584,'flow-mobile.png')
     await save('architecture',640,918,'architecture-mobile.png')
-    // A 560 × 1246 viewport preserves the Seeker's native aspect ratio.
     for (const {src} of originals) {
-      if (src==='x-pill') continue // The hero already features the pill.
-      await save('phone',588,1274,src+'.png',src)
+      // Keep the post and its pill together at native resolution before the picker opens.
+      if (src==='x-pill') await save('detection',1200,460,src+'.png',src)
+      else await save('phone',588,1274,src+'.png',src)
     }
   } finally {
     await browser.close()

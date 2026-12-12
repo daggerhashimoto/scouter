@@ -33,7 +33,11 @@ These [screenshots](docs/brand-kit/02-seeker/) show **Scouter 0.5.3**. Select an
 
 ### Three tickers in one X post
 
-The [pill beside this xStocks post](docs/brand-kit/02-seeker/x-pill.png) found TSLAx, NVDAx and AAPLx. Selecting **TSLAx** revealed **$1.91M** in its top pool. Swipe to open the chart, then enter an amount to see how Jupiter’s quote compares with the CoinGecko price.
+As you scroll past this post, the Scouter pill expands automatically on the right. It shows `$TSLAx` and a **+2** badge for the other two tickers, NVDAx and AAPLx.
+
+<a href="docs/brand-kit/02-seeker/x-pill.png"><img src="docs/readme/x-pill.png" width="100%" alt="Before any tap, the Scouter pill shows $TSLAx +2 beside the TSLAx, NVDAx and AAPLx tickers in an xStocks post on X."></a>
+
+Tap the pill to see all three matches. Here, selecting **TSLAx** revealed **$1.91M** in its top pool. Swipe to open the chart, then enter an amount to compare Jupiter’s quote with the CoinGecko price.
 
 <p align="center">
   <a href="docs/brand-kit/02-seeker/x-picker.png"><img src="docs/readme/x-picker.png" width="31%" alt="Three tokens in one X post. Scouter lists TSLAx, NVDAx and AAPLx."></a>&nbsp;
