@@ -39,7 +39,7 @@ nav{margin-left:auto;color:var(--muted);gap:26px}
 .secondary{font-weight:400;color:var(--muted);font-size:14px;margin-top:23px}
 .section-title{margin:74px 0 24px;justify-content:space-between;align-items:baseline}
 .section-title span,.note,figcaption{color:var(--muted);font-size:14px}
-.previews,.logos,.colors,#art{display:grid;grid-template-columns:repeat(4,1fr);gap:24px 16px}
+.previews,.logos,.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:24px 16px}
 figure{min-width:0}
 figure img{border-radius:16px;border:1px solid var(--line);width:100%}
 figcaption{justify-content:space-between;gap:7px;margin-top:10px}
@@ -59,7 +59,33 @@ h3{margin:24px 0 9px;font-size:17px;font-weight:600}
 .colors{margin-bottom:24px}
 .colors button{text-align:left;font-size:14px;color:var(--muted)}
 .colors i{display:block;height:61px;border-radius:11px;border:1px solid #ffffff14;margin-bottom:9px}
-#art{grid-template-columns:repeat(2,1fr);align-items:start;gap:28px}
+.social .section-title{align-items:center}
+.social h3{font-size:24px;letter-spacing:-.04em;margin:0}
+.social-intro{display:grid;grid-template-columns:60% 35%;justify-content:space-between;align-items:center}
+.social-intro p{margin:8px 0 16px;font-size:15px}
+.social-intro button,.social .note a,#channel-file a{color:var(--mint);font-size:14px;font-weight:500}
+.social-intro button:hover,.social .note a:hover,#channel-file a:hover{color:white}
+.twitter-preview{position:relative}
+#switch-banner{position:absolute;bottom:5%;right:0;padding:6px 0}
+#profile-preview img{width:100%;height:auto}
+#profile-preview a{display:block;border-radius:18px;overflow:hidden}
+#profile-preview a:last-child{position:relative;width:23%;margin:-11.5% 0 0 3%;border-radius:50%;border:5px solid #080a10}
+#profile-files{border-top:1px solid var(--line)}
+#profile-files a{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);font-weight:500}
+#profile-files small{margin-left:auto;color:var(--muted);font-size:14px;font-weight:400}
+.social-intro+.section-title{margin-top:42px}
+.post-gallery,#art{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:28px}
+#posts img{aspect-ratio:16/9}
+.post-gallery figcaption,#telegram-cover figcaption{color:inherit;gap:16px}
+.post-gallery button{color:var(--muted);margin-left:auto}
+.post-gallery button:hover,.social figure a[download]{color:var(--mint)}
+.social figure a[download]:hover{color:white}
+.channel-picture{display:flex;gap:20px;align-items:center;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+#channel-preview{width:26%;max-width:110px}
+#channel-preview img{width:100%;height:auto;border-radius:50%}
+#telegram-cover img{aspect-ratio:16/9}
+#telegram-posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#telegram-posts img{aspect-ratio:1}
 #art figure:first-child{grid-row:span 2}
 #art figure:last-child{grid-column:span 2}
 footer{margin-top:70px;border-top:1px solid var(--line);padding:36px 0 52px;color:var(--muted);flex-wrap:wrap}
@@ -70,11 +96,14 @@ footer a:last-child{margin-left:auto}
  .secondary{font-size:13px}
  nav{gap:13px}
  .previews{grid-template-columns:repeat(3,1fr)}
+ .social-intro{grid-template-columns:56% 40%}
+ #telegram-posts{gap:18px}
+ #telegram-posts figcaption{gap:10px;flex-wrap:wrap;font-size:13px}
 }
 @media(max-width:790px){
- header{height:74px;justify-content:space-between}
+ header{height:auto;justify-content:space-between;flex-wrap:wrap;gap:0;padding-top:16px}
  header img{width:125px}
- nav{display:none}
+ nav{order:1;width:100%;justify-content:space-between;gap:6px;font-size:clamp(13px,3.7vw,14px);padding:16px 0}
  .hero{display:flex;flex-direction:column;margin-top:26px;align-items:stretch}
  .tools{order:-1;padding:0}
  .tools p{margin-top:15px;max-width:100%}
@@ -84,7 +113,18 @@ footer a:last-child{margin-left:auto}
  .files{margin-top:17px}
  .sample{max-width:520px;width:100%;margin:auto}
  .previews,.colors{grid-template-columns:repeat(2,1fr);gap:17px 10px}
- .logos,#art{grid-template-columns:1fr}
+ .logos,#art,.post-gallery,#telegram-posts,.social-intro{grid-template-columns:1fr}
+ .social-intro{gap:14px}
+ .social-intro p{margin-bottom:15px}
+ .social .section-title:first-child{display:flex;flex-wrap:wrap;gap:12px}
+ .social .cta{font-size:13px;padding:11px 12px}
+ .social-intro+.section-title{margin-top:34px}
+ .social h3{font-size:22px}
+ .channel-picture{padding:12px 0 18px;margin-bottom:16px}
+ #telegram-posts{gap:26px}
+ #switch-banner{bottom:0;font-size:13px}
+ #profile-preview a:last-child{border-width:3px}
+ .post-gallery figcaption{gap:12px}
  #art figure:last-child{grid-column:auto}
  .section-title{margin:45px 0 18px;display:block}
  .section-title span{display:block;margin-top:8px}

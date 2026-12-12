@@ -32,6 +32,16 @@ const checkImage=(file,w,h)=>{
   const folder='01-store'
   const {order}=d
   assert.deepEqual(Object.keys(d.shots).sort(),order.slice().sort())
+  const originals=[...order.map(id=>d.shots[id].src),'x-pill','x-picker'].map(name=>name+'.png')
+  const captures=path.join(root,'02-seeker')
+  assert.deepEqual(fs.readdirSync(captures).filter(f=>f.endsWith('.png')).sort(),originals.sort())
+  for(const name of originals){
+    const png=fs.readFileSync(path.join(captures,name))
+    assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a',name)
+    assert.equal(png.readUInt32BE(16),1200,name)
+    assert.equal(png.readUInt32BE(20),2670,name)
+  }
+  console.log('02-seeker',originals.length+' original 1200 × 2670 screenshots')
   const dir=path.join(root,folder)
   assert(order.length>=4&&order.length<=8)
   const expected=order.map((id,i)=>String(i+1).padStart(2,'0')+'-'+id+'.png')
@@ -49,4 +59,12 @@ const checkImage=(file,w,h)=>{
   console.log(folder,expected.length+' previews, largest '+Math.max(...sizes)+' bytes, opaque RGB, subtitle '+subtitle.length+'/50, name '+d.name.length+'/25')
 }
 for(const [id,[w,h]] of Object.entries(d.campaign))checkImage('04-campaign/'+id+'.png',w,h)
-console.log('Checked all store fields with published character limits and all four campaign formats.')
+for(const [channel,folder] of Object.entries(d.folders)){
+  for(const [id,{size:[w,h]}] of Object.entries(d[channel]))checkImage(folder+'/'+id+'.png',w,h)
+  console.log(folder,Object.keys(d[channel]).length+' images verified')
+}
+const captions=fs.readFileSync(path.join(root,d.folders.telegram,'captions.txt'),'utf8')
+for(const [key,asset] of Object.entries(d.telegram)){
+  if(asset.caption)assert(captions.includes(key+'.png\n'+asset.caption),'Stale caption for '+key)
+}
+console.log('Checked store fields, campaign artwork and social assets.')

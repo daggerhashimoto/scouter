@@ -28,9 +28,20 @@ if(shot){
 }else if(key==='banner'||key==='profile-header'){
   main.className='banner '+key
   main.innerHTML=light(innerWidth,innerHeight,4)+app('scouter','name')+'<p>Trade without switching apps.</p>'
-}else if(key in scouter.campaign){
+}else if(key in scouter.campaign||key==='twitter-banner'||key==='telegram-welcome'){
+  const cover=scouter.telegram[key]||{line1:'Trade from',line2:'your X feed.',src:'x-verified'}
   main.className='campaign '+key
-  main.innerHTML=light(innerWidth,innerHeight,2)+app('scouter','logo')+'<h1>Trade from<br><span>your X feed.</span></h1>'+phone('x-verified')
+  main.innerHTML=light(innerWidth,innerHeight,2)+app('scouter','logo')+
+    `<h1>${cover.line1}<br><span>${cover.line2}</span></h1>`+phone(cover.src)
+}else if(key==='twitter-profile'||key==='telegram-profile'){
+  main.className='social-profile'
+  main.innerHTML=trails(true)+app('scouter-mark','iris')
+}else if(key in scouter.twitter){
+  main.className='twitter '+key
+  main.innerHTML=twitterArtwork(key,scouter.twitter[key])
+}else if(key in scouter.telegram){
+  main.className='telegram-post '+key
+  main.innerHTML=telegramArtwork(key,scouter.telegram[key])
 }else{
   main.className='vector'
   main.innerHTML=image('../03-brand/'+key+'.svg')

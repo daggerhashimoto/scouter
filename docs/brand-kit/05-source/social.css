@@ -1,0 +1,82 @@
+.twitter{
+  background:radial-gradient(ellipse 55% 95% at 92% 48%,#10443f,transparent 90%),
+    radial-gradient(ellipse 70% 75% at 25% 115%,#2b285f,transparent),
+    linear-gradient(115deg,#080a11,#0e1a27);
+}
+.twitter .beam{overflow:visible}
+.social-profile,.twitter-banner-logo{
+  background:radial-gradient(ellipse 58% 95% at 0 0,#252856,transparent),
+    radial-gradient(ellipse 55% 95% at 100% 100%,#0c493f,transparent),
+    linear-gradient(115deg,#080a14,#0d1a25);
+  display:grid;place-content:center;justify-items:center
+}
+.social-profile .iris{width:71vw;filter:drop-shadow(0 2vw 5.75vw #04071888)}
+.social-profile .beam{inset:0 -18%;width:136%;opacity:.8;overflow:visible}
+.twitter-banner-logo .name{width:680px}
+.twitter-banner-logo p{font-size:43px;font-weight:500;letter-spacing:-.043em;color:#c9e5e6;margin-top:28px}
+
+/* Keep the link preview's headline clear of the avatar at the bottom left. */
+.twitter-banner .logo{left:404px;top:80px;width:246px}
+.twitter-banner h1{left:400px;top:170px;font-size:86px}
+.twitter-banner .handset{width:284px;top:21px;right:184px;padding:9px;border-radius:59px}
+.twitter-banner .handset:before{inset:5px;border-radius:53px}
+.twitter-banner .handset img{border-radius:47px}
+
+.twitter .logo{position:absolute;left:100px;top:148px;width:281px}
+.twitter h1{position:absolute;left:94px;top:307px;font-size:112px}
+.twitter h1 span{display:block}
+.twitter h1+p{position:absolute;left:100px;top:598px;font-size:38px;letter-spacing:-.038em;color:#cfdae7}
+.twitter .handset{width:516px;padding:15px;border-radius:88px;right:131px}
+.twitter .handset:before{inset:7px;border-radius:79px}
+.twitter .handset img{border-radius:70px}
+.twitter-scan .handset{top:61px;transform:rotate(7deg);transform-origin:50% 32%}
+.twitter-scan .beam{transform:translateY(-40px)}
+.twitter-receipt .handset{width:604px;right:90px;bottom:104px;transform:rotate(-7deg);transform-origin:50% 68%}
+.twitter-receipt .beam{transform:translateY(22px) scaleY(-1)}
+
+/* Frame the original overlays in native capture coordinates. */
+.hud{position:absolute;width:1020px;border-radius:78px;overflow:hidden;transform-origin:top left;box-shadow:0 40px 100px #0009}
+.hud img{position:absolute;left:-90px}
+.hud.verified{left:843px;top:91px;height:883px;transform:rotate(-4.5deg) scale(.46)}
+.hud.verified img{top:-889px}
+.hud.copycat{left:1015px;top:383px;height:1073px;transform:rotate(4deg) scale(.421)}
+.hud.copycat img{top:-585px}
+.twitter-copycat .beam{transform:translateY(32px)}
+
+.twitter-holders .beam{opacity:.48;transform:translateY(55px)}
+.twitter-holders small{position:absolute;left:101px;top:666px;font-size:27px;letter-spacing:-.02em;color:#9faec4}
+.share{
+  position:absolute;right:112px;top:134px;width:632px;aspect-ratio:1;
+  display:grid;place-content:center;justify-items:center;border-radius:50%;
+  background:radial-gradient(circle at 63% 14%,#143637,#0a111d 61%);
+  box-shadow:0 24px 90px #020617aa,0 0 0 1px #94fff637,0 0 0 22px #a4fef908,0 0 0 23px #89bcff24;
+  font-size:36px;letter-spacing:-.04em;color:#c9ddeb
+}
+.share:before{
+  content:"";position:absolute;inset:18px;border-radius:50%;
+  background:conic-gradient(#62ffcf,#62deff 37%,#9f91ff var(--share),#2c384b var(--share));
+  mask:radial-gradient(closest-side,transparent 74%,#000 74.5%),repeating-conic-gradient(#000 0 1.55deg,transparent 1.55deg 2.5deg);
+  mask-composite:intersect
+}
+.share strong{font-size:132px;letter-spacing:-.075em;margin:12px 0;color:#f8f8fe;font-weight:600}
+
+.telegram-welcome .logo{left:85px;top:165px;width:248px}
+.telegram-welcome h1{left:81px;top:267px;font-size:85px}
+.telegram-welcome .handset{width:390px;top:40px;right:116px}
+.telegram-post{background:linear-gradient(136deg,#070a12,#112535 64%,#08141a);text-align:center}
+.telegram-post .logo{width:273px;margin:58px auto 20px}
+.telegram-post h1{font-size:98px}
+.telegram-post h1 span{display:block}
+.telegram-post .beam{top:166px;overflow:visible}
+.telegram-post .overlay{left:258px;top:418px;transform:scale(.67)}
+.telegram-picker .overlay{height:1086px}
+.telegram-picker .overlay img{top:-788px}
+.telegram-liquidity .overlay{height:1031px;top:435px}
+.telegram-liquidity .overlay img{top:-815px}
+.telegram-spotted .hud{width:1080px;height:268px;border-radius:54px;transform:scale(.84)}
+.telegram-spotted .hud img{left:-60px}
+.telegram-spotted .bagworker{left:95px;top:460px}
+.telegram-spotted .bagworker img{top:-750px}
+.telegram-spotted .tslax{left:202px;top:752px;height:221px}
+.telegram-spotted .tslax img{top:-1299px}
+.telegram-spotted small{position:absolute;left:0;right:0;bottom:113px;color:#b3c5d6;font-size:31px}

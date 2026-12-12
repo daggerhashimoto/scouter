@@ -11,7 +11,8 @@ function copyButton(text,label,show){
       b.textContent='Copied'
       setTimeout(()=>b.textContent=label,1500)
     }catch{
-      window.getSelection().selectAllChildren(show||b)
+      if(show)window.getSelection().selectAllChildren(show)
+      else window.prompt('Copy this text',text)
     }
   })
   return b
@@ -36,6 +37,57 @@ function renderListing(){
  }
 }
 renderListing()
+function preview(file,{size:[w,h],alt}){
+  return `<a href="${file}" target="_blank"><img src="${file}" width="${w}" height="${h}" alt="${alt}"></a>`
+}
+function addPost(container,file,post){
+  container.insertAdjacentHTML('beforeend',art(file,post.label,post.alt))
+  const caption=container.lastElementChild.querySelector('figcaption')
+  const download=caption.querySelector('a')
+  download.setAttribute('aria-label','Download '+post.label+' PNG')
+  const label=post.caption?'Copy caption':'Copy alt text'
+  const copy=copyButton(post.caption||post.alt,label)
+  copy.setAttribute('aria-label',label+' for '+post.label)
+  caption.insertBefore(copy,download)
+}
+function renderTwitter(){
+  const file=id=>scouter.folders.twitter+'/'+id+'.png'
+  const ids=['twitter-banner','twitter-banner-logo','twitter-profile']
+  const toggle=byId('switch-banner')
+  function showBanner(id){
+    byId('profile-preview').innerHTML=preview(file(id),scouter.twitter[id])+
+      preview(file('twitter-profile'),scouter.twitter['twitter-profile'])
+    const next=id==='twitter-banner'?'twitter-banner-logo':'twitter-banner'
+    toggle.textContent=next==='twitter-banner'?'Preview X feed banner':'Preview logo banner'
+    toggle.onclick=()=>showBanner(next)
+  }
+  showBanner('twitter-banner')
+  byId('profile-files').innerHTML=ids.map(id=>{
+    const {label,size}=scouter.twitter[id]
+    return link(file(id),`<span>${label}</span><small>${size.join(' × ')} · PNG</small> ↓`)
+  }).join('')
+  byId('post-size').textContent=postSize.join(' × ')+' · PNG'
+  for(const [id,post] of Object.entries(scouter.twitter)){
+    if(!ids.includes(id))addPost(byId('posts'),file(id),post)
+  }
+}
+function renderTelegram(){
+  const file=id=>scouter.folders.telegram+'/'+id+'.png'
+  const picture=scouter.telegram['telegram-profile']
+  const welcome=scouter.telegram['telegram-welcome']
+  byId('channel-preview').innerHTML=preview(file('telegram-profile'),picture)
+  byId('channel-file').innerHTML=link(file('telegram-profile'),picture.size.join(' × ')+' · PNG ↓')
+  byId('telegram-cover').innerHTML=art(file('telegram-welcome'),welcome.label+' · '+welcome.size.join(' × '),welcome.alt)
+  const text=byId('welcome')
+  text.textContent=welcome.caption
+  text.after(copyButton(welcome.caption,'Copy caption',text))
+  byId('telegram-size').textContent=telegramPostSize.join(' × ')+' · PNG'
+  for(const [id,post] of Object.entries(scouter.telegram)){
+    if(post!==picture&&post!==welcome)addPost(byId('telegram-posts'),file(id),post)
+  }
+}
+renderTwitter()
+renderTelegram()
 const logos=[
  ['scouter','Primary logo'],['scouter-on-light','Logo on light',true],
  ['scouter-mark','Iris'],['scouter-mark-on-light','Iris on light',true],
