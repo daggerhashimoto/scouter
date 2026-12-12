@@ -10,6 +10,17 @@
 
 Built for the **Seeker Mobile Apps** track of the CoinGecko API × Superteam Long Tail hackathon.
 
+## Install Scouter 0.5.4
+
+| Choose one APK | How to try it |
+| --- | --- |
+| [**Full experience**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) · recommended for the demo | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic detection in X and Telegram. |
+| [**Quick install**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-0.5.4.apk) · phone only | Open the APK on your phone. Search, share text to Scouter, or copy a ticker and tap the pill. For automatic detection, upgrade to the full build. |
+
+Both support wallet signing and swaps. To test signing without spending funds, open **Home → Connect with Seeker → Sign in with Solana** and review the message in your wallet. Look for **Signed in** on Home. Live swaps require separate approval.
+
+[Release notes and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4) · [Installation and permissions](docs/INSTALL.md)
+
 ## How it works
 
 <a href="docs/how-it-works.png">
@@ -21,11 +32,11 @@ Built for the **Seeker Mobile Apps** track of the CoinGecko API × Superteam Lon
 
 ### Try it without a wallet
 
-1. [Download the v0.5.4 APK](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) and follow the [ADB install guide](docs/INSTALL.md).
+1. Install either APK above. You can skip pill setup for this exercise.
 2. Open **Sandbox → Spot the copycat**. Tap the imitation TSLAx, swipe to review the warning and choose **Open real** to compare it with the verified token.
 3. Pick an amount, wait for a quote and tap **Paper fill**. You get a simulated receipt without signing a transaction or spending funds.
 
-To try it over a live post, open **Home**, allow **Display over other apps**, enable **Scouter token scanner** in Android Accessibility and turn on the pill. The [privacy guide](docs/INSTALL.md#scanner-privacy) explains what Scouter reads and sends.
+To reproduce the demo with the full build, [enable token detection](docs/INSTALL.md#turn-on-token-detection). Open [Scouter’s launch post](https://x.com/scoutertrade/status/2131736465201598860) in the X Android app and scroll to the reply with `$TSLAx`, `$NVDAx` and `$AAPLx`. Tap the pill to see all three matches. The [privacy guide](docs/INSTALL.md#scanner-privacy) explains what Scouter reads and sends.
 
 ## On Solana Seeker
 

@@ -1,28 +1,51 @@
 # Install Scouter on Android
 
-[Download Scouter v0.5.4](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) for Solana Seeker. The signed APK includes token detection for X and Telegram.
+[Scouter 0.5.4](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4) has two signed APKs for the same Android app. Install one. Both include wallet signing, mainnet swaps, Sandbox, search, sharing and a clipboard pill.
+
+- [**Full experience**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) adds automatic detection in X and Telegram. For the demo, [install it with ADB](#install-or-update).
+- [**Quick install**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-0.5.4.apk) works without a computer. Use it if Android blocks the full APK in your browser.
+
+## Quick install on your phone
+
+1. Open `scouter-0.5.4.apk` in Chrome Downloads. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
+2. Open Scouter. You can choose **Set up later** to test the wallet or Sandbox without display or accessibility permissions.
+3. To use the floating pill, allow **Display over other apps** and start the pill. Copy a ticker or mint address, then tap the pill. Automatic detection requires the full build.
+
+On our Android 16 Seeker, Play Protect blocked the full APK during a clean Chrome install. Quick install passed the scan and opened the three-token picker from shared text. We then upgraded to the full build using the command below. Results can vary by device.
 
 ## Install or update
 
-Use a computer with Android Debug Bridge (ADB). Connect your Seeker by USB, enable USB debugging and authorize the computer on your phone. Run these commands from the folder containing the download.
+For the full experience, use a computer with [Android Debug Bridge (ADB)](https://developer.android.com/tools/releases/platform-tools). You can install directly or upgrade Quick install in place. Uninstalling first deletes local history and settings.
+
+Download `scouter-scanner-0.5.4.apk`. On macOS, run this command from the download folder to check its digest.
 
 ```sh
 shasum -a 256 scouter-scanner-0.5.4.apk
 ```
 
-Check that the SHA-256 digest matches the [v0.5.4 release](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4) before installing.
+Compare your download with the [published SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/SHA256SUMS).
 
 ```text
 80821847514036000916b8faed901dce00f943af08978f3d73aa49a09753517c  scouter-scanner-0.5.4.apk
+2135dc0c93e8cc9e3fe0186318c38665640896364cceb3e324dab123bf419fb3  scouter-0.5.4.apk
 ```
+
+Connect your Seeker by USB, enable USB debugging and authorize your computer on the phone. Run the following command.
 
 ```sh
 adb install -r scouter-scanner-0.5.4.apk
 ```
 
-Open Scouter after updating and make sure the pill is running if you use token detection. To try a paper trade without a wallet, permissions or real funds, open **Sandbox**.
+Open Scouter after updating. If you enabled USB debugging just for installation, turn it off when finished.
+
+## Try either build without spending funds
+
+- **Wallet signing** — Open **Home → Connect with Seeker → Sign in with Solana**. Review the message in your wallet. After approval, check for **Signed in** on Home. A live swap requires a separate transaction signature.
+- **Simulated swap** — Open **Sandbox → Spot the copycat**, tap the imitation TSLAx and swipe to review. Choose **Open real**, pick an amount, then tap **Paper fill**.
 
 ## Turn on token detection
+
+These steps apply to the full build. Review [what the scanner reads](#scanner-privacy) before enabling it.
 
 1. On **Home**, allow Scouter to **Display over other apps** so the floating pill can appear.
 2. From the setup card, open **Accessibility** and enable **Scouter token scanner**.
