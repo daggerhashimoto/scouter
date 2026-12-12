@@ -54,7 +54,7 @@ const scouter = {
     'twitter-holders': {
       size:postSize, label:'Top holders',
       line1:'Who holds', line2:'the supply?', sub:'We checked BAGWORKER in Telegram.',
-      alt:`Who holds the supply? In this snapshot of a BAGWORKER token found in Telegram, the ten largest holders accounted for ${topTenShare} of the supply. Data by CoinGecko API.`
+      alt:`Who holds the supply? In this snapshot of a BAGWORKER token found in Telegram, the ten largest holders accounted for ${topTenShare} of the supply. Powered by CoinGecko API https://www.coingecko.com/en/api`
     },
     'twitter-receipt': {
       size:postSize, label:'Swap receipt',
@@ -83,13 +83,13 @@ const scouter = {
       size:telegramPostSize, label:'Liquidity',
       line1:'How deep is', line2:'the pool?', src:'telegram-danger', light:4,
       alt:'How deep is the pool? Scouter flagged very thin liquidity on a BAGWORKER token with $3.2K in its top pool at capture time.',
-      caption:'Scouter flagged thin liquidity on this BAGWORKER token. Its top pool held just $3.2K when we checked. Swipe to review, then open Details to see the pool and holder concentration. Data by CoinGecko API.'
+      caption:'Scouter flagged thin liquidity on this BAGWORKER token. Its top pool held just $3.2K when we checked. Swipe to review, then open Details to see the pool and holder concentration. Powered by CoinGecko API https://www.coingecko.com/en/api'
     },
     'telegram-spotted': {
       size:telegramPostSize, label:'Spotted',
       line1:'Track tokens', line2:'in Spotted.', src:'spotted', light:6,
       alt:'Track tokens in Spotted. Two Telegram entries show the change in price since BAGWORKER and TSLAx were first checked.',
-      caption:'What happened to that token you saw in Telegram yesterday? Open Spotted to compare its price when you first checked it with its latest price. Data by CoinGecko API.'
+      caption:'What happened to that token you saw in Telegram yesterday? Open Spotted to compare its price when you first checked it with its latest price. Powered by CoinGecko API https://www.coingecko.com/en/api'
     }
   }
 }

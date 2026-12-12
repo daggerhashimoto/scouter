@@ -18,7 +18,7 @@ small "delayed" hint when `stale` is true.
 ## CoinGecko endpoint map
 
 In Analyst mode, the [market client](src/services.ts) and [wallet client](src/wallet.ts) use these
-routes under `/onchain`. Data by [CoinGecko API](https://www.coingecko.com/en/api).
+routes under `/onchain`. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 | Route | Used for |
 | --- | --- |
@@ -37,7 +37,8 @@ routes under `/onchain`. Data by [CoinGecko API](https://www.coingecko.com/en/ap
   `"analyst"`. The switch happens at runtime and needs no app change. Analyst-only sections
   (`topHolders`) are `null` in public mode; `/v1/wallet` answers `available: false`.
 - **Attribution.** Any body that contains CoinGecko data has `"attribution": "Data by CoinGecko API"`.
-  Show it in the UI wherever that data is shown.
+  Link [Powered by CoinGecko API](https://www.coingecko.com/en/api) wherever the UI shows those values.
+  Candidate liquidity on the resolve routes comes from Jupiter.
 - **Scouter verdicts are Scouter's, not CoinGecko's.** `scouterCheck` (token, resolve) and
   `fairPrice` (swap) are Scouter's checks built from CoinGecko and Jupiter inputs. Label them
   "Scouter check" / "Scouter fair-price check" (the `label` field carries the exact string).

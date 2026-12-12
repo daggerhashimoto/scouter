@@ -16,6 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.R
 import trade.scouter.app.ui.theme.HudType
@@ -55,11 +62,19 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), modifier, style = MaterialTheme.typography.labelSmall, color = TextMuted)
 }
 
+internal fun AnnotatedString.Builder.webLink(label: String, url: String) {
+    val styles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))
+    withLink(LinkAnnotation.Url(url, styles)) { append(label) }
+}
+
 /** Required on every surface that shows CoinGecko market data. */
 @Composable
 fun CoinGeckoAttribution(modifier: Modifier = Modifier, suffix: String? = null) {
     Text(
-        if (suffix == null) "Data by CoinGecko API" else "Data by CoinGecko API · $suffix",
+        buildAnnotatedString {
+            webLink("Powered by CoinGecko API", "https://www.coingecko.com/en/api")
+            if (suffix != null) append(" · $suffix")
+        },
         modifier,
         style = HudType.Caption,
         color = TextMuted,

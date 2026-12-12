@@ -96,7 +96,7 @@ The three 1200 × 1200 posts show how to compare token matches, check pool liqui
 
 ## What the captures show
 
-All nine [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts. Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The TSLAx screen shows a quote. The completed NVDAx swap is a separate user-approved transaction. The copycat in Sandbox is a planted exercise. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Data by CoinGecko API.
+All nine [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts. Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The TSLAx screen shows a quote. The completed NVDAx swap is a separate user-approved transaction. The copycat in Sandbox is a planted exercise. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Edit and reproduce
 

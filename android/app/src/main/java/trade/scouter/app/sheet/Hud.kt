@@ -577,9 +577,12 @@ fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, act
             )
         }
     }
-    if (resolve.partial) Text("Jupiter is unavailable; showing Scouter's built-in list.", style = HudType.Caption, color = TextMuted)
-    Spacer(Modifier.height(8.dp))
-    CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+    if (resolve.partial) {
+        Text("Jupiter is unavailable. Showing Scouter’s built-in list.", style = HudType.Caption, color = TextMuted)
+    } else if (resolve.candidates.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Text("Liquidity by Jupiter", Modifier.align(Alignment.CenterHorizontally), style = HudType.Caption, color = TextMuted)
+    }
 }
 
 @Composable

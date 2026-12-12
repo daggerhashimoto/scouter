@@ -12,12 +12,12 @@
 
 Choose one APK. Both support wallet signing, swaps and Sandbox.
 
-| Download | How to try Scouter 0.5.4 |
+| Download | How to try Scouter 0.5.5 |
 | --- | --- |
-| [**Quick install**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-0.5.4.apk) | Open on your phone. Search for a token or share text to Scouter. |
-| [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic detection, as shown in the demo. |
+| [**Quick install**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.5/scouter-0.5.5.apk) | Open on your phone. Search for a token or share text to Scouter. |
+| [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.5/scouter-scanner-0.5.5.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic detection, as shown in the demo. |
 
-[Install guide](docs/INSTALL.md) · [Release and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4)
+[Install guide](docs/INSTALL.md) · [Release and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.5)
 
 ## For judges
 
@@ -66,7 +66,7 @@ Scouter matches tokens on your phone. With the pill on, it sends matched tickers
 
 On Android 14 and later, detection includes [temporary X window captures](docs/INSTALL.md#optional-reading-for-open-x-posts) by default. You can turn them off separately.
 
-[Scanner privacy](docs/INSTALL.md#scanner-privacy) · [How it works](docs/how-it-works.png)
+[Privacy policy](https://scouter.trade/privacy/) · [Scanner permissions](docs/INSTALL.md#scanner-privacy) · [How it works](docs/how-it-works.png)
 
 <details>
 <summary>View the architecture diagram</summary>
@@ -114,12 +114,12 @@ Built for [Long Tail · Seeker Mobile Apps](https://superteam.fun/earn/listing/l
 | 10 | Started from Solana Mobile’s [Kotlin Compose template](https://github.com/daggerhashimoto/scouter/commit/004dccca0b37be12a1f14983019ca119e1f82088) and built the [trade sheet and Sandbox](https://github.com/daggerhashimoto/scouter/commit/a4ebbd7d2881e5670587e68ebd7ace2fcf2bbcb0). |
 | 11 | Added [Seeker identity](https://github.com/daggerhashimoto/scouter/commit/0ac65c6d612ac416188f9edac33eb32a4f4d45d3) to Home and the trade sheet. |
 | 12 | Added [open X post detection and trade confirmation checks](https://github.com/daggerhashimoto/scouter/commit/d1f40cb50232460d9e1e64bbcec084a54c8c7487). |
-| 13 | Released [Scouter 0.5.4](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4). |
+| 13 | Published both [0.5.5 APKs](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.5) with linked data credits and privacy details. |
 
 </details>
 
 ---
 
-Data by [CoinGecko API](https://www.coingecko.com/en/api) · [Jupiter](https://jup.ag/) · [Solana Mobile](https://solanamobile.com/) · [Inter](https://rsms.me/inter/)
+Powered by [CoinGecko API](https://www.coingecko.com/en/api) · [Jupiter](https://jup.ag/) · [Solana Mobile](https://solanamobile.com/) · [Inter](https://rsms.me/inter/)
 
-[Website](https://scouter.trade/) · [Brand kit](docs/brand-kit/) · [Store assets](docs/brand-kit/01-store/) · [AGPL-3.0-only](LICENSE)
+[Website](https://scouter.trade/) · [Support](https://scouter.trade/support/) · [Terms](https://scouter.trade/terms/) · [Brand kit](docs/brand-kit/) · [Store assets](docs/brand-kit/01-store/) · [AGPL-3.0-only](LICENSE)

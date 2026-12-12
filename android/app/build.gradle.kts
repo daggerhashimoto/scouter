@@ -30,14 +30,14 @@ android {
         applicationId = "trade.scouter.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.5.4"
+        versionCode = 11
+        versionName = "0.5.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
     }
 
-    // Scouter ships with token detection. Keep the service-free variant for internal testing.
+    // The phone install uses Share and paste. Only the scanner includes Accessibility.
     flavorDimensions += "distribution"
     productFlavors {
         create("store") {

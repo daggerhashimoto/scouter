@@ -515,7 +515,8 @@ internal fun Canvas.drawTicket(s: ReceiptScene) {
 
 /** A paper quote is not a completed Jupiter swap. Keep this visible even when shared without text. */
 private fun Canvas.receiptCredit(s: ReceiptScene, baseline: Float) {
-    val note = if (s.paper) "Data by CoinGecko API   ·   Quote via Jupiter" else "Data by CoinGecko API   ·   Swap via Jupiter"
+    val route = if (s.paper) "Quote via Jupiter" else "Swap via Jupiter"
+    val note = "Powered by CoinGecko API   ·   $route"
     val paint = textPaint(s.fonts.medium, 30f, s.secondary).apply { textAlign = Paint.Align.CENTER }
     drawText(note, W / 2, baseline, paint)
 }

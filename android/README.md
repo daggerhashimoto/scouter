@@ -10,19 +10,19 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"  
 export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools                    # needs platforms;android-37.0
 
 ./gradlew :app:testStoreDebugUnitTest :app:testScannerDebugUnitTest \
-  :app:assembleStoreDebug :app:assembleScannerDebug :app:lintStoreDebug
+  :app:assembleStoreDebug :app:assembleScannerDebug :app:lintStoreDebug :app:lintScannerDebug
 
 adb install -r app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
 
 ### Android build variants
 
-Use `scanner` for development, screenshots and distribution. Keep `store` for testing without the accessibility service. Both use the application ID `trade.scouter.app` and the same signing key, so one replaces the other on the phone.
+Both release APKs use the application ID `trade.scouter.app` and the same signing key. Installing one over the other keeps local data. Both support the clipboard pill, search, sharing, Sandbox, wallet signing and swaps.
 
 | Flavor | What it has | Install |
 |---|---|---|
-| `scanner` (default) | Pill, Telegram and X detection, clipboard scout, share sheet and Sandbox | [Install the preview with ADB](../docs/INSTALL.md) |
-| `store` (internal) | Omits the accessibility service and its controls | Install the local test APK |
+| `store` | Quick install without the accessibility service or its controls | [Open on your phone](../docs/INSTALL.md#quick-install-on-your-phone) |
+| `scanner` (default) | Full scanner with automatic detection in Telegram and X | [Install with ADB](../docs/INSTALL.md#install-or-update) |
 
 `BuildConfig.HAS_SCANNER` hides the scanner switch and onboarding step in `store`. `ScouterAccessibilityService` stays in `main` so shared code compiles, but only the scanner manifest declares it. The debug Lab (`src/debug`) builds in both flavors.
 
@@ -55,7 +55,8 @@ Release builds are shrunk with R8 (`proguard-rules.pro`), not debuggable, and sh
    ```
 
    Without `keystore.properties`, Gradle signs release builds with the debug key and prints a warning.
-2. **Build.** From the repo root, run `scripts/release.sh`. It builds both flavors, refuses to run without `keystore.properties` or to ship a debug-signed APK, and prints the SHA-256 sums. Distribute only `dist/scouter-scanner-<version>.apk`. Keep `dist/scouter-<version>.apk` for internal testing.
+2. **Build.** From the repo root, run `scripts/release.sh`. It requires `keystore.properties`, builds both flavors and prints the SHA-256 sums. Verify the signing certificate with `apksigner verify --print-certs` on both APKs.
+3. **Publish.** Attach `dist/scouter-<version>.apk` (Quick install), `dist/scouter-scanner-<version>.apk` (Full scanner) and `SHA256SUMS` to the same release. Update the [README](../README.md#install) and [install guide](../docs/INSTALL.md).
 
 The release key differs from the debug key, so uninstall a debug build before installing a release build. To decode a release stack trace, run `retrace` with `app/build/outputs/mapping/<variant>/mapping.txt` from the same build.
 
@@ -88,13 +89,7 @@ Use **Copy** to put the whole log on the clipboard.
 
 ### Restricted settings
 
-Android blocks the accessibility toggle, and possibly the overlay permission, for apps installed from a browser or file manager. If a grant is greyed out:
-
-1. Try to enable it once, so the "Restricted setting" dialog appears.
-2. Open **App info** (Lab button) → ⋮ menu → **Allow restricted settings**, and confirm with your PIN.
-3. Go back and enable the grant.
-
-`adb install` does not trigger this restriction. Record what the Seeker actually does in PLAN.md §7.
+Android may restrict Accessibility for apps installed from a browser or file manager. Keep Play Protect enabled. Use the [Quick install APK](../docs/INSTALL.md#quick-install-on-your-phone) for manual lookup or follow the [ADB guide](../docs/INSTALL.md#install-or-update) for the full scanner.
 
 ## Layout
 
