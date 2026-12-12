@@ -1,0 +1,115 @@
+/* Frames for GitHub's light and dark themes. Layout units are CSS pixels at 1200px. */
+main[hidden]{display:none!important}
+main:not(#phone){
+  border-radius:34px;
+  background-color:#080b11;
+  color:#f8f8fe;
+}
+h2{font-size:30px;font-weight:600;line-height:1.09;letter-spacing:-.045em}
+p{color:#c4cfde;font-size:22px;line-height:1.32;letter-spacing:-.018em}
+
+#hero{
+  background-image:radial-gradient(ellipse 44% 80% at 85% 36%,#123f40,transparent),
+    radial-gradient(ellipse 60% 57% at 27% 107%,#202145,transparent),
+    linear-gradient(150deg,#0a0d13,#080a10 47%,#101c29)
+}
+.copy{position:absolute;top:96px;left:78px}
+.copy .logo{width:206px}
+.copy h1{margin:47px 0 25px;font-size:92px;line-height:.99;letter-spacing:-.07em}
+.copy p{font-size:26px;color:#e2e8f5;letter-spacing:-.035em}
+.handset{padding:12px;border-width:2px;border-radius:75px}
+.handset:before{inset:6px;border-radius:69px}
+.handset img{border-radius:62px}
+#hero .handset{top:33px;right:117px;width:332px;transform:rotate(7deg);transform-origin:50% 30%;
+  box-shadow:0 24px 60px #000b,inset 0 0 0 3px #171c29,inset 0 0 0 6px #ffffff2b}
+#hero .handset img{border-radius:48px}
+#hero .handset{border-radius:62px}
+#hero .handset:before{border-radius:56px}
+.floating{
+  position:absolute;left:663px;top:276px;width:1020px;height:883px;overflow:hidden;
+  border-radius:78px;transform-origin:top left;transform:rotate(-3deg) scale(.36);
+  box-shadow:0 0 0 2px #9ceae577,0 18px 88px #01050cdc
+}
+.floating img{position:absolute;top:-889px;left:-90px}
+#phone .handset{inset:0;box-shadow:inset 0 0 0 3px #212836,inset 0 0 0 5px #ffffff38}
+
+#flow{
+  display:flex;text-align:center;
+  background-image:radial-gradient(ellipse 55% 140% at 2% 10%,#20193280,transparent),
+    radial-gradient(ellipse 60% 165% at 94% 13%,#103b3a78,transparent)
+}
+.rail,.wires{position:absolute;top:0;width:100%;z-index:-1}
+.rail{top:42px}
+#flow div{width:25%;padding-top:38px;--accent:#c5b5ff}
+#flow div:nth-of-type(2){--accent:#a2caff}
+#flow div:nth-of-type(3){--accent:#8ceaff}
+#flow div:nth-of-type(4){--accent:#86f6e3}
+#flow div svg,.node svg{
+  color:var(--accent,#86f6e3);fill:none;stroke:currentColor;stroke-width:2.6;
+  stroke-linejoin:round;stroke-linecap:round;width:56px
+}
+#flow div svg{
+  margin:0 auto 22px;width:88px;padding:18px;border-radius:50%;
+  background:linear-gradient(155deg,#253042,#10141d 75%);border:1px solid var(--accent)
+}
+#flow h2{font-size:28px}
+#flow p{margin-top:10px}
+
+#architecture{
+  background-image:radial-gradient(ellipse 52% 92% at 52% 11%,#102e39,transparent 93%),
+    radial-gradient(ellipse 54% 60% at 6% 96%,#18162e,transparent)
+}
+.node{
+  border-radius:27px;position:absolute;text-align:center;border:1px solid #354351;
+  background:linear-gradient(154deg,#202932e6,#0f141ce6 80%);
+  box-shadow:inset 0 1px #ffffff1a,0 12px 24px #03050c45;
+  display:flex;flex-direction:column;align-items:center;justify-content:center
+}
+.node p{margin-top:9px}
+.app{top:48px;left:43px;width:289px;height:216px}
+.app .logo{width:175px;margin-bottom:18px}
+.app h2{font-size:25px}
+.app p{margin-top:5px}
+.wallet{top:390px;left:43px;width:289px;height:105px;flex-direction:row;gap:15px;--accent:#c8b4ff;text-align:left}
+.wallet p{margin-top:3px;font-size:21px}
+.worker{
+  top:126px;left:478px;width:260px;height:278px;border-color:#589590;
+  background:linear-gradient(156deg,#1c3c41,#0c151b 85%)
+}
+.worker svg{width:68px;margin-bottom:7px}
+.worker h2{color:#9ef8e7;font-size:33px}
+.worker p{margin-top:17px}
+.service{width:267px;height:134px;left:894px;align-items:flex-start;text-align:left;padding-left:25px}
+.service p{font-size:21px;margin-top:7px}
+.market{top:37px}
+.swaps{top:198px}
+.identity{top:359px}
+.connect,.https{position:absolute;font-size:21px;font-weight:500;letter-spacing:-.025em;padding:9px 13px;border-radius:24px}
+.connect{top:307px;left:190px;transform:translateX(-50%);color:#dacaff;background:#18182a}
+.https{top:198px;left:412px;transform:translateX(-50%);color:#b6edfa;background:#142c36}
+.mobile-wires{display:none}
+
+@media(max-width:650px){
+  #flow{flex-direction:column;padding:20px 0}
+  .rail,.wires,#flow br,.worker br,.service br{display:none}
+  #flow:before{content:"";position:absolute;left:83px;top:90px;bottom:90px;width:2px;background:linear-gradient(#bdaaff,#80ffe0);z-index:-1}
+  #flow div{width:100%;height:136px;padding:0 0 0 158px;position:relative;text-align:left;display:flex;flex-direction:column;justify-content:center}
+  #flow div svg{position:absolute;left:40px;margin:0}
+  #flow h2{font-size:33px}
+  #flow p{margin-top:7px;font-size:24px}
+  .mobile-wires{display:block;position:absolute;inset:0;width:100%}
+  .app,.wallet{top:28px;height:200px}
+  .app{left:24px;width:274px}
+  .wallet{left:352px;width:264px;flex-direction:column;text-align:center;gap:5px;padding-bottom:36px}
+  .wallet p,.app p{font-size:23px}
+  .connect{top:177px;left:484px;z-index:1;white-space:nowrap;color:#d3c3ff}
+  .https{top:247px;left:160px;font-size:24px}
+  .worker{top:310px;left:24px;width:592px;height:162px;align-items:start;text-align:left;padding-left:124px}
+  .worker svg{position:absolute;left:32px;margin:0}
+  .worker p{margin-top:8px;font-size:23px;max-width:417px}
+  .service{width:465px;height:114px;left:151px}
+  .service p{font-size:23px}
+  .market{top:510px}
+  .swaps{top:643px}
+  .identity{top:776px}
+}
