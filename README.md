@@ -86,7 +86,6 @@ The Kotlin and Jetpack Compose app uses the hosted Worker by default. Provider k
 
 - [Android](android/README.md#build) · JDK 25 and Android SDK 37
 - [Worker](worker/README.md#setup) · Node.js 22 and npm 10 · [`.env.example`](.env.example)
-- [Test results and verification steps](docs/RELIABILITY.md#verification-results)
 
 <details>
 <summary>Build and test from the repository root</summary>
