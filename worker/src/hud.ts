@@ -46,7 +46,8 @@ function idOf(rel: unknown): string | null {
  * relationships.top_pools order; prefer the first pool where the token is the base.
  */
 export function pickTopPool(tokenRaw: unknown, mint: string): TopPool | null {
-  const order: string[] = ((tokenRaw as any)?.data?.relationships?.top_pools?.data ?? [])
+  const refs = (tokenRaw as any)?.data?.relationships?.top_pools?.data;
+  const order: string[] = (Array.isArray(refs) ? refs : [])
     .map((d: any) => d?.id)
     .filter((x: unknown) => typeof x === "string");
   const included: any[] = Array.isArray((tokenRaw as any)?.included) ? (tokenRaw as any).included : [];
@@ -147,7 +148,8 @@ export function parseCandles(ohlcvRaw: unknown): number[][] {
   if (!Array.isArray(list)) return [];
   return list
     .filter((r: unknown) => Array.isArray(r) && r.length >= 6)
-    .map((r: unknown[]) => r.slice(0, 6).map((x) => toNum(x) ?? 0))
+    .map((r: unknown[]) => r.slice(0, 6).map(toNum))
+    .filter((r: Array<number | null>): r is number[] => r.every((x) => x !== null && x >= 0))
     .sort((a: number[], b: number[]) => a[0] - b[0]);
 }
 

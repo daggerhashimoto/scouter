@@ -279,9 +279,9 @@ app.get("/v1/token/:mint", async (c) => {
   const metaP = getTokenMeta(ctx, route, mint);
   const holdersP = mode === "analyst" ? getTopHolders(ctx, route, mint).catch(() => null) : Promise.resolve(null);
 
-  const [tokRes, infoRes, meta, topRes, pinnedRes] = await Promise.all([tokenP, infoP, metaP, holdersP, pinnedP]);
+  // Candles depend only on the pool. A slow info, holders or metadata lookup can overlap them.
+  const [tokRes, pinnedRes] = await Promise.all([tokenP, pinnedP]);
   const tok = (tokRes.value as any)?.data?.attributes ?? {};
-  const info = (infoRes?.value as any)?.data?.attributes ?? {};
   const topPool =
     (pinnedRes ? poolFromResource((pinnedRes.value as any)?.data, mint) : null) ?? pickTopPool(tokRes.value, mint);
 
@@ -299,7 +299,8 @@ app.get("/v1/token/:mint", async (c) => {
   // (typical for SOL/USDC), fall back to simple token_price for h24 and leave the rest null.
   const priceP =
     topPool && topPool.tokenIsBase ? Promise.resolve(null) : getPrices(ctx, route, [mint]).catch(() => null);
-  const [ohlcvRes, priceRes] = await Promise.all([candlesP, priceP]);
+  const [ohlcvRes, priceRes, infoRes, meta, topRes] = await Promise.all([candlesP, priceP, infoP, metaP, holdersP]);
+  const info = (infoRes?.value as any)?.data?.attributes ?? {};
 
   const change = topPool?.tokenIsBase
     ? topPool.priceChange
@@ -420,7 +421,7 @@ app.get("/v1/wallet/:addr", async (c) => {
 
   const cacheStatus = combineStatus(...scan.statuses);
   c.header("x-scouter-cache", cacheStatus);
-  c.header("cache-control", okCacheControl);
+  c.header("cache-control", cacheStatus === "STALE" ? "no-store" : okCacheControl);
   return c.json({
     available: true,
     tokens: held.map((h) => toWalletToken(h, scan.stats?.[h.mint], images.get(h.mint) ?? null)),
@@ -444,7 +445,7 @@ app.get("/v1/identity/:addr", async (c) => {
   parseOr400(z.object({}).strict(), c.req.query());
   const r = await getWalletIdentity(cacheCtx(c), "identity", addr);
   c.header("x-scouter-cache", r.status);
-  c.header("cache-control", r.partial ? "no-store" : `private, max-age=${IDENTITY_TTL_SEC}`);
+  c.header("cache-control", r.partial || r.status === "STALE" ? "no-store" : `private, max-age=${IDENTITY_TTL_SEC}`);
   return c.json({
     hasSgt: r.value.hasSgt,
     skrDomain: r.value.skrDomain,
@@ -467,7 +468,14 @@ async function decimalsOf(ctx: CacheCtx, mint: string): Promise<number | null> {
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return Promise.race([p.catch(() => fallback), new Promise<T>((res) => setTimeout(() => res(fallback), ms))]);
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    const done = (value: T) => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+    p.then(done, () => done(fallback));
+  });
 }
 
 app.get("/v1/swap/order", async (c) => {
@@ -489,7 +497,7 @@ app.get("/v1/swap/order", async (c) => {
     3000,
     null,
   );
-  const [order, fairInputs] = await Promise.all([orderP, fairInputsP]);
+  const order = await orderP;
 
   if (order.status !== 200 || typeof order.body !== "object" || order.body === null || Array.isArray(order.body)) {
     const msg = (order.body as any)?.error ?? (order.body as any)?.message ?? `Jupiter returned ${order.status}`;
@@ -497,6 +505,7 @@ app.get("/v1/swap/order", async (c) => {
   }
   const body = order.body as Record<string, unknown>;
 
+  const fairInputs = await fairInputsP;
   let fairPrice = null;
   // Stale (stale-if-error) prices must not be compared with a live quote.
   if (fairInputs && fairInputs[0].status !== "STALE") {
@@ -515,13 +524,35 @@ app.get("/v1/swap/order", async (c) => {
   return c.json({ ...body, fairPrice });
 });
 
+/** Enforce the byte limit before buffering the request, including bodies without Content-Length. */
+async function executeText(request: Request): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const bytes = new Uint8Array(EXECUTE_MAX_BODY_BYTES);
+  let used = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (used + value.byteLength > bytes.length) {
+        void reader.cancel().catch(() => {});
+        throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Body too large");
+      }
+      bytes.set(value, used);
+      used += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return new TextDecoder().decode(bytes.subarray(0, used));
+}
+
 app.post("/v1/swap/execute", async (c) => {
   c.header("cache-control", "no-store");
   parseOr400(z.object({}).strict(), c.req.query());
   const len = Number(c.req.header("content-length") ?? "0");
   if (len > EXECUTE_MAX_BODY_BYTES) throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Body too large");
-  const text = await c.req.text();
-  if (text.length > EXECUTE_MAX_BODY_BYTES) throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Body too large");
+  const text = await executeText(c.req.raw);
   let json: unknown;
   try {
     json = JSON.parse(text);

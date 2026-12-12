@@ -77,7 +77,10 @@ export interface CacheCtx {
   waitUntil?: (p: Promise<unknown>) => void;
 }
 
-const isFresh = (s: Stored, ttlSec: number) => Date.now() - s.t < ttlSec * 1000;
+const isFresh = (s: Stored, ttlSec: number) => {
+  const age = Date.now() - s.t;
+  return age >= 0 && age < ttlSec * 1000;
+};
 
 /** Fetch-through cache. Returns the value and where it came from. */
 export async function cached<T>(
@@ -85,6 +88,7 @@ export async function cached<T>(
   key: string,
   ttlSec: number,
   load: () => Promise<T>,
+  cacheable: (value: T) => boolean = () => true,
 ): Promise<{ value: T; status: CacheStatus }> {
   if (ctx.env.SCOUTER_CACHE === "off" || ttlSec <= 0) {
     return { value: await load(), status: "BYPASS" };
@@ -101,9 +105,10 @@ export async function cached<T>(
   try {
     value = await load();
   } catch (err) {
-    if (stale) return { value: stale.v as T, status: "STALE" };
+    if (stale && isFresh(stale, keepSec(ttlSec))) return { value: stale.v as T, status: "STALE" };
     throw err;
   }
+  if (!cacheable(value)) return { value, status: "MISS" };
   const s: Stored = { v: value, t: Date.now() };
   memSet(key, s);
   const p = edgeSet(key, s, ttlSec);

@@ -314,6 +314,17 @@ describe("GET /v1/identity/:addr", () => {
     expect(await res.json()).toEqual({ hasSgt: true, skrDomain: null, partial: false, stale: false, mode: "public" });
   });
 
+  it("keeps a failed owned-domain lookup partial instead of clearing saved identity", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch(makeRpcHandler({
+      onMethod: (method) => method === "getProgramAccounts" ? json({ error: "unavailable" }, 503) : undefined,
+    }));
+    const res = await call(`/v1/identity/${SEEKER}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toMatchObject({ hasSgt: false, skrDomain: null, partial: true });
+  });
+
   it("partial RPC failure degrades gracefully without caching", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const mainPda = await mainDomainPda(SEEKER);

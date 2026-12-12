@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "scouter-api",
   "main": "src/index.ts",
+  // Keep older app builds online while they still use the original hostname.
+  "workers_dev": true,
+  "routes": [{ "pattern": "api.scouter.trade", "custom_domain": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }, // no per-request URL logs: /v1/wallet and /v1/identity paths carry addresses

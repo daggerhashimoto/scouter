@@ -108,7 +108,7 @@ const U64_MAX = 18446744073709551615n;
 export const amountSchema = z
   .string()
   .regex(/^[1-9][0-9]{0,19}$/, { message: "must be a positive integer in base units" })
-  .refine((s) => /^\d+$/.test(s) && BigInt(s) <= U64_MAX, { message: "exceeds u64" });
+  .refine((s) => /^\d{1,20}$/.test(s) && BigInt(s) <= U64_MAX, { message: "exceeds u64" });
 
 export const orderQuerySchema = z
   .object({

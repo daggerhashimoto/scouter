@@ -50,16 +50,12 @@ export function parseTokenPrices(raw: unknown, mints: string[]): Record<string, 
   const attrs = (raw as any)?.data?.attributes ?? {};
   const prices = attrs.token_prices ?? {};
   const changes = attrs.h24_price_change_percentage ?? {};
-  // Upstream may echo addresses in a different case; match case-insensitively as a fallback.
-  const lower = (o: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
-  const pl = lower(prices);
-  const cl = lower(changes);
+  // A case change in base58 identifies a different account.
   const out: Record<string, PriceEntry> = {};
   for (const m of mints) {
     out[m] = {
-      usd: toNum(prices[m] ?? pl[m.toLowerCase()]),
-      change24h: toNum(changes[m] ?? cl[m.toLowerCase()]),
+      usd: toNum(prices[m]),
+      change24h: toNum(changes[m]),
     };
   }
   return out;
@@ -166,9 +162,14 @@ export function getTopHolders(ctx: CacheCtx, route: string, mint: string) {
 
 /** Jupiter tokens/v2/search. Cached because the Jupiter key allows ~10 requests per window. */
 export function jupSearch(ctx: CacheCtx, route: string, query: string) {
-  return cached(ctx, `jup:search:${query.toLowerCase()}`, TTL.jupSearch, async () => {
+  const key = query.length >= 32 ? `mint:${query}` : `ticker:${query.toLowerCase()}`;
+  return cached(ctx, `jup:search:${key}`, TTL.jupSearch, async () => {
     const r = await jupGet(ctx.env, route, "/tokens/v2/search", { query });
-    if (r.status !== 200 || !Array.isArray(r.body)) throw new UpstreamError("jupiter", r.status, r.body);
+    if (r.status !== 200) throw new UpstreamError("jupiter", r.status, r.body);
+    if (!Array.isArray(r.body) || r.body.some((t) =>
+      typeof t?.id !== "string" || (t.symbol != null && typeof t.symbol !== "string") ||
+      (t.decimals != null && (!Number.isInteger(t.decimals) || t.decimals < 0 || t.decimals > 255))
+    )) throw new UpstreamError("jupiter", 502);
     return r.body as JupToken[];
   });
 }
@@ -187,16 +188,20 @@ export async function getTokenMeta(ctx: CacheCtx, route: string, mint: string): 
   const canon = canonicalByMint(mint);
   if (canon) return { decimals: canon.decimals, isVerified: true, symbol: canon.symbol };
   try {
-    const { value } = await cached(ctx, `jup:meta:${mint}`, TTL.tokenMeta, async () => {
-      const { value: list } = await jupSearch(ctx, route, mint);
+    const { value, status } = await cached(ctx, `jup:meta:${mint}`, TTL.tokenMeta, async () => {
+      const { value: list, status: source } = await jupSearch(ctx, route, mint);
+      if (source === "STALE") throw new UpstreamError("jupiter", 502);
       const t = list.find((x) => x.id === mint);
+      // A mint may not have been indexed yet. The shorter search TTL is enough for misses.
+      if (!t) return null;
       return {
-        decimals: typeof t?.decimals === "number" ? t.decimals : null,
-        isVerified: t ? t.isVerified === true : false,
-        symbol: t?.symbol ?? null,
+        decimals: t.decimals ?? null,
+        isVerified: t.isVerified === true,
+        symbol: t.symbol ?? null,
       } satisfies TokenMeta;
-    });
-    return value;
+    }, (meta) => meta !== null);
+    if (status === "STALE") return { decimals: null, isVerified: null, symbol: null };
+    return value ?? { decimals: null, isVerified: false, symbol: null };
   } catch {
     return { decimals: null, isVerified: null, symbol: null };
   }

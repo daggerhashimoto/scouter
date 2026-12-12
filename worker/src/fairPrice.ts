@@ -23,7 +23,7 @@ export interface FairPrice {
 
 /** Convert an integer base-unit string to a float in UI units without losing magnitude. */
 export function fromBaseUnits(amount: string, decimals: number): number {
-  if (!/^\d+$/.test(amount)) return NaN;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255 || !/^\d{1,20}$/.test(amount)) return NaN;
   const s = amount.padStart(decimals + 1, "0");
   const whole = s.slice(0, s.length - decimals);
   const frac = decimals > 0 ? s.slice(s.length - decimals) : "";
@@ -49,10 +49,11 @@ export function computeFairPrice(p: {
   if (!(p.cgInputUsd > 0) || !(p.cgOutputUsd > 0)) return null;
   const inUi = fromBaseUnits(p.inAmount, p.inDecimals);
   const outUi = fromBaseUnits(p.outAmount, p.outDecimals);
-  if (!Number.isFinite(inUi) || !Number.isFinite(outUi) || inUi <= 0) return null;
+  if (!Number.isFinite(inUi) || !Number.isFinite(outUi) || inUi <= 0 || outUi <= 0) return null;
   const vin = inUi * p.cgInputUsd;
   const vout = outUi * p.cgOutputUsd;
   const spreadBps = ((vin - vout) / vin) * 10_000;
+  if (![vin, vout, spreadBps].every((value) => Number.isFinite(value * 1e6))) return null;
   return {
     cgInputUsd: p.cgInputUsd,
     cgOutputUsd: p.cgOutputUsd,

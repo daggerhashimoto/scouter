@@ -1,6 +1,6 @@
 # Scouter Worker API (v1)
 
-Base URL: `https://scouter-api.cagindonmez.workers.dev` (deployed 2026-12-10, **analyst** mode).
+Production requests use `https://api.scouter.trade` (**analyst** mode).
 The examples below are real responses captured on 2026-12-10 from the same code running under
 `wrangler dev` in **public** mode (GeckoTerminal + live Jupiter), trimmed where marked. In analyst
 mode `topHolders` is an array instead of null.
@@ -42,12 +42,12 @@ small "delayed" hint when `stale` is true.
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `BAD_REQUEST` | Validation failed (bad mint, unknown param, bad amount, bad body). |
-| 400 | `UPSTREAM_JUPITER_REJECTED` | Jupiter answered 4xx (e.g. no route, bad amount). `error.details` holds Jupiter's JSON body. |
+| 400 | `UPSTREAM_JUPITER_REJECTED` | Jupiter rejected the request with a 4xx response other than 408 or 429. `error.details` holds the JSON body when available. |
 | 404 | `NOT_FOUND` | Unknown route, or `/v1/token/:mint` for a token CoinGecko onchain doesn't know. |
 | 413 | `PAYLOAD_TOO_LARGE` | `/v1/swap/execute` body over 8 KiB. |
 | 429 | `RATE_LIMITED` | Per-IP limit hit. Retry after 60 s. |
-| 502 | `UPSTREAM_COINGECKO` / `UPSTREAM_JUPITER` / `UPSTREAM_SOLANA` | Upstream returned 429, 403 or 5xx. Retry shortly. |
-| 502 | `UPSTREAM_TIMEOUT` | Upstream did not answer within 8 s. |
+| 502 | `UPSTREAM_COINGECKO` / `UPSTREAM_JUPITER` / `UPSTREAM_SOLANA` | A provider failed, returned unusable data, or timed out with HTTP 408. Clients may retry reads with backoff. See the execution guidance below for signed requests. |
+| 502 | `UPSTREAM_TIMEOUT` | The upstream request or body read failed. Each upstream call has an 8 s timeout. |
 | 500 | `INTERNAL` | Bug. |
 
 ### Shared types
@@ -482,11 +482,12 @@ Notes:
 - **Tokens without P&L.** CoinGecko only has P&L for tokens the wallet *swapped*. Tokens received by
   transfer (airdrops, CEX withdrawals) have all four P&L fields `null`. A brand-new wallet gives
   `tokens: []` (200, not an error).
-- **Caching.** Per address (not per `mints`): 30 s, and the response carries
-  `cache-control: private, max-age=30` (`60` in public mode). Same 15-minute stale-if-error as the other
-  routes. Cold calls take about 0.6–1 s (balances and P&L are fetched in parallel); cached ones are instant.
-  Worst case about 2 s: with `mints`, a wallet with over 100 holdings that doesn't hold the mint is
-  scanned for up to 3 pages in sequence (live: 1.9 s for a 3,153-holding exchange wallet, `truncated: true`).
+- The Worker caches balances by address and page for 30 seconds. Fresh responses carry
+  `cache-control: private, max-age=30` (`60` in public mode). Stale responses carry `no-store` so
+  callers can display the last known balances without extending their lifetime.
+- The first balances and P&L requests run concurrently. A filtered request can scan up to three
+  balance pages. The Worker skips a second optional P&L page when its eight-second timeout would
+  exceed the 25-second page budget. This leaves time for logos and delivery to the Android client.
 - **Privacy.** The address is never logged by Scouter, not echoed in the body and not put in error messages.
 - **Errors.** If the balances call fails: `502 UPSTREAM_COINGECKO` / `UPSTREAM_TIMEOUT` (hide the row). A
   failed P&L call does not fail the route (`pnlAvailable: false`).
@@ -580,8 +581,9 @@ Seeker identity for a Solana wallet: **Seeker Genesis Token** ownership (Token-2
 ```
 
 Notes:
-- **Caching.** Per address for 10 min (`cache-control: private, max-age=600`), with the same
-  15-minute stale-if-error window. Partial answers are never cached.
+- Fresh identity responses carry `cache-control: private, max-age=600`. The Worker can fall back
+  to an older result for 15 minutes after expiry. Partial and stale responses carry `no-store`.
+  A failed domain lookup returns a partial answer when the SGT check succeeds.
 - **No CoinGecko data.** This route reads Solana RPC only, so there is no `attribution` field.
 - **Privacy.** The address is never logged by Scouter, not echoed in the body and not put in error
   messages.
@@ -703,7 +705,13 @@ Jupiter 4xx shape (400; illustrative, from the test suite):
 
 ## POST /v1/swap/execute
 
-Proxies Jupiter Swap V2 `POST /swap/v2/execute`. Never cached.
+The Worker forwards the signed transaction once to Jupiter Swap V2 `POST /swap/v2/execute`.
+It does not follow redirects or cache the response. The body limit applies to bytes received,
+including streamed requests without a `Content-Length` header.
+
+**Do not automatically retry a signed submission.** A lost connection, timeout, 5xx response
+or unreadable result can leave execution uncertain. Check wallet history before starting
+another trade. The Worker does not deduplicate separate requests sent by a client.
 
 Body (`content-type: application/json`, at most 8 KiB, no other keys):
 

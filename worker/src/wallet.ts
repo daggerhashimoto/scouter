@@ -1,6 +1,6 @@
 import { cached, type CacheCtx, type CacheStatus } from "./cache";
 import { cgTtl, toNum } from "./services";
-import { cgGet } from "./upstream";
+import { cgGet, UPSTREAM_TIMEOUT_MS } from "./upstream";
 
 /**
  * Parsing for CoinGecko onchain wallet endpoints (Analyst+):
@@ -206,6 +206,8 @@ export interface WalletScan {
  * throws (→ 502); PnL failures and later-page failures degrade.
  */
 export async function scanWallet(ctx: CacheCtx, route: string, addr: string, want: Set<string> | null): Promise<WalletScan> {
+  // Reserve time for optional logos (2.5s) and delivery within the app's 30s request timeout.
+  const pageDeadline = Date.now() + 25_000;
   const pnlP = getWalletPnl(ctx, route, addr, 1).catch(() => null);
   const statuses: CacheStatus[] = [];
   const pages: BalancesPage[] = [];
@@ -240,7 +242,7 @@ export async function scanWallet(ctx: CacheCtx, route: string, addr: string, wan
     let rows = pnl1.value.rows;
     for (let page = 2; page <= MAX_PNL_PAGES && want && rows >= PNL_PER_PAGE; page++) {
       const needed = holdings.some((h) => want.has(h.mint) && !stats![h.mint]);
-      if (!needed) break;
+      if (!needed || Date.now() + UPSTREAM_TIMEOUT_MS > pageDeadline) break;
       const r = await getWalletPnl(ctx, route, addr, page).catch(() => null);
       if (!r) break;
       statuses.push(r.status);

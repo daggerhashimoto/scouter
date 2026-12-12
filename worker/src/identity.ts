@@ -64,7 +64,7 @@ async function lookupSkrDomain(
     throw e;
   });
   if (primary) return primary;
-  const owned = await getSkrDomains(rpc, owner, { abortSignal }).catch(() => []);
+  const owned = await getSkrDomains(rpc, owner, { abortSignal });
   return owned[0] ?? null;
 }
 

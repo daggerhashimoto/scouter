@@ -48,13 +48,15 @@ npm run dev:local    # wrangler dev (local; fine for public mode: GeckoTerminal 
 ```sh
 npm test             # vitest in the Workers runtime; all upstream fetches are stubbed from test/fixtures
 npm run typecheck
-../scripts/smoke.sh https://scouter-api.cagindonmez.workers.dev   # live check of every route
+../scripts/smoke.sh https://api.scouter.trade   # live check of every route
 ```
 
 Tests override `JUPITER_API_KEY` with a dummy and turn caching off (`SCOUTER_CACHE=off`), so
 `.dev.vars` never leaks into test output. Any unexpected outbound fetch fails the test.
 
 ## Deploy
+
+`wrangler.jsonc` binds `api.scouter.trade` to the production Worker. Keep `workers_dev` enabled while older app builds still use it. For a separate deployment, replace the custom domain with your own or remove the `routes` entry.
 
 ```sh
 npx wrangler deploy
