@@ -109,7 +109,7 @@ class ScouterApp : Application() {
 
     companion object {
         // Change the URI to the real domain once it hosts a Digital Asset Links file.
-        val IDENTITY = DappIdentity("Scouter", "https://github.com/kimbotai1337/scouter", "favicon.ico")
+        val IDENTITY = DappIdentity("Scouter", "https://github.com/daggerhashimoto/scouter", "favicon.ico")
         const val CHAIN = "solana:mainnet"
     }
 }

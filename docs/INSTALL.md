@@ -1,26 +1,26 @@
 # Install Scouter on Android
 
-[Download Scouter v0.5.2](https://github.com/kimbotai1337/scouter/releases/download/v0.5.2/scouter-scanner-0.5.2.apk) from the private GitHub repository. This preview includes token scanning for X and Telegram.
+[Download Scouter v0.5.4](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) for Solana Seeker. The signed APK includes token detection for X and Telegram.
 
-## Install the preview
+## Install or update
 
 Use a computer with Android Debug Bridge (ADB). Connect your Seeker by USB, enable USB debugging and authorize the computer on your phone. Run these commands from the folder containing the download.
 
 ```sh
-shasum -a 256 scouter-scanner-0.5.2.apk
+shasum -a 256 scouter-scanner-0.5.4.apk
 ```
 
-Check that the SHA-256 digest matches the [v0.5.2 release](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2) before installing.
+Check that the SHA-256 digest matches the [v0.5.4 release](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.4) before installing.
 
 ```text
-fd7ece869689deca11b9f3a47ea28498c881fe5b707b75829f3d4e6e02595a72  scouter-scanner-0.5.2.apk
+80821847514036000916b8faed901dce00f943af08978f3d73aa49a09753517c  scouter-scanner-0.5.4.apk
 ```
 
 ```sh
-adb install -r scouter-scanner-0.5.2.apk
+adb install -r scouter-scanner-0.5.4.apk
 ```
 
-Open **Sandbox** to try a paper trade without a wallet, permissions or real funds.
+Open Scouter after updating and make sure the pill is running if you use token detection. To try a paper trade without a wallet, permissions or real funds, open **Sandbox**.
 
 ## Turn on token detection
 

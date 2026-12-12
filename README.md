@@ -1,9 +1,9 @@
-<a href="https://scouter-landing.pages.dev/"><img src="docs/readme/hero.png" width="100%" alt="Scouter — Trade from your feed. The floating pill and TSLAx token check on Solana Seeker."></a>
+<a href="https://scouter.trade/"><img src="docs/readme/hero.png" width="100%" alt="Scouter — Trade from your feed. The floating pill and TSLAx token check on Solana Seeker."></a>
 
 <p align="center">
-  <a href="https://scouter-landing.pages.dev/#walkthrough"><strong>Walkthrough</strong></a> &nbsp; · &nbsp;
+  <a href="https://scouter.trade/#walkthrough"><strong>Walkthrough</strong></a> &nbsp; · &nbsp;
   <a href="docs/INSTALL.md"><strong>Install</strong></a> &nbsp; · &nbsp;
-  <a href="https://scouter-landing.pages.dev/brand/"><strong>Brand kit</strong></a>
+  <a href="https://scouter.trade/brand/"><strong>Brand kit</strong></a>
 </p>
 
 **Scouter lets you check and trade Solana tokens from your X feed or Telegram chat.** Tap the floating pill to match a ticker to its mint address, inspect liquidity and review a Jupiter quote. Close the overlay to return to the same post.
@@ -21,7 +21,7 @@ Built for the **Seeker Mobile Apps** track of the CoinGecko API × Superteam Lon
 
 ### Try it without a wallet
 
-1. [Download the v0.5.2 preview APK](https://github.com/kimbotai1337/scouter/releases/download/v0.5.2/scouter-scanner-0.5.2.apk) and follow the [ADB install guide](docs/INSTALL.md). The APK requires access to this repository.
+1. [Download the v0.5.4 APK](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.4/scouter-scanner-0.5.4.apk) and follow the [ADB install guide](docs/INSTALL.md).
 2. Open **Sandbox → Spot the copycat**. Tap the imitation TSLAx, swipe to review the warning and choose **Open real** to compare it with the verified token.
 3. Pick an amount, wait for a quote and tap **Paper fill**. You get a simulated receipt without signing a transaction or spending funds.
 
@@ -117,7 +117,7 @@ The Worker uses CoinGecko’s Analyst API when configured and the public GeckoTe
 
 ## Build from source
 
-Scouter started from Solana Mobile’s [`kotlin-compose-minimal` template](https://github.com/kimbotai1337/scouter/commit/004dccca0b37be12a1f14983019ca119e1f82088). The Android build requires JDK 25 and Android SDK 37. It connects to the deployed Worker by default. Run each command from the repository root.
+Scouter started from Solana Mobile’s [`kotlin-compose-minimal` template](https://github.com/daggerhashimoto/scouter/commit/004dccca0b37be12a1f14983019ca119e1f82088). The Android build requires JDK 25 and Android SDK 37. It connects to the deployed Worker by default. Run each command from the repository root.
 
 ```sh
 # Build the Android debug APK and run its unit tests
