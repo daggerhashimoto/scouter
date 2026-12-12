@@ -74,7 +74,7 @@ class PillService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_tab_spotted)
+            .setSmallIcon(R.drawable.ic_scouter_notification)
             .setContentTitle("Scouter pill is on")
             .setContentIntent(open)
             .addAction(0, "Stop", stop)

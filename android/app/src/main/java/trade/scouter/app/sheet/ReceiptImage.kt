@@ -17,6 +17,7 @@ import coil3.toBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import trade.scouter.app.BuildConfig
+import trade.scouter.app.R
 import trade.scouter.app.swap.SwapReceipt
 import java.io.File
 
@@ -65,7 +66,10 @@ object ReceiptImage {
 
     fun render(context: Context, receipt: SwapReceipt, snapshot: ReceiptSnapshot?, logo: Bitmap?, style: ReceiptStyle): Bitmap {
         val bitmap = createBitmap(WIDTH, HEIGHT)
-        val scene = ReceiptScene(receiptCopy(receipt), snapshot?.takeIf { it.receiptId == receipt.id }, logo, ReceiptFonts(context))
+        val scene = ReceiptScene(
+            receiptCopy(receipt), snapshot?.takeIf { it.receiptId == receipt.id }, logo, ReceiptFonts(context),
+            wordmark = checkNotNull(context.getDrawable(R.drawable.scouter_lockup)),
+        )
         val canvas = Canvas(bitmap)
         when (style) {
             ReceiptStyle.HERO -> canvas.drawHeroCard(scene)

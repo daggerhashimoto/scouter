@@ -79,9 +79,6 @@ object HudType {
 
 /** The in-app tabs: the same Inter scale as [HudType], with a few larger steps. Every style is tabular. */
 object AppType {
-    /** "Scouter" on Home. */
-    val Wordmark = inter(38f, 42f, FontWeight.SemiBold, -1.2f).copy(fontFeatureSettings = "tnum")
-
     /** Tab titles: Sandbox, Spotted, Settings. */
     val ScreenTitle = inter(30f, 36f, FontWeight.SemiBold, -0.8f).copy(fontFeatureSettings = "tnum")
 

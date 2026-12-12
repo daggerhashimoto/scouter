@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.withSave
 import trade.scouter.app.ui.components.BadgeKind
@@ -29,6 +30,7 @@ internal class ReceiptScene(
     val snapshot: ReceiptSnapshot?,
     val logo: Bitmap?,
     val fonts: ReceiptFonts,
+    val wordmark: Drawable,
 ) {
     val paper = copy.paper
     val accent: Color = if (paper) Violet else Mint
@@ -266,7 +268,7 @@ internal fun Canvas.drawHeroCard(s: ReceiptScene) {
     aurora(W * 0.10f, H * 1.02f, W * 0.8f, H * 0.32f, s.accent, 0.06f)
 
     // Header: wordmark and the status banner.
-    wordmark(64f, 108f, 40f, s.accent, s.fonts, s.primary)
+    wordmark(s.wordmark, 64f, 94f)
     statusPill(s, W - 60f, 94f, 60f)
 
     val card = RectF(44f, 168f, W - 44f, 1196f)
@@ -439,7 +441,7 @@ internal fun Canvas.drawTicket(s: ReceiptScene) {
     }
 
     // Header.
-    wordmark(left, 104f, 38f, s.accent, s.fonts, s.primary)
+    wordmark(s.wordmark, left, 90f)
     statusPill(s, right, 90f, 58f)
 
     // Editorial type.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scouter iris and wordmark from docs/brand-kit/03-brand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="28.8" android:translateY="28.8"
+        android:scaleX="0.504" android:scaleY="0.504">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M2 56C9 30 27 12 55 12H99C91 24 83 31 67 31H53C36 31 23 46 15 67Z" />
+        <group android:pivotX="50" android:pivotY="50" android:rotation="180">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M2 56C9 30 27 12 55 12H99C91 24 83 31 67 31H53C36 31 23 46 15 67Z" />
+        </group>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M38,50a12,12 0,1 0,24 0a12,12 0,1 0,-24 0Z" />
+    </group>
+</vector>

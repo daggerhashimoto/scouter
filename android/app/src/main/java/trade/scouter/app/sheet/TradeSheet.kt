@@ -95,6 +95,7 @@ import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.HoldToConfirm
 import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.QuietAction
+import trade.scouter.app.ui.components.ScouterLogo
 import trade.scouter.app.ui.components.Segmented
 import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.StatusBadge
@@ -183,7 +184,7 @@ fun TradeSheetContent(
         Column(dragHandle.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape))
             Spacer(Modifier.height(10.dp))
-            Text("Scouter", style = HudType.Caption, color = TextMuted)
+            ScouterLogo(Modifier.height(16.dp))
         }
         TradeSheetBody(request, intel, list, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
     }

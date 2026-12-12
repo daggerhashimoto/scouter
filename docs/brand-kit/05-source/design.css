@@ -1,0 +1,45 @@
+@font-face{font-family:Inter;src:url(fonts/inter_semibold.woff2);font-weight:600}
+@font-face{font-family:Inter;src:url(fonts/medium.woff2);font-weight:500}
+@font-face{font-family:Inter;src:url(fonts/inter_regular.woff2);font-weight:400}
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+main{position:relative;isolation:isolate;overflow:hidden;font-family:Inter,sans-serif;color:#f9fbff;line-height:1.035;width:100%;height:100%}
+img{display:block}
+h1{font-size:99px;font-weight:600;letter-spacing:-.063em}
+h1 span{color:#8ef5cf}
+main.preview{background:radial-gradient(ellipse 100% 57% at 48% 49%,#122635 0%,#0c1623 47%,#080b14 75%,#06080e 100%);text-align:center}
+.preview h1{position:absolute;left:0;right:0;top:92px}
+.preview h1 span{display:block}
+.preview h1 span,.campaign h1 span{background:linear-gradient(101deg,#d2c4ff 9%,#abe6f8 47%,#7bffce 87%);background-clip:text;color:transparent}
+.beam{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.handset{position:absolute;box-sizing:content-box;padding:18px;border:3px solid #d8e0fccc;
+border-radius:122px;background:linear-gradient(124deg,#4d5566,#fff 7%,#79838d 12%,#2e3441 17%,#38445a 29%,#97c1d5 33%,#212739 42%,#0b1017 58%,#636f8b 75%,#e6edfb 88%,#212a39);box-shadow:0 30px 90px #000d,0 0 20px #070e14aa,inset 0 0 0 4px #171c29,inset 0 0 0 8px #ffffff26}
+.handset:before{content:'';z-index:0;position:absolute;inset:9px;background:#030509;border-radius:111px;box-shadow:0 0 0 2px #010103}
+.handset img{position:relative;width:100%;height:auto;border-radius:100px;background:#050505}
+.handset:after{content:'';width:3.9%;aspect-ratio:1;position:absolute;border-radius:50%;top:2.2%;left:50%;transform:translateX(-50%);background:radial-gradient(circle at 60% 34%,#324560,#0d111c 20%,#020207 53%);box-shadow:0 0 0 3px #151724}
+.preview .handset{left:50%;transform:translateX(-50%)}
+.preview .whole{border-radius:93px}
+.preview .whole:before{border-radius:81px}
+.preview .whole img{border-radius:72px}
+main.banner,main.campaign{background:radial-gradient(ellipse 61% 137% at 81% 54%,#0b3832a6 0%,#0b1d23b0 45%,transparent 83%),linear-gradient(127deg,#060810,#101727 52%,#08131a)}
+.banner .name,.banner p,.campaign .logo,.campaign h1{position:absolute}
+.banner .name{left:253px;top:134px;width:745px}
+.banner p{left:0;top:326px;width:100%;text-align:center;font-size:46px;font-weight:500;letter-spacing:-.043em;color:#c5e4e1}
+.banner.profile-header .name{left:446px;top:100px;width:680px}
+.banner.profile-header p{left:36px;top:269px;font-size:40px}
+.campaign .handset{transform:rotate(7deg);width:402px;top:37px;right:89px;border-radius:75px;padding:12px}
+.campaign .handset:before{inset:6px;border-radius:67px}
+.campaign .handset img{border-radius:60px}
+.campaign .logo{left:71px;top:139px;width:218px}
+.campaign h1{left:68px;top:233px;font-size:78px}
+.square-feature.campaign h1{width:100%;top:150px;left:0;text-align:center;font-size:94px}
+.square-feature.campaign .logo{left:468px;top:65px;width:264px}
+.square-feature.campaign .handset{transform:translateX(-50%);top:398px;left:50%;width:560px;right:auto;border-radius:81px;padding:15px}
+.square-feature.campaign .handset img{border-radius:62px}
+.square-feature.campaign .handset:before{inset:7px;border-radius:72px}
+.presentation .logo{left:126px;top:254px;width:339px}
+.presentation h1{left:119px;top:410px;font-size:123px}
+.presentation .handset{top:64px;right:154px;width:675px;border-radius:96px;padding:18px}
+.presentation .handset:before{inset:9px;border-radius:85px}
+.presentation .handset img{border-radius:75px}
+main.vector img{width:100%;height:100%;object-fit:contain}

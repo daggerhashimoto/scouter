@@ -1,4 +1,9 @@
-# Scouter
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand-kit/03-brand/scouter.svg">
+    <img src="docs/brand-kit/03-brand/scouter-on-light.svg" alt="Scouter" width="242">
+  </picture>
+</h1>
 
 **Check any Solana token you see in a chat, and trade it without leaving the chat.**
 
@@ -6,7 +11,7 @@ Native Android app for the Solana Seeker. A floating pill picks up tokens in Tel
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Apps track. Mainnet only.
 
-[Download APK (v0.5.2)](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2) · [Demo video](#demo-video) · [Install & privacy guide](docs/INSTALL.md) · [API contract](worker/API.md)
+[Download APK (v0.5.2)](https://github.com/kimbotai1337/scouter/releases/tag/v0.5.2) · [Demo video](#demo-video) · [Install & privacy guide](docs/INSTALL.md) · [API contract](worker/API.md) · [Brand kit and dApp Store assets](docs/brand-kit/)
 
 <table>
   <tr>
@@ -31,17 +36,17 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Seeker Mobile Ap
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/receipt.jpg" width="240" alt="Receipt of a real swap: 0.00347891 SOL received for 1.0364 JUP, landed on Solana, View on Solscan, Share and Back to chat"></td>
-    <td align="center"><img src="docs/screenshots/share-card.jpg" width="240" alt="Share card for the same swap: SWAPPED ON SOLANA, sold 1.0363 JUP for 0.003478 SOL, the weekly JUP chart with the fill marked, fill price, time, route and transaction"></td>
+    <td align="center"><img src="docs/screenshots/seeker/x-paper-fill.webp" width="240" alt="Simulated TSLAx fill on a Solana Seeker, clearly marked Paper fill"></td>
     <td align="center"><img src="docs/screenshots/spotted.jpg" width="240" alt="Spotted tab: tokens checked from Telegram, X and the clipboard, each with its price then and now and the change since it was spotted"></td>
   </tr>
   <tr>
     <td align="center"><sub>7. Real mainnet swap landed on Solana, with Back to chat</sub></td>
-    <td align="center"><sub>8. Share posts this receipt card straight back into the chat</sub></td>
+    <td align="center"><sub>8. Preview the same flow with a simulated TSLAx paper fill</sub></td>
     <td align="center"><sub>9. Spotted: everything you checked and how it has moved since</sub></td>
   </tr>
 </table>
 
-<sub>Taken on a Solana Seeker over live Telegram and X. The swap is a real mainnet fill; the share card is posted straight back into the chat.</sub>
+<sub>Taken on a Solana Seeker over live Telegram and X. The JUP receipt shows a real mainnet swap. The TSLAx paper fill moved no funds.</sub>
 
 ## How it works
 

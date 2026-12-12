@@ -1,5 +1,6 @@
 package trade.scouter.app.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,11 +14,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import trade.scouter.app.R
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.TextMuted
 
 val CardShape = RoundedCornerShape(18.dp)
+
+@Composable
+fun ScouterLogo(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.scouter_lockup), stringResource(R.string.app_name), modifier)
+}
 
 /** A neutral glass card (the Lab's sections); the tabs use [GlassPanel]. */
 @Composable

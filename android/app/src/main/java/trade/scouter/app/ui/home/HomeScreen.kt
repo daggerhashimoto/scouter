@@ -43,6 +43,7 @@ import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GlassSwitch
 import trade.scouter.app.ui.components.PillMark
 import trade.scouter.app.ui.components.PrimaryCta
+import trade.scouter.app.ui.components.ScouterLogo
 import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.TagBadge
 import trade.scouter.app.ui.components.glassInset
@@ -92,7 +93,7 @@ fun HomeScreen(
 @Composable
 private fun Header() {
     Column(Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 24.dp)) {
-        Text("Scouter", style = AppType.Wordmark, color = TextPrimary)
+        ScouterLogo(Modifier.height(44.dp))
         Spacer(Modifier.height(8.dp))
         Text("Check any token you see in a chat before you trade it.", style = AppType.Lede, color = TextMuted)
     }

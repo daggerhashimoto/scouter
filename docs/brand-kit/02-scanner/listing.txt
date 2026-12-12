@@ -1,0 +1,22 @@
+App name
+Scouter
+
+Short description
+Check Solana tokens as you scroll Telegram and X
+
+Long description
+Enable Scouter’s optional Android accessibility scanner to spot tickers and Solana addresses as you scroll Telegram and X. Tap the floating pill to compare matches without leaving the post.
+
+Look beyond the ticker. Compare the mint address, top pool liquidity and top ten holders’ share of supply. Scouter flags thin liquidity and possible copycats so you can review the details before deciding.
+
+Check a Jupiter quote against CoinGecko market data. On Seeker, approve a swap in your wallet with Seed Vault. Open the transaction on Solscan or share the receipt in your chat.
+
+Try a paper trade in the Sandbox without connecting a wallet. Revisit tokens in Spotted to see how prices have moved since you checked them.
+
+The floating pill needs permission to display over other apps. The optional scanner matches text on your phone and sends matched tickers and Solana addresses for lookup. Scouter’s checks cannot guarantee a token is safe.
+
+What’s new
+Spot tickers and Solana addresses in Telegram and X with the optional scanner. Compare matching tokens, review risk indicators and request a Jupiter quote from the same screen.
+
+Package name
+trade.scouter.app

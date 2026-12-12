@@ -15,6 +15,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import androidx.annotation.FontRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -161,24 +162,14 @@ internal fun Canvas.glassCard(rect: RectF, radius: Float, accent: Color, glow: F
 
 // --- Brand, chips and logo ---
 
-/** The Scouter mark (a scope: ring, centre dot, four ticks) and the wordmark. Returns its right edge. */
-internal fun Canvas.wordmark(x: Float, baseline: Float, size: Float, accent: Color, fonts: ReceiptFonts, text: Int): Float {
-    val paint = textPaint(fonts.semibold, size, text, tracking = -0.02f)
-    val r = size * 0.36f
-    val cx = x + r
-    val cy = baseline - paint.capHeight / 2
-    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = size * 0.075f; color = accent.argb(); strokeCap = Paint.Cap.ROUND }
-    drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb(0.5f); maskFilter = BlurMaskFilter(r * 0.9f, BlurMaskFilter.Blur.OUTER) })
-    drawCircle(cx, cy, r, stroke)
-    drawCircle(cx, cy, size * 0.08f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent.argb() })
-    val t = r * 0.42f
-    drawLine(cx, cy - r - t * 0.3f, cx, cy - r + t, stroke)
-    drawLine(cx, cy + r - t, cx, cy + r + t * 0.3f, stroke)
-    drawLine(cx - r - t * 0.3f, cy, cx - r + t, cy, stroke)
-    drawLine(cx + r - t, cy, cx + r + t * 0.3f, cy, stroke)
-    val tx = cx + r + size * 0.42f
-    drawText("Scouter", tx, baseline, paint)
-    return tx + paint.measureText("Scouter")
+/** Match the app header on both 1080 px share layouts. */
+internal fun Canvas.wordmark(logo: Drawable, x: Float, centerY: Float) {
+    val height = 46
+    val width = height * logo.intrinsicWidth / logo.intrinsicHeight
+    val left = x.toInt()
+    val top = centerY.toInt() - height / 2
+    logo.setBounds(left, top, left + width, top + height)
+    logo.draw(this)
 }
 
 internal enum class Glyph { NONE, CHECK, WARN, DOT, RISE, FALL }
