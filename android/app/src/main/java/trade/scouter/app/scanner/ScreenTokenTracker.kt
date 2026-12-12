@@ -3,6 +3,37 @@ package trade.scouter.app.scanner
 /** A match and the on-screen position (`getBoundsInScreen`) of the node it came from. */
 data class PlacedToken(val top: Int, val left: Int, val detected: Detected)
 
+/** Matches for one tree walk. No node or surrounding text survives the scan. */
+internal class ScreenMatches(private val pkg: String) {
+    val visible = ArrayList<PlacedToken>()
+    var hasPostMatch = false
+        private set
+    private var detailDepth: Int? = null
+
+    fun visit(depth: Int, viewId: String?, shown: Boolean) {
+        if (pkg != "com.twitter.android") return
+        detailDepth?.let { if (depth <= it) detailDepth = null }
+        if (shown && viewId?.substringAfter(":id/") == "PostDetail") detailDepth = depth
+    }
+
+    // X exposes PostDetail > scrolling container > post body. Replies are nested in rows.
+    fun isPostRow(depth: Int): Boolean = detailDepth == depth - 2
+
+    fun add(depth: Int, top: Int, left: Int, token: Detected) {
+        visible += PlacedToken(top, left, token)
+        if (isPostRow(depth)) hasPostMatch = true
+    }
+
+    fun applyPostRead(read: XPostReads.Read) {
+        // Wait for the main post before alerting on any matches in replies.
+        val tags = read.tags ?: return visible.clear()
+        if (tags.isEmpty()) return
+        val area = read.region
+        hasPostMatch = true
+        tags.forEach { visible += PlacedToken(area.top + area.screenTop, area.left + area.screenLeft, it) }
+    }
+}
+
 /** What the active window means for the published [ScreenTokens]. */
 enum class ActiveWindow {
     /** A watched app (Telegram, X): scan it. */
@@ -32,6 +63,7 @@ class ScreenTokenTracker(
     /** The last snapshot returned (what the hub holds). */
     var current: ScreenTokens = ScreenTokens.EMPTY
         private set
+    private var showingXPost = false
 
     fun classify(activePackage: String?): ActiveWindow = when {
         activePackage == null -> ActiveWindow.HOLD
@@ -42,20 +74,27 @@ class ScreenTokenTracker(
     }
 
     /**
-     * The new snapshot after a scan of [sourcePackage], or null when the token list (and source)
-     * did not change, so nothing should be published. No tokens on screen gives [ScreenTokens.EMPTY].
+     * A post can open inside the same X window with exactly the same tokens as the feed.
+     * Resurface the matches on entry, then suppress duplicate scans as usual.
      */
-    fun onScan(sourcePackage: String, found: List<PlacedToken>, atMillis: Long): ScreenTokens? {
+    fun onScan(
+        sourcePackage: String,
+        found: List<PlacedToken>,
+        atMillis: Long,
+        inXPost: Boolean = false,
+    ): ScreenTokens? {
         val tokens = order(found)
         if (tokens.isEmpty()) return clear()
-        if (tokens == current.tokens && sourcePackage == current.sourcePackage) return null
-        val before = current.tokens.mapTo(HashSet()) { it.key }
-        return ScreenTokens(sourcePackage, tokens, tokens.filter { it.key !in before }, atMillis)
-            .also { current = it }
+        val enteringPost = inXPost && !showingXPost
+        showingXPost = inXPost
+        if (!enteringPost && tokens == current.tokens && sourcePackage == current.sourcePackage) return null
+        val before = if (enteringPost) emptySet() else current.tokens.mapTo(HashSet()) { it.key }
+        return ScreenTokens(sourcePackage, tokens, tokens.filter { it.key !in before }, atMillis).also { current = it }
     }
 
     /** [ScreenTokens.EMPTY] when there was something to clear, else null. */
     fun clear(): ScreenTokens? {
+        showingXPost = false
         if (current == ScreenTokens.EMPTY) return null
         current = ScreenTokens.EMPTY
         return ScreenTokens.EMPTY

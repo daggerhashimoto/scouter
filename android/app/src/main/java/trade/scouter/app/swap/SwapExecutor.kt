@@ -23,12 +23,26 @@ data class SwapTicket(
     val order: SwapOrder,
     /** When [SwapExecutor.prepare] fetched [order] with the wallet as taker; null for display quotes. */
     val preparedAtMillis: Long? = null,
+    /** Wallet that requested this executable order. Never copied into a receipt. */
+    val preparedFor: String? = null,
+    /** MAX comes from a specific wallet balance, even before requesting an executable order. */
+    val maxWallet: String? = null,
 ) {
     val inAmount: BigInteger? get() = order.inAmount?.toBigIntegerOrNull()
     val outAmount: BigInteger? get() = order.outAmount?.toBigIntegerOrNull()
 
     /** Least the swap may return after slippage. */
     val minOutAmount: BigInteger? get() = order.otherAmountThreshold?.toBigIntegerOrNull()
+
+    /** A quote must describe the exact input we asked for before we display or prepare it. */
+    fun matchesOrder(amount: BigInteger): Boolean {
+        val outputUnits = outAmount ?: return false
+        return (order.errorCode == null || order.errorCodeInt == 0) &&
+            order.inputMint == input.mint && order.outputMint == output.mint &&
+            amount.signum() > 0 && amount.bitLength() <= 64 && inAmount == amount &&
+            outputUnits.signum() > 0 && outputUnits.bitLength() <= 64 &&
+            (order.otherAmountThreshold == null || minOutAmount?.let { it.signum() >= 0 && it <= outputUnits } == true)
+    }
 }
 
 /** A filled swap, simulated ([paper]) or landed on chain ([signature] set). Amounts are base units. */

@@ -1,51 +1,92 @@
 package trade.scouter.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import trade.scouter.app.lab.LabLog
+import java.io.IOException
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+private val SCAN_ENABLED = booleanPreferencesKey("scan_enabled")
+private val READ_X_POSTS = booleanPreferencesKey("read_x_posts")
+
+/** Only initialize the child on activation. Never overwrite a saved choice on re-enable. */
+internal fun MutablePreferences.applyScannerDefaults() {
+    if (this[SCAN_ENABLED] != false && this[READ_X_POSTS] == null) this[READ_X_POSTS] = true
+}
+
+/** Keep collectors alive across transient disk failures. Never assume permission to scan on error. */
+internal fun <T> Flow<T>.retrySettingsReads(fallback: T): Flow<T> = retryWhen { error, attempt ->
+    if (error !is IOException) return@retryWhen false
+    if (attempt == 0L) emit(fallback)
+    delay(1_000L shl attempt.coerceAtMost(5).toInt())
+    true
+}
 
 /** User settings persisted with DataStore Preferences. */
 class SettingsStore(context: Context) {
     private val store = context.settingsDataStore
+    private val data = store.data.retrySettingsReads(preferencesOf(SCAN_ENABLED to false))
 
-    /** Whether the accessibility service matches tokens on screen. On by default once the service is enabled. */
-    val scanEnabled: Flow<Boolean> = store.data.map { it[SCAN_ENABLED] ?: true }
-
-    suspend fun setScanEnabled(enabled: Boolean) {
-        store.edit { it[SCAN_ENABLED] = enabled }
+    private suspend fun editFlags(update: (MutablePreferences) -> Unit) {
+        try {
+            store.edit { update(it) }
+        } catch (e: IOException) {
+            LabLog.error("Save preference", e)
+        }
     }
 
+    private suspend fun setFlag(key: Preferences.Key<Boolean>, value: Boolean) = editFlags { it[key] = value }
+
+    /** Whether the accessibility service matches tokens on screen. On by default once the service is enabled. */
+    val scanEnabled: Flow<Boolean> = data.map { it[SCAN_ENABLED] ?: true }
+
+    suspend fun setScanEnabled(enabled: Boolean) = editFlags {
+        it[SCAN_ENABLED] = enabled
+        it.applyScannerDefaults()
+    }
+
+    suspend fun onScannerGranted() = editFlags { it.applyScannerDefaults() }
+
+    /** An app update alone must not start capturing windows for existing installations. */
+    val readXPosts: Flow<Boolean> = data.map { it[READ_X_POSTS] ?: false }
+
+    suspend fun setReadXPosts(enabled: Boolean) = setFlag(READ_X_POSTS, enabled)
+
     /** Whether the user wants the edge pill. Restored on app start when the overlay grant is present. */
-    val pillEnabled: Flow<Boolean> = store.data.map { it[PILL_ENABLED] ?: false }
+    val pillEnabled: Flow<Boolean> = data.map { it[PILL_ENABLED] ?: false }
 
     suspend fun setPillEnabled(enabled: Boolean) {
-        store.edit { it[PILL_ENABLED] = enabled }
+        setFlag(PILL_ENABLED, enabled)
     }
 
     /** The Home setup card was hidden by the user. */
-    val onboardingDismissed: Flow<Boolean> = store.data.map { it[ONBOARDING_DISMISSED] ?: false }
+    val onboardingDismissed: Flow<Boolean> = data.map { it[ONBOARDING_DISMISSED] ?: false }
 
     suspend fun setOnboardingDismissed() {
-        store.edit { it[ONBOARDING_DISMISSED] = true }
+        setFlag(ONBOARDING_DISMISSED, true)
     }
 
     /** Last connected wallet address, for the Home chip; null after disconnect. */
-    val walletAddress: Flow<String?> = store.data.map { it[WALLET_ADDRESS] }
+    val walletAddress: Flow<String?> = data.map { it[WALLET_ADDRESS] }
 
     /** Whether [walletAddress] completed Sign In With Solana. */
-    val signedIn: Flow<Boolean> = store.data.map { it[SIGNED_IN] ?: false }
+    val signedIn: Flow<Boolean> = data.map { it[SIGNED_IN] ?: false }
 
     /** Cached Seeker Genesis Token check for [walletAddress]; false until verified. */
-    val walletHasSgt: Flow<Boolean> = store.data.map { it[WALLET_HAS_SGT] ?: false }
+    val walletHasSgt: Flow<Boolean> = data.map { it[WALLET_HAS_SGT] ?: false }
 
     /** Cached primary `.skr` domain for [walletAddress], or null when absent/unknown. */
-    val walletSkrDomain: Flow<String?> = store.data.map { it[WALLET_SKR_DOMAIN] }
+    val walletSkrDomain: Flow<String?> = data.map { it[WALLET_SKR_DOMAIN] }
 
     /** Records a connected wallet. A different address than before resets [signedIn] and identity. */
     suspend fun setWallet(address: String) {
@@ -96,7 +137,6 @@ class SettingsStore(context: Context) {
     }
 
     private companion object {
-        val SCAN_ENABLED = booleanPreferencesKey("scan_enabled")
         val PILL_ENABLED = booleanPreferencesKey("pill_enabled")
         val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
         val WALLET_ADDRESS = stringPreferencesKey("wallet_address")

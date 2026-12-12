@@ -40,14 +40,19 @@ object TokenExtractor {
 
     /** Every match with its range in [text] (cashtag ranges include the `$`), in order, not deduped. */
     fun find(text: CharSequence): List<TokenMatch> {
-        val cashtags = cashtag.findAll(text).map { TokenMatch(it.range, Detected.Cashtag(it.groupValues[1])) }
+        val hasTag = text.length >= 3 && '$' in text
+        if (!hasTag && text.length < 32) return emptyList()
+        val cashtags = if (!hasTag) emptySequence() else cashtag.findAll(text)
+            .map { TokenMatch(it.range, Detected.Cashtag(it.groupValues[1])) }
+        if (text.length < 32) return cashtags.toList()
         val mints = mint.findAll(text)
             .filter { isAddress(it.value) }
             .map { TokenMatch(it.range, Detected.Mint(it.value)) }
+        if (!hasTag) return mints.toList()
         return (cashtags + mints).sortedBy { it.range.first }.toList()
     }
 
     /** True when [candidate] is base58 for exactly 32 bytes. */
     fun isAddress(candidate: String): Boolean =
-        runCatching { Base58.decode(candidate) }.getOrNull()?.size == 32
+        candidate.length in 32..44 && runCatching { Base58.decode(candidate) }.getOrNull()?.size == 32
 }

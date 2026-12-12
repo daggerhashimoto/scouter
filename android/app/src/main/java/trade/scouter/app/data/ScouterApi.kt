@@ -19,6 +19,8 @@ import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import okhttp3.RequestBody
+import okio.BufferedSink
 import trade.scouter.app.BuildConfig
 import java.math.BigInteger
 
@@ -30,6 +32,25 @@ val ScouterJson = Json {
 }
 
 fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
+    engine {
+        config {
+            addInterceptor { chain ->
+                val request = chain.request()
+                val body = request.body
+                if (request.method != "POST" || body == null || !request.url.encodedPath.endsWith("/swap/execute")) {
+                    return@addInterceptor chain.proceed(request)
+                }
+                // OkHttp can replay an ordinary buffered POST after e.g. HTTP 408.
+                val signed = object : RequestBody() {
+                    override fun isOneShot() = true
+                    override fun contentType() = body.contentType()
+                    override fun contentLength() = body.contentLength()
+                    override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+                }
+                chain.proceed(request.newBuilder().post(signed).build())
+            }
+        }
+    }
     expectSuccess = true // non-2xx throws ResponseException; its message carries status and body
     install(ContentNegotiation) { json(ScouterJson) }
     install(HttpTimeout) {

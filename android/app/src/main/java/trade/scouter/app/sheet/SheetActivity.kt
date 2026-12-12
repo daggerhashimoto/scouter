@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -52,23 +53,22 @@ open class SheetActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val presentation = SheetPresentation.from(intent)
         viewModel.present(presentation.hud) // no-op on recreation: the ViewModel keeps the current mode
+        val request = SheetRequest.from(intent) {
+            savedInstanceState == null && scouterApp.consumeClipboardScout()
+        }
         if (savedInstanceState == null) {
-            // Only a fresh launch may consume the pill's clipboard arm; a recreated sheet keeps its ViewModel.
-            val request = SheetRequest.from(intent, scouterApp::consumeClipboardScout)
             LabLog.log(
                 "Sheet opened: ${javaClass.simpleName} task=$taskId root=$isTaskRoot source=${request.source} " +
                     "token=${request.token?.key ?: "none"} readClipboard=${request.readClipboard}",
             )
-            viewModel.start(request)
-        } else {
-            viewModel.start(SheetRequest.from(intent)) // no-op unless the process was recreated
         }
+        viewModel.start(request) // no-op on recreation unless the process was lost
         // While a fill is in flight (the Seed Vault prompt may stop this sheet), the pill stays away.
         lifecycleScope.launch {
             viewModel.swap.map { it.filling }.distinctUntilChanged().collect(::holdPillForWallet)
         }
         // Where the receipt's primary button goes: decided by how this sheet was opened, not by later searches.
-        val exit = receiptExit(SheetRequest.from(intent).source, ownTask = isTaskRoot)
+        val exit = receiptExit(request.source, ownTask = isTaskRoot)
         val app = scouterApp
         val vm = viewModel
         val intelActions = IntelActions(
@@ -146,9 +146,12 @@ open class SheetActivity : ComponentActivity() {
         if (isTaskRoot) finishAndRemoveTask() else finish()
     }
 
+    private var shareJob: Job? = null
+
     /** Renders the receipt image off the main thread, then opens the share sheet with it. */
     private fun shareReceipt(receipt: SwapReceipt) {
-        lifecycleScope.launch {
+        if (shareJob?.isActive == true) return
+        shareJob = lifecycleScope.launch {
             try {
                 val snapshot = viewModel.swap.value.receiptSnapshot?.takeIf { it.receiptId == receipt.id }
                 val context = this@SheetActivity
@@ -156,6 +159,7 @@ open class SheetActivity : ComponentActivity() {
                     val logo = ReceiptImage.loadLogo(context, snapshot?.logoUrl) // at most 1.5 s; null draws the monogram
                     ReceiptImage.uri(context, ReceiptImage.write(context, receipt, snapshot, logo))
                 }
+                if (isFinishing || viewModel.swap.value.receipt?.id != receipt.id) return@launch
                 LabLog.log("Receipt image ready (paper=${receipt.paper} style=${ReceiptImage.style(context)} snapshot=${snapshot != null})")
                 startActivity(ReceiptImage.shareIntent(uri, receiptShareText(receipt)))
             } catch (e: CancellationException) {
@@ -201,6 +205,7 @@ open class SheetActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         scouterApp.overlay.onSheetShown()
+        viewModel.refreshBalanceIfNeeded()
     }
 
     override fun onStop() {

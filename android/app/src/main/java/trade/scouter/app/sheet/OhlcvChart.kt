@@ -45,6 +45,9 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
     }
     val first = candles.first().open
     val last = candles.last().close
+    // The reveal redraws every frame. The series and its bounds do not change during it.
+    val range = remember(candles) { chartRange(candles) }
+    val maxVolume = remember(candles) { candles.maxOf { it.volume }.takeIf { it > 0 } ?: 1.0 }
     // Draws in once per series (a new timeframe replays it): candles rise from their mid-body left to right.
     val reducedMotion = rememberReducedMotion()
     val reveal = remember(candles.first().time, candles.size) { Animatable(if (reducedMotion) 1f else 0f) }
@@ -70,13 +73,12 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             drawLine(grid, Offset(gx, priceTop), Offset(gx, priceTop + priceHeight), strokeWidth = 0.75.dp.toPx())
         }
 
-        var (lo, hi) = chartRange(candles)
+        var (lo, hi) = range
         if (hi <= lo) { // flat: pad so the line sits mid-chart
             val pad = if (hi == 0.0) 1.0 else hi * 0.01
             hi += pad
             lo -= pad
         }
-        val maxVolume = candles.maxOf { it.volume }.takeIf { it > 0 } ?: 1.0
 
         val slot = size.width / max(candles.size, MIN_SLOTS)
         val body = (slot * 0.62f).coerceAtLeast(1f)

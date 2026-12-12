@@ -23,6 +23,7 @@ import trade.scouter.app.lab.LabLog
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.wallet.logWalletFailure
 import trade.scouter.app.wallet.walletMessage
+import java.io.IOException
 
 data class WalletUiState(
     val address: String? = null,
@@ -66,7 +67,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Mirror a live authorization into DataStore. The flow starts at null before restore()
         // finishes, so a null here never clears anything; only restore() and disconnect() do.
         seekerConnect.authorization
-            .onEach { auth -> auth?.accounts?.firstOrNull()?.address?.let { settings.setWallet(it) } }
+            .onEach { auth ->
+                val address = auth?.accounts?.firstOrNull()?.address ?: return@onEach
+                try {
+                    settings.setWallet(address)
+                } catch (_: IOException) {
+                    activity.update { it.copy(message = "Couldn’t save the wallet on this device.") }
+                }
+            }
             .launchIn(viewModelScope)
         // Fetch Seeker Genesis Token + `.skr` domain whenever a wallet is connected; failures stay silent.
         viewModelScope.launch {
@@ -88,6 +96,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun refreshIdentity(address: String) {
         try {
             val id = app.walletIdentity.get(address)
+            if (id.stale) return // keep the last confirmed identity
             settings.setWalletIdentity(address, id.hasSgt, id.skrDomain, id.partial)
             // Log status only: never log the wallet address or resolved .skr domain.
             LabLog.log("Wallet identity: sgt=${id.hasSgt} hasSkr=${id.skrDomain != null} partial=${id.partial}")
@@ -129,6 +138,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun perform(action: suspend () -> String?) {
+        if (activity.value.isLoading) return
         activity.update { it.copy(isLoading = true, message = null) }
         try {
             val message = action()

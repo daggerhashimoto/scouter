@@ -1,0 +1,3 @@
+<resources>
+    <bool name="supports_x_window_capture">false</bool>
+</resources>

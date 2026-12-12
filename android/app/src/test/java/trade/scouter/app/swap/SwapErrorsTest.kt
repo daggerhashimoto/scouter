@@ -1,19 +1,32 @@
 package trade.scouter.app.swap
 
 import com.solanamobile.seekerconnect.SeekerConnectException
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import trade.scouter.app.data.SwapOrder
 import trade.scouter.app.data.WorkerException
 import java.io.IOException
 
 class SwapErrorsTest {
 
     @Test
-    fun `order error codes 1 to 3 mean check wallet`() {
-        listOf(1, 2, 3).forEach { assertEquals(SwapProblem.CHECK_WALLET, SwapErrors.forOrderError(it)) }
-        assertEquals(SwapProblem.RETRY, SwapErrors.forOrderError(null))
-        assertEquals(SwapProblem.RETRY, SwapErrors.forOrderError(99))
+    fun `order errors depend on the router and never guess a wallet problem`() {
+        fun problem(router: String?, code: Int) =
+            SwapErrors.forOrderError(SwapOrder(router = router, errorCode = JsonPrimitive(code)))
+        for (router in listOf("metis", "dflow", "okx")) {
+            assertEquals(SwapProblem.INSUFFICIENT_FUNDS, problem(router, 1))
+            assertEquals(SwapProblem.SOL_FOR_FEES, problem(router, 2))
+            assertEquals(SwapProblem.GASLESS_MINIMUM, problem(router, 3))
+        }
+        assertEquals(SwapProblem.INSUFFICIENT_FUNDS, problem("JupiterZ", 1))
+        assertEquals(SwapProblem.MISSING_TOKEN_ACCOUNT, problem("jupiterz", 2))
+        assertEquals(SwapProblem.RETRY, problem("jupiterz", 3))
+        assertEquals(SwapProblem.RETRY, problem("metis", 99))
+        assertEquals(SwapProblem.RETRY, problem("other", 2))
+        assertEquals(SwapProblem.RETRY, problem(null, 2))
+        assertEquals(SwapProblem.RETRY, SwapErrors.forOrderError(SwapOrder()))
     }
 
     @Test
@@ -58,8 +71,8 @@ class SwapErrorsTest {
     }
 
     @Test
-    fun `four distinct user messages`() {
-        // retry, price moved, quote expired, check wallet
-        assertEquals(4, SwapProblem.entries.map { it.message }.toSet().size)
+    fun `each outcome has a distinct user message`() {
+        assertEquals(SwapProblem.entries.size, SwapProblem.entries.map { it.message }.toSet().size)
+        assertEquals("Swap status unknown. Check your wallet history before starting another swap.", SwapProblem.UNKNOWN_RESULT.message)
     }
 }

@@ -13,6 +13,7 @@ kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 ktor = "3.6.2"
 lifecycle = "2.11.0"
+mlkitText = "16.0.1"
 multimult = "0.2.6"
 seekerConnect = "0.2.0"
 
@@ -41,6 +42,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 multimult = { group = "io.github.funkatronics", name = "multimult", version.ref = "multimult" }
 seeker-connect = { group = "com.solanamobile", name = "seeker-connect", version.ref = "seekerConnect" }
 seeker-connect-compose = { group = "com.solanamobile", name = "seeker-connect-compose", version.ref = "seekerConnect" }

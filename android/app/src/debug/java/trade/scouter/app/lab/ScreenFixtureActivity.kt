@@ -34,7 +34,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
  * `adb shell am start -n trade.scouter.app/.lab.ScreenFixtureActivity --es screen home-setup`
  *
  * Screens: `home-setup`, `home-first-run` (no grants), `home-connected`, `home-signed-in`, `spotted-empty`, `spotted-history`, `settings-scanner`.
- * Trade sheet ([SheetFixtures]): `receipt-paper`, `receipt-onchain`, `hold` (completion only logs), `insufficient`,
+ * Trade sheet ([SheetFixtures]): `receipt-paper`, `receipt-onchain`, `confirm-swap`, `confirm-risk` (no wallet calls),
+ * `hold` (completion only logs), `insufficient`,
  * `holders`, and the share images `receipt-image-paper`, `receipt-image-onchain` (`--es style B` for the ticket),
  * `receipt-image-batch` (every case, A and B, to `cache/receipt-fixtures/`). Fixtures lock to portrait.
  */
@@ -67,8 +68,12 @@ class ScreenFixtureActivity : ComponentActivity() {
                     when (screen) {
                         "spotted-empty" -> SpottedBody(emptyList(), SpottedPrices(), 0, {}, {}, modifier, onOpenSandbox = {})
                         "spotted-history" -> Box(modifier) { SpottedPreview() }
-                        "settings-scanner" -> SettingsScreen(
-                            SetupState(hasScanner = true, grants = Grants(overlay = true, notifications = true), pillRunning = true),
+                        "settings-scanner", "settings-scanner-on" -> SettingsScreen(
+                            SetupState(
+                                hasScanner = true,
+                                grants = Grants(overlay = true, notifications = true, scanner = screen == "settings-scanner-on"),
+                                pillRunning = true,
+                            ),
                             SetupActions(),
                             onOpenLab = {},
                             modifier = modifier,

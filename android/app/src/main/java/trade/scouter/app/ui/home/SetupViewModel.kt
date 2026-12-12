@@ -27,8 +27,9 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val persisted = combine(settings.pillEnabled, settings.scanEnabled, settings.onboardingDismissed, ::Triple)
 
     val state: StateFlow<SetupState> =
-        combine(grants, app.overlay.running, persisted) { grants, running, (pillEnabled, scanEnabled, dismissed) ->
-            SetupState(BuildConfig.HAS_SCANNER, grants, pillEnabled, running, scanEnabled, dismissed)
+        combine(grants, app.overlay.running, persisted, settings.readXPosts) { grants, running, prefs, readXPosts ->
+            val (pillEnabled, scanEnabled, dismissed) = prefs
+            SetupState(BuildConfig.HAS_SCANNER, grants, pillEnabled, running, scanEnabled, dismissed, readXPosts)
         }.onEach {
             // Once everything is set up the card is gone for good, even if the pill is stopped later.
             if (it.setupDone && !it.onboardingDismissed) dismissOnboarding()
@@ -36,12 +37,14 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope,
             SharingStarted.Eagerly,
             // Hidden until DataStore answers, so a dismissed card never flashes on launch.
-            SetupState(BuildConfig.HAS_SCANNER, grants.value, onboardingDismissed = true),
+            SetupState(BuildConfig.HAS_SCANNER, grants.value, scanEnabled = false, onboardingDismissed = true),
         )
 
     /** Re-reads grants and restarts the pill if it was left on. Call while the activity is visible. */
     fun refresh() {
+        val hadScanner = grants.value.scanner
         grants.value = readGrants()
+        if (!hadScanner && grants.value.scanner) app.scope.launch { settings.onScannerGranted() }
         viewModelScope.launch {
             val current = SetupState(
                 hasScanner = BuildConfig.HAS_SCANNER,
@@ -60,6 +63,10 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setScanEnabled(on: Boolean) {
         app.scope.launch { settings.setScanEnabled(on) }
+    }
+
+    fun setReadXPosts(on: Boolean) {
+        app.scope.launch { settings.setReadXPosts(on) }
     }
 
     fun dismissOnboarding() {

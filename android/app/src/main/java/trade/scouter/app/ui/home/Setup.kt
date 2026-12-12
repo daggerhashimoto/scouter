@@ -21,12 +21,16 @@ data class SetupState(
     /** The persisted scanner switch (scanner flavor); it only matters while [Grants.scanner] is on. */
     val scanEnabled: Boolean = true,
     val onboardingDismissed: Boolean = false,
+    val readXPosts: Boolean = true,
 ) {
     /** Toggles show what is running, never a wish that a missing grant blocks. */
     val pillOn: Boolean get() = pillRunning
 
     /** The scanner switch is on only when Android has the service enabled too. */
     val scanOn: Boolean get() = hasScanner && grants.scanner && scanEnabled
+
+    /** Pausing detection also pauses X reading without erasing the user's preference. */
+    val xPostsOn: Boolean get() = scanOn && readXPosts
 
     val setupDone: Boolean
         get() = grants.overlay && (!hasScanner || grants.scanner) && pillOn

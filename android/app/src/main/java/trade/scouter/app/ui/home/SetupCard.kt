@@ -1,5 +1,6 @@
 package trade.scouter.app.ui.home
 
+import android.os.Build
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -59,15 +60,19 @@ class SetupActions(
     val onOpenAppInfo: () -> Unit = {},
     val onPillChange: (Boolean) -> Unit = {},
     val onScanChange: (Boolean) -> Unit = {},
+    val onReadXPostsChange: (Boolean) -> Unit = {},
     val onDismiss: () -> Unit = {},
 )
 
 /** Android blocks these grants for apps installed from a download until the user unlocks them in App info. */
 const val RESTRICTED_HELP = "Says \"App was denied access\"? Open App info, tap ⋮ (top right), choose Allow restricted settings, then tap Allow again."
 
-const val SCANNER_PRIVACY_NOTE = "Reads Telegram and X only. While the pill is on, the \$TICKERs and Solana addresses it finds " +
-    "(wallet addresses too) are sent to Scouter's server to be looked up. Screen text is never stored or uploaded. " +
-    "Fields you are typing in are skipped."
+val SCANNER_PRIVACY_NOTE = buildString {
+    append("Scouter sends matched tickers and Solana addresses from X and Telegram to its server. It skips text fields.")
+    if (Build.VERSION.SDK_INT >= 34) {
+        append(" By default, it reads open X posts using temporary screenshots on this phone. You can turn this off in Settings.")
+    }
+}
 
 /** Turning the pill on without the overlay grant takes the user to the grant instead of doing nothing. */
 fun SetupActions.requestPill(state: SetupState, on: Boolean) {

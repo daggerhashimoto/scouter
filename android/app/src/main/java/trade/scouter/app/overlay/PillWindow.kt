@@ -26,6 +26,7 @@ internal class PillWindow(
     initialY: Int,
     private val onMoved: (y: Int) -> Unit,
     private val onTap: () -> Unit,
+    private val onWindowLost: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     private val windowManager = host.getSystemService(WindowManager::class.java)
@@ -88,7 +89,13 @@ internal class PillWindow(
                     if (!dragging && abs(dy) > touchSlop) dragging = true
                     if (dragging) {
                         params.y = (downY + dy).toInt().coerceAtLeast(0)
-                        windowManager.updateViewLayout(view, params)
+                        if (!view.isAttachedToWindow) return true
+                        try {
+                            windowManager.updateViewLayout(view, params)
+                        } catch (_: RuntimeException) {
+                            // Permission or the host window can disappear in the middle of a drag.
+                            onWindowLost()
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP -> if (dragging) onMoved(params.y) else v.performClick()

@@ -32,7 +32,7 @@ class WalletBagCache(
 
     /** When a real swap landed, for [swapFloorMillis] after it; null otherwise. */
     val swappedAtMillis: Long?
-        get() = swappedAt?.takeIf { now() - it < swapFloorMillis }
+        get() = swappedAt?.takeIf { now() - it in 0 until swapFloorMillis }
 
     /** Starts the whole-wallet fetch for [wallet] unless a fresh one is cached or in flight. */
     fun prefetch(wallet: String) {
@@ -44,11 +44,22 @@ class WalletBagCache(
      * current after a swap is returned as is; the caller polls with [refresh] between attempts.
      */
     suspend fun bag(wallet: String, mint: String): WalletBag? {
-        val answer = whole(wallet).await()
+        val source = whole(wallet)
+        val answer = source.answer.await()
         val wanted = bagMints(mint)
         val response = if (needsMintsFallback(answer, wanted)) fetch(wallet, wanted) else answer
-        return walletBag(wallet, mint, response)
+        return walletBag(wallet, mint, response)?.copy(fetchedAtMillis = source.fetchedAt)
     }
+
+    /** A sheet can outlive its cached balance, including when another sheet has since refreshed it. */
+    fun needsRefresh(bag: WalletBag): Boolean {
+        val cached = freshEntry(bag.wallet) ?: return true
+        return bag.stale || bag.fetchedAtMillis != cached.fetchedAt || !bagIsCurrent(bag, swappedAtMillis)
+    }
+
+    /** A long-lived sheet can outlast the cached response. Check again when MAX is tapped. */
+    suspend fun bagForMax(wallet: String, mint: String): WalletBag? =
+        bag(wallet, mint)?.takeIf { !it.stale && bagIsCurrent(it, swappedAtMillis) }
 
     /** Drops the cached answer, so the next [bag] fetches again. */
     fun refresh() {
@@ -61,14 +72,18 @@ class WalletBagCache(
         entry = null
     }
 
-    private fun whole(wallet: String): Deferred<WalletResponse> {
-        val cached = entry
-        if (cached != null && cached.wallet == wallet && now() - cached.fetchedAt < ttlMillis) return cached.answer
+    private fun freshEntry(wallet: String): Entry? =
+        entry?.takeIf { it.wallet == wallet && now() - it.fetchedAt in 0 until ttlMillis }
+
+    private fun whole(wallet: String): Entry {
+        freshEntry(wallet)?.let { return it }
         // In the app scope: a sheet closing mid-fetch doesn't waste it, and the next sheet shares it.
         lateinit var created: Entry
         val answer = scope.async(start = CoroutineStart.LAZY) {
             try {
-                fetch(wallet, emptyList())
+                val response = fetch(wallet, emptyList())
+                if (response.stale && entry === created) entry = null
+                response
             } catch (e: Throwable) {
                 if (entry === created) entry = null // never cache a failure
                 throw e
@@ -77,7 +92,7 @@ class WalletBagCache(
         created = Entry(wallet, now(), answer)
         entry = created
         answer.start()
-        return answer
+        return created
     }
 
     companion object {

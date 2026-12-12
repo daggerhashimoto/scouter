@@ -44,7 +44,7 @@ class ResolveCache(
     /** The fresh answer for [token], or null. Never fetches. */
     fun cached(token: Detected): ResolveResponse? {
         val e = entries[token.key] ?: return null
-        if (now() - e.at >= ttlMillis) {
+        if (now() - e.at !in 0 until ttlMillis) {
             entries.remove(token.key)
             return null
         }
@@ -71,12 +71,14 @@ class ResolveCache(
         var fetched: Map<String, ResolveResponse> = emptyMap()
         mutex.withLock {
             inFlight?.join() // a batch a cancelled caller left running; its answers land in the cache
-            val missing = unseen(tokens)
-            if (missing.isNotEmpty()) {
+            if (tokens.any { cached(it) == null }) {
                 lastBatchAt?.let { last ->
-                    val wait = last + minGapMillis - now()
-                    if (wait > 0) delay(wait)
+                    val elapsed = now() - last
+                    if (elapsed in 0 until minGapMillis) delay(minGapMillis - elapsed)
                 }
+                // A single-token sheet can populate the cache during the rate-limit wait.
+                val missing = unseen(tokens)
+                if (missing.isEmpty()) return@withLock
                 lastBatchAt = now()
                 val batch = scope.async { runBatch(missing) }
                 inFlight = batch
@@ -102,6 +104,11 @@ class ResolveCache(
         }
         val out = HashMap<String, ResolveResponse>()
         tokens.zip(items).forEach { (token, item) ->
+            val matches = when (token) {
+                is Detected.Cashtag -> item.q.removePrefix("$").equals(token.symbol, ignoreCase = true)
+                is Detected.Mint -> item.q == token.address
+            }
+            if (!matches) return@forEach
             val r = item.result ?: return@forEach
             out[token.key] = r
             put(token, r)

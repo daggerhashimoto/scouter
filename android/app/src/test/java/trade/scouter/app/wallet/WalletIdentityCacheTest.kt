@@ -38,6 +38,19 @@ class WalletIdentityCacheTest {
     }
 
     @Test
+    fun `a stale identity or a clock rollback forces a new lookup`() = runTest {
+        var now = 100L
+        var calls = 0
+        val cache = WalletIdentityCache(cacheScope(), {
+            WalletIdentityResponse(hasSgt = false, stale = ++calls == 1)
+        }, { now })
+        repeat(2) { cache.get("a") }
+        now--
+        cache.get("a")
+        assertEquals(3, calls)
+    }
+
+    @Test
     fun `different wallet replaces cache and clear forces refetch`() = runTest {
         var calls = 0
         val cache = WalletIdentityCache(

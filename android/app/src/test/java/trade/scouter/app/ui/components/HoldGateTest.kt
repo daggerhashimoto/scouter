@@ -40,6 +40,18 @@ class HoldGateTest {
     }
 
     @Test
+    fun `cancellation never completes on a late frame and a new hold starts from zero`() {
+        val gate = HoldGate()
+        gate.press(0)
+        gate.update(1199)
+        assertEquals(HoldEvent.RESET, gate.release(null))
+        assertEquals(HoldEvent.NONE, gate.update(1500))
+        gate.press(2000)
+        assertEquals(0f, gate.progress(2000))
+        assertEquals(HoldEvent.COMPLETE, gate.update(3200))
+    }
+
+    @Test
     fun `a tap never completes`() {
         val gate = HoldGate()
         gate.press(0)

@@ -208,6 +208,7 @@ class WalletBagTest {
     @Test
     fun `MAX amounts follow the side and pay asset`() {
         val loaded = checkNotNull(walletBag(WALLET, JUP, fixture("wallet_jup_sol.json")))
+        assertNull(maxSpend(WALLET, loaded.copy(stale = true), Side.BUY, jup, QuoteAsset.SOL))
         assertEquals(BigInteger.valueOf(1_008_536_793), maxSpend(WALLET, loaded, Side.BUY, jup, QuoteAsset.SOL))
         assertNull(maxSpend(WALLET, loaded, Side.BUY, jup, QuoteAsset.USDC)) // no USDC held
         assertEquals(BigInteger.valueOf(201_464_325_257_765), maxSpend(WALLET, loaded, Side.SELL, jup, QuoteAsset.USDC))

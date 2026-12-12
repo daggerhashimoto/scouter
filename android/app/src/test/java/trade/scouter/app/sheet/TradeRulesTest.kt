@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import trade.scouter.app.data.TopHolder
+import trade.scouter.app.data.WalletResponse
 import trade.scouter.app.data.WalletToken
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.QuoteAsset
@@ -106,6 +107,72 @@ class TradeRulesTest {
     fun `a buy within the spendable balance is fine`() {
         // 0.05 SOL - 0.01 reserve = 40,000,000 lamports spendable
         assertNull(shortfall(bag(sol = 0.05), 40_000_000))
+    }
+
+    @Test
+    fun `a preset covered by SOL may request a wallet quote even if it would use part of the MAX reserve`() {
+        val holdings = bag(sol = 0.015)
+        assertNull(shortfall(holdings, 7_142_857))
+        assertEquals(BigInteger.valueOf(5_000_000), maxSpend(WALLET, holdings, Side.BUY, bonk, QuoteAsset.SOL))
+    }
+
+    @Test
+    fun `a small custom amount can be quoted below the MAX reserve without enabling MAX`() {
+        val holdings = bag(sol = 0.0069)
+        assertNull(shortfall(holdings, 1_000_000, amountUsd = "0.14"))
+        assertNull(maxSpend(WALLET, holdings, Side.BUY, bonk, QuoteAsset.SOL))
+        assertEquals("SOL", shortfall(holdings, 6_900_001)!!.spend.symbol)
+    }
+
+    @Test
+    fun `an incomplete scan or missing SOL amount is not evidence of a zero balance`() {
+        val partial = WalletResponse(available = true, truncated = true)
+        assertNull(shortfall(walletBag(WALLET, BONK, partial), 7_142_857))
+        val missingAmount = partial.copy(truncated = false, tokens = listOf(WalletToken(SOL_MINT, "SOL", amount = null)))
+        assertNull(shortfall(walletBag(WALLET, BONK, missingAmount), 7_142_857))
+    }
+
+    @Test
+    fun `a shortfall explains the actual input and the wallet balance`() {
+        val shortage = shortfall(bag(sol = 0.0069), 7_142_857)!!
+        assertEquals("You have 0.0069 SOL. This trade needs 0.007142857 SOL before fees.", shortfallText(shortage))
+    }
+
+    @Test
+    fun `the sheet warns when a covered SOL amount leaves little room for fees`() {
+        val holdings = bag(sol = 0.015)
+        val amount = BigInteger.valueOf(7_142_857)
+        assertEquals("0.007857143 SOL left before fees and account rent.", solFeeNote(holdings, QuoteAsset.SOL.asset, amount))
+        assertNull(solFeeNote(holdings.copy(stale = true), QuoteAsset.SOL.asset, amount))
+        assertNull(solFeeNote(holdings, bonk, amount))
+        assertNull(solFeeNote(holdings, QuoteAsset.SOL.asset, BigInteger.valueOf(5_000_000)))
+        assertNull(solFeeNote(holdings, QuoteAsset.SOL.asset, BigInteger.valueOf(16_000_000)))
+    }
+
+    @Test
+    fun `MAX distinguishes an unknown refreshed balance from SOL below its reserve`() {
+        val asset = QuoteAsset.SOL.asset
+        val incomplete = bag().copy(truncated = true)
+        assertEquals("Couldn’t refresh your balance. Try MAX again.", maxUnavailableText(incomplete, asset))
+        assertEquals(maxUnavailableText(null, asset), maxUnavailableText(bag(sol = 0.5).copy(stale = true), asset))
+        assertEquals("Your 0.0069 SOL balance is within the MAX reserve.", maxUnavailableText(bag(sol = 0.0069), asset))
+        assertEquals("This wallet has no SOL available for MAX.", maxUnavailableText(bag(), asset))
+    }
+
+    @Test
+    fun `selling SOL uses the same input rule and retains the MAX reserve`() {
+        val sol = QuoteAsset.SOL.asset
+        val holdings = bag(sol = 0.015).copy(mint = SOL_MINT)
+        assertNull(swapShortfall(true, holdings, Side.SELL, sol, QuoteAsset.USDC, BigInteger.valueOf(7_142_857), usd("1"), prices, 140.0))
+        assertEquals(BigInteger.valueOf(5_000_000), maxSpend(WALLET, holdings, Side.SELL, sol, QuoteAsset.USDC))
+    }
+
+    @Test
+    fun `if neither MAX covers the requested dollars prefer the asset that can still fund the input`() {
+        val holdings = bag(sol = 0.012, usdc = 0.65)
+        assertEquals(QuoteAsset.SOL, defaultPayAsset(true, holdings, BONK, usd("1"), prices))
+        assertEquals(ShortfallFix.PayWith(QuoteAsset.SOL), shortfall(holdings, 1_000_000, pay = QuoteAsset.USDC)!!.fix)
+        assertEquals(QuoteAsset.USDC, defaultPayAsset(true, bag(sol = 0.012, usdc = 2.0), BONK, usd("1"), prices))
     }
 
     @Test

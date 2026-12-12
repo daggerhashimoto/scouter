@@ -26,14 +26,14 @@ class WalletIdentityCache(
     /** Returns the cached or newly fetched identity for [wallet]. Throws what [fetch] threw. */
     suspend fun get(wallet: String): WalletIdentityResponse {
         val cached = entry
-        if (cached != null && cached.wallet == wallet && now() - cached.fetchedAt < ttlMillis) {
+        if (cached != null && cached.wallet == wallet && now() - cached.fetchedAt in 0 until ttlMillis) {
             return cached.answer.await()
         }
         lateinit var created: Entry
         val answer = scope.async(start = CoroutineStart.LAZY) {
             try {
                 val res = fetch(wallet)
-                if (res.partial && entry === created) entry = null // never cache a degraded answer
+                if ((res.partial || res.stale) && entry === created) entry = null // never cache a degraded answer
                 res
             } catch (e: Throwable) {
                 if (entry === created) entry = null // never cache a failure

@@ -2,12 +2,16 @@
 <!-- flagIncludeNotImportantViews: Telegram and X mark many text views "not important"; the spike checks whether it is needed.
      Events: content changes, scrolls and window state changes, all needed to rescan as the user scrolls.
      packageNames limits events to Telegram and X, so the service detects leaving them by polling the
-     active window's package while tokens are shown (ScouterAccessibilityService), not from events. -->
+     active window's package while tokens are shown (ScouterAccessibilityService), not from events.
+     Android 30+ reads canTakeScreenshot. The v34 resource enables it only with window-scoped capture. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="30"
     android:accessibilityEventTypes="typeWindowContentChanged|typeViewScrolled|typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="@bool/supports_x_window_capture"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="300"
     android:packageNames="org.telegram.messenger,org.telegram.messenger.web,com.twitter.android" />

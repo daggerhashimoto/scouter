@@ -147,8 +147,11 @@ class SpottedStore(
         val current = ensureLoaded()
         val next = recordSighting(current, sighting, maxEntries, maxSandbox)
         if (next == current) return@withLock
-        withContext(io) { write(next) }
-        _entries.value = next
+        withContext(io) {
+            file.replaceAtomically { it.writeText(ScouterJson.encodeToString(serializer, next)) }
+            // Publish before returning to the caller's dispatcher, even if its UI just closed.
+            _entries.value = next
+        }
     }
 
     private suspend fun ensureLoaded(): List<SpottedEntry> {
@@ -159,24 +162,10 @@ class SpottedStore(
         return _entries.value
     }
 
-    private fun write(entries: List<SpottedEntry>) {
-        // Write to a sibling and rename, so a crash mid-write never leaves a torn file.
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(ScouterJson.encodeToString(serializer, entries))
-        if (!tmp.renameTo(file)) {
-            tmp.copyTo(file, overwrite = true)
-            tmp.delete()
-        }
-    }
-
-    /** A missing or unreadable file reads as empty rather than failing. */
     private fun read(): List<SpottedEntry> =
-        if (!file.isFile) {
-            emptyList()
-        } else {
-            runCatching { ScouterJson.decodeFromString(serializer, file.readText()) }
-                .getOrDefault(emptyList())
-                .sortedByDescending { it.lastSeenMillis }
-                .let { capSpotted(it, maxEntries, maxSandbox) }
-        }
+        file.readHistory(serializer)
+            .filter { it.mint.isNotBlank() }
+            .sortedByDescending { it.lastSeenMillis }
+            .distinctBy { it.mint } // every LazyColumn item needs a unique key
+            .let { capSpotted(it, maxEntries, maxSandbox) }
 }

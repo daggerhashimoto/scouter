@@ -64,6 +64,22 @@ class WalletBagCacheTest {
     }
 
     @Test
+    fun `a sheet left open across a deposit rechecks only once its wallet snapshot expires`() = runTest {
+        val h = Harness(this) { WalletResponse(available = true, tokens = emptyList()) }
+        val first = checkNotNull(h.cache.bag(WALLET, JUP))
+        h.clock = WalletBagCache.TTL_MILLIS - 1
+        assertFalse(h.cache.needsRefresh(first))
+        h.answer = { WalletResponse(available = true, tokens = listOf(sol)) }
+        h.clock++
+        assertTrue(h.cache.needsRefresh(first))
+        val after = checkNotNull(h.cache.bag(WALLET, JUP))
+        assertEquals(0.1, after.amountOf(SOL_MINT))
+        assertTrue(h.cache.needsRefresh(first)) // even after another sheet has refreshed the cache
+        assertFalse(h.cache.needsRefresh(after))
+        assertEquals(2, h.calls.size)
+    }
+
+    @Test
     fun `a truncated answer without the token asks again with mints`() = runTest {
         val h = Harness(this) { mints ->
             if (mints.isEmpty()) WalletResponse(available = true, tokens = listOf(sol, usdc), truncated = true)
@@ -72,6 +88,22 @@ class WalletBagCacheTest {
         val bag = h.cache.bag(WALLET, JUP)
         assertEquals(2.557, bag?.token?.amount)
         assertEquals(listOf(emptyList(), bagMints(JUP)), h.calls)
+    }
+
+    @Test
+    fun `MAX rechecks expired balances and refuses stale or pre-swap amounts`() = runTest {
+        val h = Harness(this) { WalletResponse(available = true, tokens = listOf(sol)) }
+        h.cache.bag(WALLET, JUP)
+        assertEquals(0.1, h.cache.bagForMax(WALLET, JUP)?.amountOf(SOL_MINT))
+        assertEquals(1, h.calls.size)
+        h.clock += WalletBagCache.TTL_MILLIS
+        h.answer = { WalletResponse(available = true, stale = true, tokens = listOf(sol)) }
+        assertNull(h.cache.bagForMax(WALLET, JUP))
+        assertEquals(2, h.calls.size)
+        h.answer = { WalletResponse(available = true, tokens = listOf(sol.copy(amount = 2.0))) }
+        assertEquals(2.0, h.cache.bagForMax(WALLET, JUP)?.amountOf(SOL_MINT))
+        h.cache.onSwapped(h.clock)
+        assertNull(h.cache.bagForMax(WALLET, JUP))
     }
 
     @Test

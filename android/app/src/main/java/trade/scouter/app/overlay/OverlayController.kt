@@ -66,7 +66,9 @@ class OverlayController(private val app: ScouterApp) {
     private val handler = Handler(Looper.getMainLooper())
     private val tuck = Runnable { refreshLabel() }
     private val reattach = Runnable { if (_running.value && openSheets == 0 && walletHolds == 0) attach() }
+    private var launching = false
     private val launchWatchdog = Runnable {
+        launching = false
         if (openSheets == 0) {
             app.consumeClipboardScout() // the launch failed: don't leave the clipboard arm for a later intent
             LabLog.log("Pill: no sheet onCreate within 2 s. Background launch likely blocked.")
@@ -92,11 +94,12 @@ class OverlayController(private val app: ScouterApp) {
             }
         }
         if (openSheets == 0 && walletHolds == 0) attach()
-        return true
+        return _running.value
     }
 
     fun stop() {
         _running.value = false
+        clearLaunch()
         tokensJob?.cancel()
         lookupJob?.cancel()
         handler.removeCallbacks(tuck)
@@ -116,7 +119,7 @@ class OverlayController(private val app: ScouterApp) {
      */
     fun onSheetShown() {
         openSheets++
-        handler.removeCallbacks(launchWatchdog)
+        clearLaunch()
         handler.removeCallbacks(reattach)
         detach()
     }
@@ -181,23 +184,37 @@ class OverlayController(private val app: ScouterApp) {
         }
     }
 
+    private fun clearLaunch() {
+        handler.removeCallbacks(launchWatchdog)
+        if (launching) app.consumeClipboardScout()
+        launching = false
+    }
+
+    private fun stopAfterWindowFailure() {
+        stop()
+        PillService.stop(app)
+    }
+
     private fun attach() {
         if (window != null) return
         val host = host ?: return
         if (!Settings.canDrawOverlays(app)) {
             LabLog.log("Overlay: permission revoked, stopping the pill")
-            PillService.stop(app)
+            stopAfterWindowFailure()
             return
         }
-        val pill = PillWindow(host, TYPE_APPLICATION_OVERLAY, pillY, onMoved = { pillY = it }, onTap = ::openSheet) {
-            Pill(label, count, flash, danger, alarm)
-        }
         try {
-            pill.show()
+            val pill = PillWindow(
+                host, TYPE_APPLICATION_OVERLAY, pillY,
+                onMoved = { pillY = it },
+                onTap = ::openSheet,
+                onWindowLost = ::stopAfterWindowFailure,
+            ) { Pill(label, count, flash, danger, alarm) }
             window = pill
+            pill.show()
             LabLog.log("Overlay attached: type=APPLICATION_OVERLAY")
         } catch (e: RuntimeException) {
-            pill.dismiss()
+            stopAfterWindowFailure()
             LabLog.error("Overlay attach", e)
         }
     }
@@ -208,6 +225,7 @@ class OverlayController(private val app: ScouterApp) {
     }
 
     private fun openSheet() {
+        if (launching || !_running.value) return
         val pill = window ?: return
         val host = pill.host
         val anchorY = pill.anchorCenterY()
@@ -234,9 +252,11 @@ class OverlayController(private val app: ScouterApp) {
             // dropped, so it can't show through behind the new translucent one.
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try {
+            launching = true
             host.startActivity(intent)
             handler.postDelayed(launchWatchdog, 2_000)
         } catch (e: RuntimeException) {
+            clearLaunch()
             LabLog.error("Pill startActivity", e)
         }
     }

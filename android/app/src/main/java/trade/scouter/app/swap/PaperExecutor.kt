@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import trade.scouter.app.data.ScouterJson
+import trade.scouter.app.data.readHistory
+import trade.scouter.app.data.replaceAtomically
 import java.io.File
 import java.util.UUID
 
@@ -24,19 +26,11 @@ class PaperFillStore(
     suspend fun add(receipt: SwapReceipt) = mutex.withLock {
         withContext(io) {
             val fills = (read() + receipt).takeLast(maxFills)
-            // Write to a sibling and rename, so a crash mid-write never leaves a torn file.
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(ScouterJson.encodeToString(serializer, fills))
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+            file.replaceAtomically { it.writeText(ScouterJson.encodeToString(serializer, fills)) }
         }
     }
 
-    /** A missing or unreadable file reads as empty rather than failing the fill. */
-    private fun read(): List<SwapReceipt> =
-        if (!file.isFile) emptyList() else runCatching { ScouterJson.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList())
+    private fun read(): List<SwapReceipt> = file.readHistory(serializer)
 }
 
 /** The default executor: records the quote as a simulated fill. No wallet, no funds moved. */
@@ -53,7 +47,7 @@ class PaperExecutor(
     override suspend fun execute(ticket: SwapTicket): SwapReceipt {
         val inAmount = ticket.inAmount
         val outAmount = ticket.outAmount
-        if (inAmount == null || outAmount == null || outAmount.signum() <= 0) {
+        if (inAmount == null || inAmount.signum() <= 0 || outAmount == null || outAmount.signum() <= 0) {
             throw SwapFailure(SwapProblem.RETRY, "Quote has no amounts")
         }
         val receipt = receiptFor(ticket, newId(), paper = true, inAmount, outAmount, clock())

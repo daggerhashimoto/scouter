@@ -6,9 +6,11 @@ import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PRESETS_USD
 import trade.scouter.app.swap.QuoteAsset
 import trade.scouter.app.swap.Side
+import trade.scouter.app.swap.balanceToBaseUnits
 import trade.scouter.app.swap.maxSpendUnits
 import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.swap.toUiAmount
+import trade.scouter.app.swap.usdToBaseUnits
 import trade.scouter.app.ui.components.BadgeKind
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -35,8 +37,8 @@ fun spendableUsd(bag: WalletBag, asset: QuoteAsset, prices: Map<String, Double?>
  * The pay asset a Buy starts with, before the user picks one:
  * - no wallet connected: SOL;
  * - a wallet whose balances aren't known yet ([bag] null): null, keep what is shown;
- * - SOL if its spendable balance covers [usd], else USDC if it covers it, else whichever can
- *   spend more USD (spendable, not held: SOL under the 0.01 reserve spends nothing; a tie is SOL).
+ * - Prefer an asset that leaves the MAX reserve intact. Otherwise try an asset that covers
+ *   the requested input before fees, then whichever has the larger MAX.
  * Only assets other than [tokenMint] are candidates, so a USDC sheet always pays with SOL.
  */
 fun defaultPayAsset(
@@ -49,9 +51,10 @@ fun defaultPayAsset(
     val options = QuoteAsset.entries.filter { it.mint != tokenMint }
     options.singleOrNull()?.let { return it }
     if (!walletConnected) return QuoteAsset.SOL
-    if (bag == null) return null
+    if (bag == null || bag.stale) return null
     val spendable = options.associateWith { spendableUsd(bag, it, prices) }
     options.firstOrNull { asset -> spendable[asset]?.let { it >= usd } == true }?.let { return it }
+    options.firstOrNull { bag.coversInput(it, usd, prices) }?.let { return it }
     return options.maxWith(compareBy<QuoteAsset> { spendable[it] ?: BigDecimal.ZERO }.thenByDescending { it.ordinal })
 }
 
@@ -67,14 +70,29 @@ sealed interface ShortfallFix {
     data class UseMax(val usd: BigDecimal?, val payWith: QuoteAsset? = null) : ShortfallFix
 }
 
-/** The connected wallet can't cover this trade in [spend]; [fix] is the best one-tap way out, if any. */
-data class Shortfall(val spend: Asset, val fix: ShortfallFix?)
+/** An absent mint only means zero when the wallet scan was complete. */
+internal fun WalletBag.balanceUnits(asset: Asset): BigInteger? {
+    if (stale) return null
+    val holding = holdings[asset.mint] ?: return if (truncated) null else BigInteger.ZERO
+    if (holding.amount == 0.0) return BigInteger.ZERO
+    return balanceToBaseUnits(holding.amount, asset.decimals)
+}
+
+private fun WalletBag.coversInput(pay: QuoteAsset, usd: BigDecimal, prices: Map<String, Double?>): Boolean {
+    val input = usdToBaseUnits(usd, prices[pay.mint], pay.asset.decimals) ?: return false
+    val balance = balanceUnits(pay.asset) ?: return false
+    return input <= balance
+}
+
+/** The connected wallet can't cover the requested input, even before network costs. */
+data class Shortfall(val spend: Asset, val balance: BigInteger, val required: BigInteger, val fix: ShortfallFix?)
 
 /**
  * Whether the connected wallet can pay for a trade spending [spendUnits] (base units of the asset
  * it spends: the pay asset on a Buy, the token on a Sell). Null means fine, or unknown: no wallet,
- * balances not loaded ([bag] null), or nothing planned yet. A mint missing from a loaded bag is
- * held at zero. On a Buy the fix is the other pay asset if it covers [usd]; otherwise MAX of
+ * incomplete balances, or nothing planned yet. MAX reserves SOL when suggesting a size. For an
+ * explicit amount the wallet-specific order determines whether the route can be funded, including
+ * any fees and rent. On a Buy the fix is the other pay asset if it covers [usd]; otherwise MAX of
  * whichever can spend more (the other pay asset only on a Buy); no fix when nothing is spendable.
  */
 fun swapShortfall(
@@ -88,15 +106,16 @@ fun swapShortfall(
     prices: Map<String, Double?>,
     tokenPriceUsd: Double?,
 ): Shortfall? {
-    if (!walletConnected || bag == null || spendUnits == null || spendUnits.signum() <= 0) return null
+    if (!walletConnected || bag == null || bag.mint != token.mint || spendUnits == null || spendUnits.signum() <= 0) return null
     val spend = spendAsset(side, token, pay)
-    val spendable = maxSpendUnits(spend, bag.amountOf(spend.mint)) ?: BigInteger.ZERO
-    if (spendUnits <= spendable) return null
+    val balance = bag.balanceUnits(spend) ?: return null
+    if (spendUnits <= balance) return null
     val other = if (side == Side.BUY) QuoteAsset.entries.firstOrNull { it != pay && it.mint != token.mint } else null
     val otherUsd = other?.let { spendableUsd(bag, it, prices) }
-    if (other != null && usd != null && otherUsd != null && otherUsd >= usd) {
-        return Shortfall(spend, ShortfallFix.PayWith(other))
+    if (other != null && usd != null && bag.coversInput(other, usd, prices)) {
+        return Shortfall(spend, balance, spendUnits, ShortfallFix.PayWith(other))
     }
+    val spendable = maxSpendUnits(spend, bag.amountOf(spend.mint)) ?: BigInteger.ZERO
     val price = if (side == Side.BUY) prices[pay.mint] else tokenPriceUsd
     val ownMax = if (spendable.signum() > 0) {
         ShortfallFix.UseMax(
@@ -112,7 +131,7 @@ fun swapShortfall(
         (otherMax.usd ?: BigDecimal.ZERO) > (ownMax.usd ?: BigDecimal.ZERO) -> otherMax
         else -> ownMax
     }
-    return Shortfall(spend, fix)
+    return Shortfall(spend, balance, spendUnits, fix)
 }
 
 private fun BigDecimal.cents(): BigDecimal = setScale(2, RoundingMode.DOWN)

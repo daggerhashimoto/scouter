@@ -39,7 +39,7 @@ The app reaches every API through the Scouter Cloudflare Worker. Its base URL be
 
 1. `-PscouterApiBaseUrl=https://…` on the Gradle command line
 2. `scouterApiBaseUrl=https://…` in `android/local.properties` (git-ignored)
-3. the default `https://scouter-api.cagindonmez.workers.dev` (the deployed Worker)
+3. the default `https://api.scouter.trade` (the deployed Worker)
 
 Write it without a trailing slash. Settings shows the URL the build was made with.
 
@@ -101,7 +101,7 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 | Path | What |
 |---|---|
 | `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity "Scouter"), the Ktor client, `ScouterApi`, settings, the detections flow, the overlay controller |
-| `MainActivity`, `ui/` | The Home, Sandbox, Spotted and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
+| `MainActivity`, `ui/` | The Home, Spotted, Sandbox and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
 | `sheet/` | `SheetActivity`: one activity with two modes, the compact **HUD** card (`Hud.kt`) and the full **trade sheet** (`TradeSheet.kt`), morphed by `SheetHost`. It has its own `taskAffinity`, is the share target, and runs the clipboard scout |
 | `scanner/` | `TokenExtractor`, `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`) |
 | `overlay/` | `PillService` (host), `OverlayController`, `PillState` (label and tap timing) and the draggable edge pill |
@@ -124,7 +124,7 @@ Android blocks the accessibility toggle, and possibly the overlay permission, fo
 
 Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged`, because Android only lets the focused app read it. Clips marked sensitive are skipped. The text goes to `clipboardTokens` (every mint and `$TICKER` in it, up to 8) and is then dropped; it is never logged. Only a pill tap arms the read, so another app can't use the exported sheet to trigger one. If nothing is found, the sheet shows a search box.
 
-Privacy: the accessibility service only reads Telegram and X. It matches text on the phone and discards the text right away. Only the matched `$TICKER` or mint leaves the service.
+The accessibility service reads Telegram and X. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
 
 ## Design harness (debug)
 

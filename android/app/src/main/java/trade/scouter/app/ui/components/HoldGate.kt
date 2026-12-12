@@ -63,10 +63,10 @@ class HoldGate(val durationMs: Long = DURATION_MS, val ticks: Int = TICKS) {
         return HoldEvent.NONE
     }
 
-    /** The finger lifted (or the gesture was cancelled). Completes only if the hold already ran its course. */
-    fun release(nowMs: Long): HoldEvent {
+    /** A null timestamp means cancellation, which cannot complete a pending gesture. */
+    fun release(nowMs: Long?): HoldEvent {
         if (pressedAt == null) return HoldEvent.NONE
-        if (update(nowMs) == HoldEvent.COMPLETE) return HoldEvent.COMPLETE
+        if (nowMs != null && update(nowMs) == HoldEvent.COMPLETE) return HoldEvent.COMPLETE
         pressedAt = null
         ticksFired = 0
         return HoldEvent.RESET

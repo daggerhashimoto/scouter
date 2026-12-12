@@ -43,9 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,8 +80,8 @@ import trade.scouter.app.swap.QuoteAsset
 import trade.scouter.app.swap.SOL_FEE_RESERVE_LAMPORTS
 import trade.scouter.app.swap.SOL_MINT
 import trade.scouter.app.swap.Side
+import trade.scouter.app.swap.SwapProblem
 import trade.scouter.app.swap.SwapReceipt
-import trade.scouter.app.swap.SwapTicket
 import trade.scouter.app.swap.planSwap
 import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.swap.toUiAmount
@@ -119,7 +117,6 @@ import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
-import trade.scouter.app.ui.theme.Surface
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
@@ -253,7 +250,7 @@ private fun TradeSheetBody(
             }
         }
     }
-    swap.confirming?.let { ConfirmDialog(it, swapActions.onConfirm, swapActions.onCancelConfirm) }
+    swap.confirming?.let { ConfirmSwapDialog(it, intel, swapActions.onConfirm, swapActions.onCancelConfirm) }
 }
 
 @Composable
@@ -394,7 +391,12 @@ private fun TradeForm(
             customOpen = false
             swapActions.onPreset(usd)
         },
-        onCustom = { customOpen = true },
+        onCustom = {
+            if (!swap.busy) {
+                if (!custom) swapActions.onCustomText("")
+                customOpen = true
+            }
+        },
         onMax = {
             customOpen = false
             swapActions.onMax()
@@ -416,8 +418,13 @@ private fun TradeForm(
     val spendUnits = if (swap.max) null else swap.ticket?.inAmount ?: swap.usd?.let { usd ->
         planSwap(swap.side, token, intel.priceUsd, pay, swap.quotePrices[pay.mint], usd)?.amount
     }
-    val shortfall = swapShortfall(walletAddress != null, bag, swap.side, token, pay, spendUnits, swap.usd, swap.quotePrices, intel.priceUsd)
-    shortfall?.let { ShortfallLine(it, swapActions) }
+    val currentBag = visibleBag(walletAddress, token.mint, bag)
+    val shortfall = swapShortfall(walletAddress != null, currentBag, swap.side, token, pay, spendUnits, swap.usd, swap.quotePrices, intel.priceUsd)
+    if (shortfall != null) {
+        ShortfallLine(shortfall, swapActions)
+    } else if (swap.problem == null) {
+        solFeeNote(currentBag, spendAsset(swap.side, token, pay), spendUnits)?.let { Note(it, Amber) }
+    }
 
     reasonLine(intel)?.let { reason ->
         Spacer(Modifier.height(10.dp))
@@ -425,13 +432,8 @@ private fun TradeForm(
     }
     Spacer(Modifier.height(12.dp))
 
-    val ready = swap.ticket != null && !swap.filling && !swap.quoting
-    // A risky token keeps the action, but never in the inviting mint.
-    val ctaAccent = when (badge) {
-        BadgeKind.DANGER, BadgeKind.COPYCAT_DANGER -> Coral
-        BadgeKind.COPYCAT, BadgeKind.CAUTION -> Amber
-        else -> IrisMint
-    }
+    val ready = swap.actionableTicket != null
+    val ctaAccent = swapActionAccent(badge)
     val canSign = ready && walletAddress != null && shortfall == null
     val walletKind = LocalWalletKind.current
     val ctaLabel = when {
@@ -484,7 +486,7 @@ private fun TradeForm(
 private fun ShortfallLine(shortfall: Shortfall, actions: SwapActions) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            Note("Not enough ${shortfall.spend.symbol} in your wallet for this. Paper fill still works.", Amber)
+            Note(shortfallText(shortfall), Amber)
         }
         when (val fix = shortfall.fix) {
             is ShortfallFix.PayWith -> QuietAction("Pay with ${fix.asset.asset.symbol}", { actions.onQuoteAsset(fix.asset) }, color = Mint, modifier = Modifier.padding(top = 6.dp))
@@ -701,7 +703,9 @@ private fun Notes(swap: SwapUiState, actions: SwapActions) {
     swap.problem?.let { problem ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Note(problem.message, Amber) }
-            if (swap.ticket == null && !swap.quoting) QuietAction("New quote", actions.onRequote, color = Mint)
+            if (swap.ticket == null && !swap.quoting && problem != SwapProblem.UNKNOWN_RESULT) {
+                QuietAction("New quote", actions.onRequote, color = Mint)
+            }
         }
     }
     // A cancel in the wallet is neutral: muted, and the quote above stays ready to sign again.
@@ -913,35 +917,6 @@ private fun authorityCell(label: String, active: Boolean?, trusted: Boolean) = w
     null -> DetailCell(label, "Unknown", TextMuted)
     false -> DetailCell(label, "Revoked", Mint)
     true -> if (trusted) DetailCell(label, "Active (issuer)") else DetailCell(label, "Active", Crimson)
-}
-
-/** Exact amounts of the order the wallet will sign, before anything leaves the app. */
-@Composable
-private fun ConfirmDialog(ticket: SwapTicket, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        containerColor = Surface,
-        title = { Text("Confirm swap", style = HudType.Title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Line("You pay", amountText(ticket.inAmount, ticket.input))
-                Line("You get about", amountText(ticket.outAmount, ticket.output))
-                Line("At least", amountText(ticket.minOutAmount, ticket.output))
-                Line("Route", ticket.order.router ?: "—")
-                Text("Your wallet will ask you to approve. This uses real funds.", Modifier.padding(top = 8.dp), style = HudType.Body, color = TextMuted)
-            }
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(LocalWalletKind.current.signWith, style = HudType.BodyStrong, color = Mint) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel", style = HudType.BodyStrong, color = TextSecondary) } },
-    )
-}
-
-@Composable
-private fun Line(label: String, value: String, color: Color = TextPrimary) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = HudType.Body, color = TextMuted)
-        Text(value, style = HudType.Value.copy(fontSize = HudType.Body.fontSize), color = color)
-    }
 }
 
 private fun amountText(amount: BigInteger?, asset: Asset): String =

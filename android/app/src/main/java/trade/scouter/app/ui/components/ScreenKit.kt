@@ -77,7 +77,7 @@ import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.ui.theme.glass
 
-// Obsidian Glass for the in-app tabs (Home, Sandbox, Spotted, Settings). Built on the overlay kit
+// Obsidian Glass for the in-app tabs (Home, Spotted, Sandbox, Settings). Built on the overlay kit
 // in GlassKit.kt and Glass.kt, which stays untouched.
 
 val PanelShape = RoundedCornerShape(24.dp)
@@ -247,7 +247,7 @@ fun SmallGlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 
 /** The kit's switch: mint track when on (the selected state), a recessed glass track when off. */
 @Composable
-fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun GlassSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -332,7 +332,7 @@ fun CheckGlyph(color: Color, modifier: Modifier = Modifier, stroke: Dp = 1.8.dp)
 
 // ---- Bottom navigation ------------------------------------------------------------------------
 
-enum class NavGlyph { Home, Sandbox, Spotted, Settings }
+enum class NavGlyph { Home, Spotted, Sandbox, Settings }
 
 data class NavItem(val label: String, val glyph: NavGlyph)
 
@@ -424,8 +424,8 @@ fun NavIcon(glyph: NavGlyph, color: Color, modifier: Modifier = Modifier) {
         val stroke = Stroke(1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (glyph) {
             NavGlyph.Home -> home(color, stroke)
-            NavGlyph.Sandbox -> sandbox(color, stroke)
             NavGlyph.Spotted -> spotted(color, stroke)
+            NavGlyph.Sandbox -> sandbox(color, stroke)
             NavGlyph.Settings -> settings(color, stroke)
         }
     }

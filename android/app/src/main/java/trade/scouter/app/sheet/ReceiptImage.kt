@@ -15,10 +15,12 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.R
+import trade.scouter.app.data.replaceAtomically
 import trade.scouter.app.swap.SwapReceipt
 
 /**
@@ -97,20 +99,26 @@ object ReceiptImage {
         }
     }
 
-    /** Renders to `cache/receipts/`, deleting older receipts first. Call off the main thread. */
+    /** Keep recent shares readable while the receiving app opens them. Call off the main thread. */
     fun write(context: Context, receipt: SwapReceipt, snapshot: ReceiptSnapshot?, logo: Bitmap?, style: ReceiptStyle = style(context)): File {
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val name = "scouter-receipt-${receipt.id.filter(Char::isLetterOrDigit).take(12)}.$EXTENSION"
-        dir.listFiles()?.filter { it.name != name }?.forEach { it.delete() }
-        return renderTo(context, File(dir, name), receipt, snapshot, logo, style)
+        val file = renderTo(context, File(dir, name), receipt, snapshot, logo, style)
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        dir.listFiles()?.forEach { if (it != file && it.lastModified() < cutoff) it.delete() }
+        return file
     }
 
     /** Renders into [file] in the share format; [lossless] adds a PNG beside it (fixtures, for review). */
     fun renderTo(context: Context, file: File, receipt: SwapReceipt, snapshot: ReceiptSnapshot?, logo: Bitmap?, style: ReceiptStyle, lossless: Boolean = false): File {
         val bitmap = render(context, receipt, snapshot, logo, style)
         try {
-            file.outputStream().use { bitmap.compress(FORMAT, QUALITY, it) }
-            if (lossless) File(file.parentFile, file.nameWithoutExtension + ".png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            file.replaceAtomically { tmp ->
+                if (!tmp.outputStream().use { bitmap.compress(FORMAT, QUALITY, it) }) throw IOException("Receipt encoding failed")
+            }
+            if (lossless) File(file.parentFile, file.nameWithoutExtension + ".png").replaceAtomically { tmp ->
+                if (!tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }) throw IOException("PNG encoding failed")
+            }
         } finally {
             bitmap.recycle()
         }

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class ScreenTokens(
     val sourcePackage: String? = null,
     val tokens: List<Detected> = emptyList(),
-    /** Tokens in [tokens] that were not in the previous snapshot: the pill glows for these. */
+    /** New matches, including those seen again when opening an X post. The pill glows for these. */
     val newlySeen: List<Detected> = emptyList(),
     /** `SystemClock.elapsedRealtime()` of the scan that produced this snapshot. */
     val atMillis: Long = 0L,

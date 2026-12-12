@@ -1,4 +1,4 @@
 <resources>
     <string name="accessibility_service_label">Scouter token scanner</string>
-    <string name="accessibility_service_description">Scouter reads Telegram and X only. On this phone, it finds $TICKERs and Solana addresses on screen. Any address can match, wallet addresses included. While the pill is on, only those matches are sent to Scouter\'s server, automatically, to be looked up. Screen text itself is never stored or uploaded, and fields you are typing in are skipped.</string>
+    <string name="accessibility_service_description">Scouter sends matched tickers and Solana addresses from Telegram and X to its server for lookup. It skips text fields. On Android 14 and later, token detection includes temporary X window captures by default. Scouter reads posts on this phone and discards the images. Turn off Read open X posts in Settings to stop captures. Google ML Kit sends usage and performance metrics.</string>
 </resources>

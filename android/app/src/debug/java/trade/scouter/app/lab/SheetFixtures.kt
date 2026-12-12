@@ -68,7 +68,10 @@ import kotlin.math.sin
  * logs, so nothing here can reach a wallet.
  */
 object SheetFixtures {
-    val SCREENS = setOf("receipt-paper", "receipt-onchain", "hold", "insufficient", "holders", "receipt-image-paper", "receipt-image-onchain", "receipt-image-batch")
+    val SCREENS = setOf(
+        "receipt-paper", "receipt-onchain", "confirm-swap", "confirm-risk", "hold", "insufficient", "holders",
+        "receipt-image-paper", "receipt-image-onchain", "receipt-image-batch",
+    )
 
     private const val WALLET = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"
     private const val BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
@@ -145,11 +148,17 @@ object SheetFixtures {
         val (intel, swap, wallet, bag) = when (screen) {
             "receipt-paper" -> Quad(bonkIntel, SwapUiState(usd = BigDecimal.ONE, receipt = receipt(true), quotePrices = prices), null, null)
             "receipt-onchain" -> Quad(bonkIntel, SwapUiState(usd = BigDecimal.ONE, receipt = receipt(false), quotePrices = prices), WALLET, null)
-            "hold" -> {
+            "confirm-swap" -> {
+                val quote = ticket(bonk, QuoteAsset.SOL.asset, "7142857", "5341880342", bonkHud.priceUsd)
+                val prepared = quote.copy(order = quote.order.copy(otherAmountThreshold = "5315170941"))
+                Quad(bonkIntel, SwapUiState(usd = quote.usd, quotePrices = prices, ticket = quote, confirming = prepared), WALLET, null)
+            }
+            "hold", "confirm-risk" -> {
                 val token = Asset(FAKE_TSLAX, "TSLAx", 6)
+                val quote = ticket(token, QuoteAsset.SOL.asset, "7142857", "5637000000", 0.0000001774)
                 Quad(
                     IntelState(mint = FAKE_TSLAX, hud = fakeHud, selected = fakeCandidate),
-                    SwapUiState(usd = BigDecimal.ONE, quotePrices = prices, ticket = ticket(token, QuoteAsset.SOL.asset, "7142857", "5637000000", 0.0000001774)),
+                    SwapUiState(usd = quote.usd, quotePrices = prices, ticket = quote, confirming = quote.takeIf { screen == "confirm-risk" }),
                     WALLET,
                     WalletBag(WALLET, FAKE_TSLAX, mapOf(SOL_MINT to WalletToken(SOL_MINT, "SOL", amount = 0.5))),
                 )
@@ -165,6 +174,14 @@ object SheetFixtures {
         val request = SheetRequest(Detected.Mint(intel.mint!!), SheetRequest.SOURCE_SANDBOX)
         val swapActions = SwapActions(
             onSeedVault = { log("Seed Vault CTA completed (fixture: nothing signed)") },
+            onConfirm = {
+                log("Confirmed (fixture: nothing signed)")
+                onClose()
+            },
+            onCancelConfirm = {
+                log("Cancelled")
+                onClose()
+            },
             onPaperFill = { log("Paper fill") },
             onShare = { log("Share ${if (it.paper) "paper" else "on-chain"} receipt") },
             onExit = { log("Exit") },

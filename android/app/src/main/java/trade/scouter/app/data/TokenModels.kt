@@ -91,10 +91,11 @@ data class TokenHud(
     val isTrusted: Boolean get() = isCanonical || isVerified == true
 
     /** Well-formed candles only; malformed rows are dropped. */
-    val candleList: List<Candle>
-        get() = candles.mapNotNull { row ->
+    val candleList: List<Candle> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        candles.mapNotNull { row ->
             if (row.size < 5) null else Candle(row[0].toLong(), row[1], row[2], row[3], row[4], row.getOrElse(5) { 0.0 })
         }
+    }
 }
 
 data class Candle(val time: Long, val open: Double, val high: Double, val low: Double, val close: Double, val volume: Double)

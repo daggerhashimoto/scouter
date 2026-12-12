@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
@@ -17,8 +18,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
 import java.util.concurrent.atomic.AtomicInteger
@@ -44,7 +48,11 @@ class ScouterAccessibilityService : AccessibilityService() {
     private val gate = DetectionGate(SystemClock::elapsedRealtime)
     private val handler = Handler(Looper.getMainLooper())
     private val scope = MainScope()
-    private var scanEnabled = true
+    private var scanEnabled = false
+    private var readXPosts = false
+    private val postReads = XPostReads()
+    private var eventSequence = 0L
+    private var interactive = false
     private var trailingScanPending = false
     private var tracker: ScreenTokenTracker? = null
     private val bounds = Rect()
@@ -60,35 +68,59 @@ class ScouterAccessibilityService : AccessibilityService() {
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
             root?.recycleCompat()
+            if (pkg != "com.twitter.android") postReads.observe(null)
             if (t.onActiveWindow(pkg) != null) publishCleared("left app") else handler.postDelayed(this, PRESENCE_MS)
         }
     }
 
-    private val screenOff = object : BroadcastReceiver() {
+    private val screenChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (tracker?.clear() != null) publishCleared("screen off")
+            interactive = intent.action == Intent.ACTION_SCREEN_ON
+            if (interactive) requestScan() else cancelScans("screen off")
         }
     }
 
+    private fun cancelScans(reason: String) {
+        postReads.observe(null)
+        handler.removeCallbacksAndMessages(null)
+        trailingScanPending = false
+        if (tracker?.clear() != null) publishCleared(reason)
+    }
+
     override fun onServiceConnected() {
+        if (tracker != null) return
+        interactive = getSystemService(PowerManager::class.java).isInteractive
         val watched = serviceInfo?.packageNames?.toSet().orEmpty()
         tracker = ScreenTokenTracker(watched, packageName, ::currentImePackage)
         ContextCompat.registerReceiver(
             this,
-            screenOff,
-            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            screenChanges,
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scouterApp.accessibilityService.value = this
-        scouterApp.settings.scanEnabled.onEach { enabled ->
+        scouterApp.settings.scanEnabled.distinctUntilChanged().onEach { enabled ->
             scanEnabled = enabled
-            if (!enabled && tracker?.clear() != null) publishCleared("scan off")
+            if (enabled) requestScan() else cancelScans("scan off")
+        }.launchIn(scope)
+        val readerSettings = combine(scouterApp.settings.readXPosts, scouterApp.overlay.running, ::Pair)
+        readerSettings.distinctUntilChanged().onEach { (enabled, running) ->
+            readXPosts = enabled
+            if ((!enabled || !running) && postReads.current != null) {
+                postReads.observe(null)
+                if (tracker?.clear() != null) publishCleared("post reader off")
+            }
+            requestScan()
         }.launchIn(scope)
         LabLog.log("A11y service connected, watching: ${watched.sorted()}")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!scanEnabled || event.packageName == null) return
+        if (!scanEnabled || !interactive || event.packageName == null) return
+        eventSequence++
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.packageName != "com.twitter.android") {
+            postReads.observe(null)
+        }
         requestScan()
         handler.removeCallbacks(settleScan)
         handler.postDelayed(settleScan, SETTLE_MS)
@@ -97,10 +129,10 @@ class ScouterAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        scanEnabled = false
+        cancelScans("service stopped")
         scope.cancel()
-        runCatching { unregisterReceiver(screenOff) }
-        if (tracker?.clear() != null) publishCleared("service stopped")
+        runCatching { unregisterReceiver(screenChanges) }
         val app = scouterApp
         if (app.accessibilityService.value === this) app.accessibilityService.value = null
         LabLog.log("A11y service destroyed")
@@ -109,7 +141,7 @@ class ScouterAccessibilityService : AccessibilityService() {
 
     /** Scans now if the throttle allows, else once at the end of the throttle window (so the settled screen is seen). */
     private fun requestScan() {
-        if (trailingScanPending) return
+        if (!scanEnabled || !interactive || trailingScanPending) return
         val delay = gate.scanDelay(ACTIVE_WINDOW)
         if (delay == 0L) {
             scan()
@@ -124,8 +156,12 @@ class ScouterAccessibilityService : AccessibilityService() {
 
     private fun scan() {
         val t = tracker ?: return
-        val root = rootInActiveWindow ?: return // between windows: keep what is shown
+        val root = rootInActiveWindow ?: run {
+            postReads.observe(null)
+            return
+        }
         val active = root.packageName?.toString()
+        if (active != "com.twitter.android") postReads.observe(null)
         val pkg = when (t.classify(active)) {
             ActiveWindow.WATCHED -> active ?: return root.recycleCompat()
             ActiveWindow.HOLD -> return root.recycleCompat()
@@ -135,21 +171,24 @@ class ScouterAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        val dump = treeDumpsRemaining.getAndUpdate { (it - 1).coerceAtLeast(0) } > 0
+        val dump = BuildConfig.DEBUG && treeDumpsRemaining.getAndUpdate { (it - 1).coerceAtLeast(0) } > 0
         if (dump) LabLog.log("Tree dump for $pkg:")
 
-        val visible = ArrayList<PlacedToken>()
-        val all = ArrayList<Detected>()
-        val visited = collectTokens(root, visible, all, dump)
+        val screen = ScreenMatches(pkg)
+        val all = if (scouterApp.detections.subscriptionCount.value > 0) ArrayList<Detected>() else null
+        val layout = postLayout(root, pkg)
+        val visited = collectTokens(root, screen, all, dump, layout)
         if (dump) LabLog.log("Tree dump end: $visited nodes")
 
-        t.onScan(pkg, visible, SystemClock.elapsedRealtime())?.let { snapshot ->
+        val region = if (screen.hasPostMatch) null else layout?.region()
+        updatePostRead(screen, region)
+        t.onScan(pkg, screen.visible, SystemClock.elapsedRealtime(), inXPost = screen.hasPostMatch)?.let { snapshot ->
             ScreenTokensHub.publish(snapshot)
             if (snapshot.tokens.isEmpty()) {
                 handler.removeCallbacks(presenceCheck)
                 LabLog.log("Screen tokens cleared (none visible)")
             } else {
-                LabLog.log(
+                if (BuildConfig.DEBUG) LabLog.log(
                     "Screen tokens $pkg: ${snapshot.tokens.joinToString { it.key }}" +
                         " | new: ${snapshot.newlySeen.joinToString { it.key }.ifEmpty { "-" }}",
                 )
@@ -158,8 +197,9 @@ class ScouterAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Legacy path, unchanged: every match in the tree in walk order, new ones only.
-        val found = gate.fresh(all.distinctBy { it.key })
+        // Skip the legacy path unless something is actually listening.
+        if (all == null) return
+        val found = gate.fresh(all)
         if (found.isEmpty()) return
         LabLog.log("Detected in $pkg: ${found.joinToString { it.query }}")
         found.forEach { scouterApp.detections.tryEmit(Detection(it, pkg)) }
@@ -171,47 +211,98 @@ class ScouterAccessibilityService : AccessibilityService() {
         LabLog.log("Screen tokens cleared ($reason)")
     }
 
+    private fun postLayout(root: AccessibilityNodeInfo, pkg: String): XPostLayout? {
+        if (Build.VERSION.SDK_INT < 34 ||
+            !canReadXPost(pkg, Build.VERSION.SDK_INT, readXPosts, scouterApp.overlay.running.value, scanEnabled)
+        ) return null
+        root.getBoundsInWindow(bounds)
+        if (bounds.isEmpty || bounds.left != 0 || bounds.top != 0) return null
+        val width = bounds.width()
+        val height = bounds.height()
+        // X's virtual Compose nodes have empty window bounds. Convert their screen coordinates
+        // using the window root, skipping scaled or clipped windows where the mapping is unclear.
+        root.getBoundsInScreen(bounds)
+        if (width != bounds.width() || height != bounds.height()) return null
+        return XPostLayout(root.windowId, width, height, bounds.left, bounds.top)
+    }
+
+    /** Two successive scans must agree before capture. Recheck on a fresh scan before publication. */
+    private fun updatePostRead(screen: ScreenMatches, area: PostRegion?) {
+        val previous = postReads.current
+        val read = postReads.observe(area) ?: return
+        screen.applyPostRead(read)
+        if (read !== previous) {
+            handler.removeCallbacks(settleScan)
+            handler.postDelayed(settleScan, SETTLE_MS)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 34 || !postReads.start(read)) return
+        val sequence = eventSequence
+        // If Android or the reader never answers, resume normal reply scanning.
+        val timeout = Runnable { if (postReads.complete(read, emptyList())) requestScan() }
+        handler.postDelayed(timeout, POST_TIMEOUT_MS)
+        readXPost(this, read.region, stillCurrent = {
+            val root = rootInActiveWindow
+            val current = postReads.current === read && read.tags == null && sequence == eventSequence && interactive &&
+                scanEnabled && readXPosts && scouterApp.overlay.running.value &&
+                root?.windowId == read.region.windowId && root.packageName?.toString() == "com.twitter.android"
+            root?.recycleCompat()
+            current
+        }) { tags ->
+            handler.removeCallbacks(timeout)
+            if (postReads.complete(read, tags)) requestScan()
+        }
+    }
+
     private fun currentImePackage(): String? =
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
             ?.let { ComponentName.unflattenFromString(it)?.packageName }
 
     /**
-     * Depth-first walk in tree order, bounded by [MAX_NODES] and [MAX_DEPTH]. Matches from nodes
-     * visible to the user go to [visible] with their node's screen position; every match goes to
+     * Depth-first walk in tree order, bounded by [walkTree]. Matches from nodes
+     * visible to the user go to [screen] with their node's screen position; every match goes to
      * [all] (the legacy path). Returns nodes visited.
      */
     private fun collectTokens(
         root: AccessibilityNodeInfo,
-        visible: MutableList<PlacedToken>,
-        all: MutableList<Detected>,
+        screen: ScreenMatches,
+        all: MutableList<Detected>?,
         dump: Boolean,
-    ): Int {
-        val stack = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-        stack.addLast(root to 0)
-        var visited = 0
-        while (stack.isNotEmpty()) {
-            val (node, depth) = stack.removeLast()
-            if (visited < MAX_NODES) {
-                visited++
-                // Never read what the user is typing (compose boxes, search fields): only what's on screen.
-                if (!node.isEditable && !node.isPassword) {
-                    val matches = node.text.tokens() + node.contentDescription.tokens()
-                    if (matches.isNotEmpty()) {
-                        all += matches
-                        if (node.isVisibleToUser) {
-                            node.getBoundsInScreen(bounds)
-                            if (!bounds.isEmpty) matches.forEach { visible += PlacedToken(bounds.top, bounds.left, it) }
-                        }
-                    }
-                }
-                if (dump) LabLog.log(describe(node, depth))
-                if (depth < MAX_DEPTH) {
-                    for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let { stack.addLast(it to depth + 1) }
-                }
-            }
-            node.recycleCompat()
+        layout: XPostLayout?,
+    ): Int = walkTree(root, { it.childCount }, { node, index -> node.getChild(index) }, { it.recycleCompat() }) { node, depth ->
+        val skip = node.isEditable || node.isPassword
+        val shown = !skip && node.isVisibleToUser
+        screen.visit(depth, if (shown) node.viewIdResourceName else null, shown)
+        if (layout != null && skip && node.isVisibleToUser) {
+            node.getBoundsInScreen(bounds)
+            layout.editor(bounds.top, node.isFocused || node.isPassword)
         }
-        return visited
+        if (skip) return@walkTree
+        if (dump) LabLog.log(describe(node, depth))
+        if (!shown && all == null) return@walkTree
+        val text = node.text
+        val description = node.contentDescription
+        if (layout != null && shown && screen.isPostRow(depth) &&
+            node.className == "android.view.View" && text.isNullOrEmpty() && description.isNullOrEmpty()
+        ) {
+            node.getBoundsInScreen(bounds)
+            if (node.isClickable) {
+                layout.header(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            } else if (node.childCount == 0) {
+                layout.body(node.hashCode(), bounds.left, bounds.top, bounds.right, bounds.bottom)
+            }
+        }
+        val matches = text.tokens()
+        val extra = if (description == text) emptyList() else description.tokens()
+        if (matches.isEmpty() && extra.isEmpty()) return@walkTree
+        all?.addAll(matches)
+        all?.addAll(extra)
+        if (shown) {
+            node.getBoundsInScreen(bounds)
+            if (bounds.isEmpty) return@walkTree
+            matches.forEach { screen.add(depth, bounds.top, bounds.left, it) }
+            extra.forEach { screen.add(depth, bounds.top, bounds.left, it) }
+        }
     }
 
     /** Structure only: class, view id and field lengths. Never the text itself. */
@@ -221,14 +312,13 @@ class ScouterAccessibilityService : AccessibilityService() {
             "text=${node.text?.length ?: 0} cd=${node.contentDescription?.length ?: 0}"
 
     companion object {
-        private const val MAX_NODES = 1_500
-        private const val MAX_DEPTH = 64
-
         /** Throttle key: scans always read the active window, whichever watched app sent the event. */
         private const val ACTIVE_WINDOW = "active-window"
 
         /** Quiet time after the last event before the settle scan; just over the 750 ms throttle. */
         private const val SETTLE_MS = 800L
+
+        private const val POST_TIMEOUT_MS = 4_000L
 
         /** How often the active window's package is checked while tokens are published. */
         private const val PRESENCE_MS = 1_000L

@@ -477,10 +477,11 @@ fun HoldToConfirm(
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    if (gate.completed) return@awaitEachGesture // leave the re-arm timer running
                     drain?.cancel()
                     gate.press(SystemClock.uptimeMillis())
                     val frames = scope.launch {
-                        while (true) {
+                        while (gate.holding) {
                             withFrameMillis { }
                             val now = SystemClock.uptimeMillis()
                             val event = gate.update(now)
@@ -495,9 +496,19 @@ fun HoldToConfirm(
                             }
                         }
                     }
-                    waitForUpOrCancellation()
-                    frames.cancel()
-                    when (gate.release(SystemClock.uptimeMillis())) {
+                    val event = try {
+                        val up = waitForUpOrCancellation()
+                        gate.release(up?.let { SystemClock.uptimeMillis() })
+                    } finally {
+                        // The frame job belongs to the composition. Disabling the button cancels
+                        // pointerInput independently, so it must also stop that job immediately.
+                        frames.cancel()
+                        if (gate.holding) {
+                            gate.reset()
+                            progress = 0f
+                        }
+                    }
+                    when (event) {
                         HoldEvent.COMPLETE -> complete()
                         HoldEvent.RESET -> {
                             val from = progress

@@ -57,6 +57,25 @@ class ResolveCacheTest {
     }
 
     @Test
+    fun `single resolve during the gap prevents another batch`() = runTest {
+        val h = Harness(this)
+        h.cache.resolve(listOf(jup))
+        val waiting = launch { h.cache.resolve(listOf(wif)) }
+        delay(200)
+        h.cache.put(wif, ok("WIF").result!!)
+        waiting.join()
+        assertEquals(1, h.calls.size)
+        assertNotNull(h.cache.cached(wif))
+    }
+
+    @Test
+    fun `shifted batch answers cannot assign another token's verdict`() = runTest {
+        val h = Harness(this) { listOf(ok("WIF")) }
+        assertTrue(h.cache.resolve(listOf(jup, wif)).isEmpty())
+        assertNull(h.cache.cached(jup))
+    }
+
+    @Test
     fun `answers expire after the ttl`() = runTest {
         val h = Harness(this)
         h.cache.resolve(listOf(jup))

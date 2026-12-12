@@ -2,32 +2,55 @@ package trade.scouter.app.swap
 
 import com.solanamobile.seekerconnect.SeekerConnectException
 import kotlinx.coroutines.CancellationException
+import trade.scouter.app.data.SwapExecution
+import trade.scouter.app.data.SwapOrder
 import trade.scouter.app.data.WorkerException
 
-/** Every swap failure collapses to one of three things the user can act on. */
+/** A rejected order and an unknown outcome after submission need different recovery actions. */
 enum class SwapProblem(val message: String) {
     RETRY("Couldn't complete that. Try again in a moment."),
+    UNKNOWN_RESULT("Swap status unknown. Check your wallet history before starting another swap."),
     PRICE_MOVED("The price moved. Get a fresh quote."),
     EXPIRED("The quote expired before it was sent. Get a fresh quote."),
-    CHECK_WALLET("Check your wallet: balance, SOL for fees, or the approval."),
+    CHECK_WALLET("Check the connected wallet and your approval."),
+    INSUFFICIENT_FUNDS("Jupiter reports insufficient funds for this amount in the connected wallet."),
+    SOL_FOR_FEES("Jupiter reports too little SOL for this route’s network fees."),
+    GASLESS_MINIMUM("This amount is below the minimum for a gasless swap."),
+    MISSING_TOKEN_ACCOUNT("This route requires a token account your wallet doesn’t have. Get a new quote."),
 }
 
 /** A swap step that failed in a known way. [detail] is for logs, never shown as-is. */
 class SwapFailure(val problem: SwapProblem, detail: String) : Exception(detail)
 
 /**
- * Maps Jupiter, Worker and wallet errors to a [SwapProblem]. Codes are from Jupiter's Ultra
- * response docs (order `errorCode` 1–3, execute `code` 0 / -1…-5 / -1000… / -2000…);
- * anything unknown is [SwapProblem.RETRY].
+ * Maps Jupiter, Worker and wallet errors to a [SwapProblem]. Unknown errors use [SwapProblem.RETRY].
  */
 object SwapErrors {
+    fun forExecution(result: SwapExecution): SwapProblem? {
+        val code = result.codeInt
+        if (code != null && code != 0) {
+            if (result.status == "Success") return SwapProblem.UNKNOWN_RESULT
+            return forExecuteCode(code)
+        }
+        if (result.status == "Failed" && code == null) return SwapProblem.RETRY
+        return if (result.status == "Success" && !result.signature.isNullOrBlank() &&
+            (result.code == null || code == 0)
+        ) null else SwapProblem.UNKNOWN_RESULT
+    }
 
-    /** `/order` returned a quote but no transaction. */
-    fun forOrderError(errorCode: Int?): SwapProblem = when (errorCode) {
-        1, // Insufficient funds
-        2, // Top up SOL for gas
-        3, // Minimum amount for gasless
-        -> SwapProblem.CHECK_WALLET
+    /** Jupiter Swap v2 /order defines different meanings for the same code on JupiterZ. */
+    fun forOrderError(order: SwapOrder): SwapProblem = when (order.router?.lowercase()) {
+        "metis", "dflow", "okx" -> when (order.errorCodeInt) {
+            1 -> SwapProblem.INSUFFICIENT_FUNDS
+            2 -> SwapProblem.SOL_FOR_FEES
+            3 -> SwapProblem.GASLESS_MINIMUM
+            else -> SwapProblem.RETRY
+        }
+        "jupiterz" -> when (order.errorCodeInt) {
+            1 -> SwapProblem.INSUFFICIENT_FUNDS
+            2 -> SwapProblem.MISSING_TOKEN_ACCOUNT
+            else -> SwapProblem.RETRY
+        }
         else -> SwapProblem.RETRY
     }
 

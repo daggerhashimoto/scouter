@@ -74,7 +74,7 @@ A Telegram message mentioned `$BAGWORKER`. Two tokens matched, but only one had 
   </picture>
 </a>
 
-**On the phone.** The [Kotlin and Jetpack Compose app](android/README.md) matches tickers and Solana addresses locally in X and Telegram. It skips password and editable fields and discards the screen text. While the pill is on, Scouter automatically sends matches to the Worker for lookup. A match can be a wallet address.
+**On the phone.** The [Kotlin and Jetpack Compose app](android/README.md) matches tickers and Solana addresses locally in X and Telegram. It skips password and editable fields and discards the screen text. On Android 14 and later, enabling detection includes [reading open X posts](docs/INSTALL.md#optional-reading-for-open-x-posts) from temporary X window captures by default. You can turn this off separately. While the pill is on, Scouter automatically sends matches to the Worker for lookup. A match can be a wallet address.
 
 **At the edge.** The [Cloudflare Worker](worker/README.md) validates requests, keeps provider keys out of the APK and caches market data. Jupiter Tokens V2 supplies token search and verification. The Worker queries Solana RPC to check Seeker Genesis Token ownership and resolve `.skr` names.
 

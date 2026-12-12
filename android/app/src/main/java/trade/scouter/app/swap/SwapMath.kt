@@ -35,16 +35,19 @@ val MAX_USD: BigDecimal = BigDecimal.valueOf(10_000)
  * spends more than the USD shown. Null when the price or decimals are missing, or the result is 0.
  */
 fun usdToBaseUnits(usd: BigDecimal, priceUsd: Double?, decimals: Int?): BigInteger? {
-    if (priceUsd == null || !priceUsd.isFinite() || priceUsd <= 0.0 || decimals == null || usd.signum() <= 0) return null
+    if (priceUsd == null || !priceUsd.isFinite() || priceUsd <= 0.0 || decimals == null || decimals !in 0..255 || usd.signum() <= 0) return null
     val units = usd.divide(BigDecimal.valueOf(priceUsd), decimals, RoundingMode.DOWN).toBaseUnits(decimals)
-    return units.takeIf { it.signum() > 0 }
+    return units.takeIf { it.signum() > 0 && it.bitLength() <= 64 }
 }
 
-/** Parses a typed USD amount (`12`, `12.50`, `$12`). Null when empty, not positive, or above [MAX_USD]. */
+private val USD_INPUT = Regex("""(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)""")
+private val MIN_USD = BigDecimal("0.01")
+
+/** Parse decimal dollars only. A misplaced separator must never silently change the amount. */
 fun parseUsd(text: String): BigDecimal? {
-    val cleaned = text.trim().removePrefix("$").replace(",", "").trim()
-    val value = cleaned.toBigDecimalOrNull() ?: return null
-    return value.takeIf { it.signum() > 0 && it <= MAX_USD }
+    val cleaned = text.trim().removePrefix("$").trim()
+    if (!USD_INPUT.matches(cleaned)) return null
+    return cleaned.replace(",", "").toBigDecimalOrNull()?.takeIf { it in MIN_USD..MAX_USD }
 }
 
 /** Input/output mints and the input amount for a trade of [usd] worth of [token]. */
@@ -96,7 +99,7 @@ private val INEXACT_MARGIN_DIVISOR: BigDecimal = BigDecimal(BigInteger.ONE.shift
  * an order never asks for more than the wallet has. Null when unknown, not finite, or not positive.
  */
 fun balanceToBaseUnits(amount: Double?, decimals: Int?): BigInteger? {
-    if (amount == null || !amount.isFinite() || amount <= 0.0 || decimals == null || decimals < 0) return null
+    if (amount == null || !amount.isFinite() || amount <= 0.0 || decimals == null || decimals !in 0..255) return null
     val scaled = BigDecimal.valueOf(amount).movePointRight(decimals)
     val units = if (scaled < EXACT_UNITS_LIMIT) {
         scaled.setScale(0, RoundingMode.HALF_UP).toBigIntegerExact()
@@ -104,7 +107,7 @@ fun balanceToBaseUnits(amount: Double?, decimals: Int?): BigInteger? {
         val margin = scaled.divide(INEXACT_MARGIN_DIVISOR, 0, RoundingMode.CEILING)
         scaled.subtract(margin).setScale(0, RoundingMode.DOWN).toBigIntegerExact()
     }
-    return units.takeIf { it.signum() > 0 }
+    return units.takeIf { it.signum() > 0 && it.bitLength() <= 64 }
 }
 
 /**

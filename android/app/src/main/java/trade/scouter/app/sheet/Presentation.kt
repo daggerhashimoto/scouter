@@ -17,6 +17,8 @@ import trade.scouter.app.data.Verdict
 import trade.scouter.app.data.Verification
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.swap.Asset
+import trade.scouter.app.swap.SOL_FEE_RESERVE_LAMPORTS
+import trade.scouter.app.swap.SOL_MINT
 import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.Metric
@@ -25,7 +27,9 @@ import trade.scouter.app.ui.components.formatAge
 import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.Amber
+import trade.scouter.app.ui.theme.Coral
 import trade.scouter.app.ui.theme.Crimson
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
@@ -83,6 +87,13 @@ fun statusBadge(intel: IntelState): BadgeKind? {
         hud == null && intel.selected == null -> null
         else -> BadgeKind.UNVERIFIED
     }
+}
+
+/** Keep the risk colour through the form and final mainnet confirmation. */
+internal fun swapActionAccent(badge: BadgeKind?): Color = when (badge) {
+    BadgeKind.DANGER, BadgeKind.COPYCAT_DANGER -> Coral
+    BadgeKind.COPYCAT, BadgeKind.CAUTION -> Amber
+    else -> IrisMint
 }
 
 /** The violet xStock tag, only beside a VERIFIED badge. */
@@ -213,6 +224,34 @@ private val BILLION = BigDecimal(1_000_000_000)
 /** A quote amount in base units as `0.4957 USDC` ([formatShortAmount]); `—` when missing. */
 fun shortAmountText(amount: BigInteger?, asset: Asset): String =
     if (amount == null) "\u2014" else "${formatShortAmount(amount.toUiAmount(asset.decimals))} ${asset.symbol}"
+
+internal fun maxUnavailableText(bag: WalletBag?, spend: Asset): String {
+    val balance = bag?.balanceUnits(spend) ?: return "Couldn’t refresh your balance. Try MAX again."
+    if (balance.signum() == 0) return "This wallet has no ${spend.symbol} available for MAX."
+    if (spend.mint == SOL_MINT && balance <= SOL_FEE_RESERVE_LAMPORTS) {
+        return "Your ${orderAmountText(balance, spend)} balance is within the MAX reserve."
+    }
+    return "Couldn’t size this trade. Try MAX again."
+}
+
+internal fun shortfallText(shortfall: Shortfall): String = with(shortfall) {
+    "You have ${orderAmountText(balance, spend)}. This trade needs ${orderAmountText(required, spend)} before fees."
+}
+
+/** A small remaining balance warrants a warning until the wallet-specific quote checks the route. */
+internal fun solFeeNote(bag: WalletBag?, spend: Asset, amount: BigInteger?): String? {
+    if (spend.mint != SOL_MINT || amount == null || amount.signum() <= 0) return null
+    val balance = bag?.balanceUnits(spend) ?: return null
+    val remaining = balance - amount
+    if (remaining.signum() < 0 || remaining >= SOL_FEE_RESERVE_LAMPORTS) return null
+    return "${orderAmountText(remaining, spend)} left before fees and account rent."
+}
+
+/** Keep every significant digit of the prepared order, including the minimum after slippage. */
+internal fun orderAmountText(amount: BigInteger?, asset: Asset): String {
+    val value = amount?.toUiAmount(asset.decimals) ?: return "—"
+    return String.format(Locale.US, "%,.${value.scale().coerceAtLeast(0)}f %s", value, asset.symbol)
+}
 
 /** Price impact as `−0.17%` (two decimals, true minus); `—` when missing. */
 fun impactText(percent: Double?): String =

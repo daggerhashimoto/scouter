@@ -47,8 +47,8 @@ import trade.scouter.app.ui.theme.ScouterTheme
 
 internal enum class Tab(val label: String, val glyph: NavGlyph) {
     Home("Home", NavGlyph.Home),
-    Sandbox("Sandbox", NavGlyph.Sandbox),
     Spotted("Spotted", NavGlyph.Spotted),
+    Sandbox("Sandbox", NavGlyph.Sandbox),
     Settings("Settings", NavGlyph.Settings),
 }
 
@@ -92,14 +92,14 @@ class MainActivity : ComponentActivity() {
                             onOpenSandbox = { tab = Tab.Sandbox },
                             modifier = modifier,
                         )
-                        Tab.Sandbox -> SandboxScreen(
-                            onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
-                            modifier = modifier,
-                        )
                         Tab.Spotted -> SpottedScreen(
                             onOpen = { openSheet(it, SheetRequest.SOURCE_SPOTTED) },
                             modifier = modifier,
                             onOpenSandbox = { tab = Tab.Sandbox },
+                        )
+                        Tab.Sandbox -> SandboxScreen(
+                            onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
+                            modifier = modifier,
                         )
                         Tab.Settings -> SettingsScreen(
                             setup = setupState,
@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
             onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) },
             onPillChange = setup::setPill,
             onScanChange = setup::setScanEnabled,
+            onReadXPostsChange = setup::setReadXPosts,
             onDismiss = setup::dismissOnboarding,
         )
     }

@@ -139,7 +139,7 @@ class WorkerDtoTest {
         assertEquals("", o.transaction)
         assertEquals(1, o.errorCodeInt)
         assertEquals("Insufficient funds", o.errorMessage)
-        assertEquals(SwapProblem.CHECK_WALLET, SwapErrors.forOrderError(o.errorCodeInt))
+        assertEquals(SwapProblem.INSUFFICIENT_FUNDS, SwapErrors.forOrderError(o))
     }
 
     @Test

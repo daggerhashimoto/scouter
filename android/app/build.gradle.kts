@@ -12,7 +12,7 @@ val localProperties = Properties().apply {
 }
 val scouterApiBaseUrl: String = providers.gradleProperty("scouterApiBaseUrl").orNull
     ?: localProperties.getProperty("scouterApiBaseUrl")
-    ?: "https://scouter-api.cagindonmez.workers.dev"
+    ?: "https://api.scouter.trade"
 
 // Release signing: android/keystore.properties (git-ignored, see keystore.properties.example).
 // Without it, release builds are signed with the debug key so others can still build them.
@@ -90,6 +90,7 @@ android {
 }
 
 dependencies {
+    "scannerImplementation"(libs.mlkit.text)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

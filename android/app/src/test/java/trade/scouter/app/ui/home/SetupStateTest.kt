@@ -52,6 +52,16 @@ class SetupStateTest {
     }
 
     @Test
+    fun `X post reading follows detection and respects an independent opt out`() {
+        val state = SetupState(hasScanner = true, grants = allGrants)
+        assertTrue(state.xPostsOn)
+        assertFalse(state.copy(scanEnabled = false).xPostsOn)
+        assertFalse(state.copy(grants = allGrants.copy(scanner = false)).xPostsOn)
+        assertFalse(state.copy(hasScanner = false).xPostsOn)
+        assertFalse(state.copy(readXPosts = false).xPostsOn)
+    }
+
+    @Test
     fun `notifications are optional and managed separately in Settings`() {
         val state = SetupState(hasScanner = true, grants = allGrants.copy(notifications = false), pillEnabled = true)
         assertTrue(state.shouldRestorePill)

@@ -140,7 +140,7 @@ const val MAX_SCOUT_TEXT = 10_000
 const val PREPARED_FRESH_MS = 20_000L
 
 fun needsRefresh(preparedAtMillis: Long?, nowMillis: Long): Boolean =
-    preparedAtMillis == null || nowMillis - preparedAtMillis > PREPARED_FRESH_MS
+    preparedAtMillis == null || nowMillis - preparedAtMillis !in 0..PREPARED_FRESH_MS
 
 /**
  * A re-fetched order can be signed without asking again only if the user still gets at least the
@@ -149,7 +149,9 @@ fun needsRefresh(preparedAtMillis: Long?, nowMillis: Long): Boolean =
 fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: trade.scouter.app.swap.SwapTicket): Boolean {
     val before = confirmed.minOutAmount ?: return false
     val after = refreshed.minOutAmount ?: return false
-    return confirmed.inAmount == refreshed.inAmount && after >= before
+    return confirmed.input == refreshed.input && confirmed.output == refreshed.output &&
+        confirmed.preparedFor == refreshed.preparedFor && confirmed.inAmount != null &&
+        confirmed.inAmount == refreshed.inAmount && after >= before
 }
 
 /**
@@ -186,6 +188,9 @@ data class WalletBag(
     val stale: Boolean = false,
     /** When CoinGecko last updated these balances; null if not given or unparseable. */
     val asOfMillis: Long? = null,
+    val truncated: Boolean = false,
+    /** Start of this snapshot's 30 s app cache window, shared across sheets. */
+    val fetchedAtMillis: Long? = null,
 ) {
     /** The viewed token's holding, or null when not held (or not known to be held). */
     val token: WalletToken? get() = held(mint)
@@ -203,7 +208,10 @@ fun bagMints(mint: String): List<String> = listOf(mint, SOL_MINT, USDC_MINT).dis
 fun walletBag(wallet: String, mint: String, response: WalletResponse): WalletBag? {
     if (!response.available) return null
     val asOf = response.asOf?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-    return WalletBag(wallet, mint, response.tokens.filter { it.mint.isNotEmpty() }.associateBy { it.mint }, response.stale, asOf)
+    return WalletBag(
+        wallet, mint, response.tokens.filter { it.mint.isNotEmpty() }.associateBy { it.mint },
+        response.stale, asOf, truncated = response.truncated,
+    )
 }
 
 /**
@@ -231,7 +239,7 @@ fun maxSpend(
     token: Asset,
     pay: QuoteAsset,
 ): BigInteger? {
-    val visible = visibleBag(wallet, token.mint, bag) ?: return null
+    val visible = visibleBag(wallet, token.mint, bag)?.takeUnless { it.stale } ?: return null
     val leg = planMaxSwap(side, token, pay, visible.amountOf(spendAsset(side, token, pay).mint))
     return leg?.amount
 }

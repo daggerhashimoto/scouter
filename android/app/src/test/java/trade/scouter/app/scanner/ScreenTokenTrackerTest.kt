@@ -56,6 +56,63 @@ class ScreenTokenTrackerTest {
     }
 
     @Test
+    fun `opening a post shows the ticker again even after the same feed label tucked away`() {
+        val pill = trade.scouter.app.overlay.PillState()
+        val feed = tracker.onScan(X, at(900, JUP), 1L)!!
+        pill.onSnapshot(feed, 1L)
+        assertNull(pill.label(10_000L))
+        val post = checkNotNull(tracker.onScan(X, at(100, JUP), 10_001L, inXPost = true))
+        pill.onSnapshot(post, 10_001L)
+        assertEquals("\$JUP", pill.label(10_002L))
+        assertNull(tracker.onScan(X, at(150, JUP), 11_000L, inXPost = true))
+    }
+
+    @Test
+    fun `entering a post only republishes tickers visible there and does not replay the feed on an empty post`() {
+        tracker.onScan(X, at(50, BONK, JUP), 1L)
+        val post = tracker.onScan(X, at(100, JUP), 2L, inXPost = true)!!
+        assertEquals(listOf(JUP), post.tokens)
+        assertEquals(post.tokens, post.newlySeen)
+        assertSame(ScreenTokens.EMPTY, tracker.onScan(X, emptyList(), 3L, inXPost = true))
+        assertNull(tracker.onScan(X, emptyList(), 4L, inXPost = true))
+    }
+
+    @Test
+    fun `only a direct match in the open X post can resurface a feed ticker`() {
+        val scan = ScreenMatches(X)
+        scan.visit(14, "PostDetail", shown = true)
+        scan.visit(15, null, shown = true)
+        scan.visit(16, null, shown = true) // X may expose a blank post body
+        scan.visit(16, null, shown = true) // reply row
+        scan.visit(17, "timeline_post", shown = true)
+        scan.visit(17, null, shown = true)
+        scan.add(17, 900, 192, JUP)
+        assertEquals(at(900, JUP, left = 192), scan.visible)
+        assertEquals(false, scan.hasPostMatch)
+        scan.visit(14, null, shown = true)
+        scan.visit(16, null, shown = true)
+        scan.add(16, 950, 24, BONK)
+        assertEquals(false, scan.hasPostMatch)
+    }
+
+    @Test
+    fun `post recognition requires a visible X detail container`() {
+        fun matches(pkg: String, viewId: String, shown: Boolean): Boolean {
+            val scan = ScreenMatches(pkg)
+            scan.visit(4, viewId, shown)
+            scan.visit(5, null, shown = true)
+            scan.visit(6, null, shown = true)
+            scan.add(6, 500, 24, JUP)
+            return scan.hasPostMatch
+        }
+        assertEquals(true, matches(X, "PostDetail", true))
+        assertEquals(true, matches(X, "com.twitter.android:id/PostDetail", true))
+        assertEquals(false, matches(X, "PostDetail", false))
+        assertEquals(false, matches(X, "timeline_post", true))
+        assertEquals(false, matches(TELEGRAM, "PostDetail", true))
+    }
+
+    @Test
     fun `a reorder is a change with nothing newly seen`() {
         tracker.onScan(TELEGRAM, at(10, JUP) + at(20, WIF), 1L)
         val next = tracker.onScan(TELEGRAM, at(10, WIF) + at(20, JUP), 2L)!!
