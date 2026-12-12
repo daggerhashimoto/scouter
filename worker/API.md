@@ -15,6 +15,22 @@ If the upstream fails, for example with a GeckoTerminal 429, the Worker serves t
 for up to 15 more minutes and sets `"stale": true` in the body (`/v1/token`, `/v1/prices`, `/v1/wallet`). Show a
 small "delayed" hint when `stale` is true.
 
+## CoinGecko endpoint map
+
+In Analyst mode, the [market client](src/services.ts) and [wallet client](src/wallet.ts) use these
+routes under `/onchain`. Data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+| Route | Used for |
+| --- | --- |
+| `/networks/solana/tokens/{mint}?include=top_pools` | Token metadata and top pool selection |
+| `/networks/solana/tokens/{mint}/info` | Mint and freeze authorities, holder concentration and GT score |
+| `/networks/solana/pools/{pool}` | Pool data, including the SOL/USDC reference pool |
+| `/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Candles, sparklines and daily data for weekly and monthly charts |
+| `/simple/networks/solana/token_price/{mints}` | Batch prices and Jupiter quote comparisons |
+| `/networks/solana/tokens/{mint}/top_holders` | Individual holders’ shares of supply |
+| `/wallets/{addr}/balances` | Solana wallet balances |
+| `/wallets/{addr}/pnl` | Average buy price and realized profit or loss |
+
 ## Conventions
 
 - **Modes.** `mode` is `"public"` until a CoinGecko Analyst key is set as a Worker secret, then
@@ -346,15 +362,18 @@ Notes:
     untrusted** tokens (USDC and xStocks keep them legitimately).
   - **DANGER**: untrusted with mint authority active; untrusted with freeze authority active; top pool
     liquidity < $10k; no pool at all.
-  - **CAUTION**: top 10 holders > 50 %; GT score < 40; top pool liquidity < $100k; top pool younger
-    than 24 h; untrusted token whose safety data (token info) could not be fetched.
-  - **SAFE**: none of the above.
-  - Missing inputs never trigger a rule.
-  - Note: TSLAx (top 10 hold 65.9 %) and SOL (59.8 %) both get **CAUTION** under these rules,
-    because holder concentration also counts for trusted tokens.
+  - **CAUTION** applies to any token with a GT score below 40, top pool liquidity below $100k
+    or a top pool younger than 24 hours, unless a **DANGER** rule takes precedence.
+  - For **untrusted** tokens, a failed token info lookup or a top ten holder share above 50%
+    also triggers **CAUTION**. For trusted tokens, high concentration is informational.
+    See the [tests for trusted and unverified tokens](test/scouterCheck.test.ts).
+  - **SAFE** applies when no warning rule matches. Scouter skips individual metrics with null values.
 
-Example `GET /v1/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB?tf=1h` (trimmed: 3 of 60 candles; captured
-before `timeframes` existed, which this pool now gets as `["15m","1h","4h","1d","1w"]` in public mode):
+**Historical example.** This December 10, 2026 response predates the `timeframes` field and
+the current holder rule. The top ten accounts held 65.9% of TSLAx. The response shows
+`CAUTION`, but today that concentration alone would only add a note because TSLAx is trusted.
+
+`GET /v1/token/XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB?tf=1h` (3 of 60 candles shown)
 
 ```json
 {
