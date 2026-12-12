@@ -1,6 +1,7 @@
 package trade.scouter.app.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ui.components.ChevronGlyph
 import trade.scouter.app.ui.components.CoinGeckoAttribution
+import trade.scouter.app.ui.components.ControlGlyph
+import trade.scouter.app.ui.components.ControlIcon
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassScreen
@@ -26,6 +30,7 @@ import trade.scouter.app.ui.components.GroupLabel
 import trade.scouter.app.ui.components.KeyValueRow
 import trade.scouter.app.ui.components.ScreenHeader
 import trade.scouter.app.ui.components.SmallGlassButton
+import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.home.Grants
 import trade.scouter.app.ui.home.SCANNER_PRIVACY_NOTE
 import trade.scouter.app.ui.home.SetupActions
@@ -37,6 +42,7 @@ import trade.scouter.app.ui.theme.ScouterTheme
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
+import trade.scouter.app.ui.theme.TextSecondary
 
 /**
  * Switches show what is actually running: a missing Android grant turns the switch off and
@@ -50,16 +56,15 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     GlassScreen(modifier) {
-        ScreenHeader("Settings", "Manage the pill and token detection.")
-
-        GroupLabel("Pill")
+        ScreenHeader("Settings", null)
         GlassPanel {
             ToggleRow(
-                title = "Pill",
+                icon = ControlGlyph.Pill,
+                title = "Floating pill",
                 body = if (setup.grants.overlay) {
-                    "An edge tab over other apps. Tap it to scout a token."
+                    "Tap to check a token."
                 } else {
-                    "Needs permission to display over other apps."
+                    "Display over other apps."
                 },
                 checked = setup.pillOn,
                 enabled = setup.grants.overlay,
@@ -67,30 +72,56 @@ fun SettingsScreen(
             )
             if (!setup.grants.overlay) {
                 Spacer(Modifier.height(14.dp))
-                SmallGlassButton("Allow", actions.onAllowOverlay)
+                SmallGlassButton("Allow display over apps", actions.onAllowOverlay)
             }
         }
 
         if (setup.hasScanner) {
-            Spacer(Modifier.height(24.dp))
-            GroupLabel("Scanner")
+            Spacer(Modifier.height(14.dp))
             GlassPanel {
                 ToggleRow(
-                    title = "Scan Telegram and X",
-                    body = if (setup.grants.scanner) SCANNER_PRIVACY_NOTE else "Off in Android settings. Turn on Scouter token scanner.",
+                    icon = ControlGlyph.Scan,
+                    title = "Token detection",
+                    body = when {
+                        !setup.grants.scanner -> "Turn on Scouter token scanner in Accessibility."
+                        !setup.scanOn -> "Automatic detection is off."
+                        !setup.pillOn -> "Detection starts when the pill is on."
+                        else -> "Active in X and Telegram."
+                    },
                     checked = setup.scanOn,
                     enabled = setup.grants.scanner,
                     onCheckedChange = actions.onScanChange,
                 )
+                GlassDivider(Modifier.padding(vertical = 14.dp))
+                Text(SCANNER_PRIVACY_NOTE, style = AppType.Body, color = TextSecondary)
                 if (!setup.grants.scanner) {
                     Spacer(Modifier.height(14.dp))
-                    SmallGlassButton("Open settings", actions.onOpenAccessibility)
+                    SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
                 }
             }
         }
 
+        Spacer(Modifier.height(14.dp))
+        GlassPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!compactLayout()) {
+                    ControlIcon(ControlGlyph.Notification)
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Notifications", style = AppType.CardTitle, color = TextPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (setup.grants.notifications) "Stop the pill from the notification." else "Show a stop button while the pill is on.",
+                        style = AppType.Body,
+                        color = TextMuted,
+                    )
+                }
+                SmallGlassButton(if (setup.grants.notifications) "Manage" else "Allow", actions.onAllowNotifications)
+            }
+        }
         Spacer(Modifier.height(24.dp))
-        GroupLabel("About")
+        GroupLabel("About Scouter")
         GlassPanel(padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
             KeyValueRow("Version", BuildConfig.VERSION_NAME.removeSuffix("-scanner"))
             GlassDivider()
@@ -111,7 +142,7 @@ fun SettingsScreen(
             KeyValueRow("Swaps", "Jupiter")
             GlassDivider()
             Text(
-                "Scouter checks are Scouter's own read of CoinGecko and Jupiter data, not advice.",
+                "Scouter uses CoinGecko and Jupiter data to flag risks. These checks can’t guarantee a token is safe.",
                 Modifier.padding(vertical = 12.dp),
                 style = HudType.Label,
                 color = TextMuted,

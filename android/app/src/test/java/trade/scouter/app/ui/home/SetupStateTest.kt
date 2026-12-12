@@ -15,10 +15,11 @@ class SetupStateTest {
     }
 
     @Test
-    fun `scanner setup needs the accessibility grant`() {
+    fun `a running pill in clipboard mode keeps its stop control instead of showing setup`() {
         val state = SetupState(hasScanner = true, grants = allGrants.copy(scanner = false), pillEnabled = true, pillRunning = true)
         assertFalse(state.setupDone)
-        assertTrue(state.showOnboarding)
+        assertFalse(state.showOnboarding)
+        assertTrue(state.copy(pillRunning = false).showOnboarding)
     }
 
     @Test
@@ -51,9 +52,10 @@ class SetupStateTest {
     }
 
     @Test
-    fun `notifications are a checklist item, not a pill blocker`() {
-        val state = SetupState(hasScanner = false, grants = Grants(overlay = true, notifications = false), pillEnabled = true)
+    fun `notifications are optional and managed separately in Settings`() {
+        val state = SetupState(hasScanner = true, grants = allGrants.copy(notifications = false), pillEnabled = true)
         assertTrue(state.shouldRestorePill)
         assertFalse(state.setupDone)
+        assertTrue(state.copy(pillRunning = true).setupDone)
     }
 }

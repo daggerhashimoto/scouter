@@ -22,6 +22,7 @@ import trade.scouter.app.ui.home.SetupState
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedBody
 import trade.scouter.app.ui.spotted.SpottedPrices
+import trade.scouter.app.ui.spotted.SpottedPreview
 import trade.scouter.app.sheet.ReceiptStyle
 import trade.scouter.app.ui.theme.ScouterTheme
 
@@ -32,7 +33,7 @@ import trade.scouter.app.ui.theme.ScouterTheme
  *
  * `adb shell am start -n trade.scouter.app/.lab.ScreenFixtureActivity --es screen home-setup`
  *
- * Screens: `home-setup`, `home-first-run` (scanner flavor, no grants), `home-connected`, `home-signed-in`, `spotted-empty`, `settings-scanner`.
+ * Screens: `home-setup`, `home-first-run` (no grants), `home-connected`, `home-signed-in`, `spotted-empty`, `spotted-history`, `settings-scanner`.
  * Trade sheet ([SheetFixtures]): `receipt-paper`, `receipt-onchain`, `hold` (completion only logs), `insufficient`,
  * `holders`, and the share images `receipt-image-paper`, `receipt-image-onchain` (`--es style B` for the ticket),
  * `receipt-image-batch` (every case, A and B, to `cache/receipt-fixtures/`). Fixtures lock to portrait.
@@ -65,6 +66,7 @@ class ScreenFixtureActivity : ComponentActivity() {
                 ScouterFrame(tab, onSelect = {}) { modifier ->
                     when (screen) {
                         "spotted-empty" -> SpottedBody(emptyList(), SpottedPrices(), 0, {}, {}, modifier, onOpenSandbox = {})
+                        "spotted-history" -> Box(modifier) { SpottedPreview() }
                         "settings-scanner" -> SettingsScreen(
                             SetupState(hasScanner = true, grants = Grants(overlay = true, notifications = true), pillRunning = true),
                             SetupActions(),
@@ -82,7 +84,7 @@ class ScreenFixtureActivity : ComponentActivity() {
                                 "home-signed-in" -> WalletUiState(address = address, signedIn = true)
                                 else -> WalletUiState()
                             }
-                            HomeScreen(setup, SetupActions(), wallet, {}, {}, {}, {}, modifier)
+                            HomeScreen(setup, SetupActions(), wallet, {}, {}, {}, {}, modifier, onOpenSandbox = {})
                         }
                     }
                 }

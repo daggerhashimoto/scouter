@@ -1,7 +1,7 @@
 package trade.scouter.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -20,13 +20,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -39,17 +40,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +68,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -74,36 +77,41 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.ui.theme.Amber
+import trade.scouter.app.ui.theme.Coral
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.GlassHairline
 import trade.scouter.app.ui.theme.GlassInset
 import trade.scouter.app.ui.theme.GlassInsetBorder
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.OnMint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
+import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.ui.theme.VioletText
 import trade.scouter.app.ui.theme.glass
-import kotlin.math.roundToInt
 import trade.scouter.app.wallet.LocalWalletKind
 
 // The Obsidian Glass kit used by the pill, the HUD and the trade sheet.
@@ -138,7 +146,7 @@ enum class BadgeKind(val label: String, val color: Color) {
 @Composable
 fun StatusBadge(kind: BadgeKind, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(6.dp)
-    val fillAlpha = if (kind == BadgeKind.UNVERIFIED) 0.08f else 0.15f
+    val fillAlpha = if (kind == BadgeKind.UNVERIFIED) 0.08f else 0.12f
     Text(
         kind.label,
         modifier
@@ -147,31 +155,36 @@ fun StatusBadge(kind: BadgeKind, modifier: Modifier = Modifier) {
             .border(1.dp, kind.color.copy(alpha = 0.32f), shape)
             .padding(horizontal = 7.dp, vertical = 4.dp),
         style = HudType.Badge,
-        color = if (kind == BadgeKind.XSTOCK) VioletText else kind.color,
+        color = when (kind) {
+            BadgeKind.COPYCAT_DANGER, BadgeKind.DANGER -> Coral
+            BadgeKind.UNVERIFIED -> TextSecondary
+            else -> kind.color
+        },
         maxLines = 1,
     )
 }
 
-/** Pill-shaped choice chip; the selected one is filled mint. */
+/** Amount or action chip. A solid mint fill marks the active amount. */
 @Composable
 fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = CircleShape
-    val fill by animateColorAsState(if (selected) Mint else Color.White.copy(alpha = 0.04f), label = "chip")
+    val shape = RoundedCornerShape(14.dp)
+    val fill by animateColorAsState(if (selected) IrisMint else Color.White.copy(alpha = 0.045f), label = "chip")
     Box(
         modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(fill)
-            .border(1.dp, if (selected) Mint else Color.White.copy(alpha = 0.12f), shape)
+            .border(1.dp, if (selected) IrisMint else Color.White.copy(alpha = 0.12f), shape)
+            .semantics { this.selected = selected }
             .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        BasicText(
             label,
-            style = if (selected) HudType.ValueStrong.copy(fontSize = HudType.Cta.fontSize * 0.93f) else HudType.Value.copy(fontSize = HudType.Cta.fontSize * 0.93f),
-            color = if (selected) OnMint else TextPrimary,
+            style = HudType.ValueStrong.copy(color = if (selected) OnMint else TextPrimary),
             maxLines = 1,
+            autoSize = TextAutoSize.StepBased(11.sp, 14.sp, 1.sp),
         )
     }
 }
@@ -185,20 +198,28 @@ fun TextTabs(
     modifier: Modifier = Modifier,
     label: (String) -> String = { it },
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth()) {
         options.forEach { option ->
             val on = option == selected
-            Text(
-                label(option),
+            Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Tab) { onSelect(option) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                style = HudType.Label.copy(fontSize = HudType.Value.fontSize),
-                color = if (on) Mint else TextMuted,
-                maxLines = 1,
-                softWrap = false,
-            )
+                    .weight(if (label(option).length > 2) 1.16f else 1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .semantics { this.selected = on }
+                    .clickable(role = Role.Tab) { onSelect(option) },
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    label(option),
+                    Modifier.background(if (on) IrisMint.copy(alpha = 0.13f) else Color.Transparent, RoundedCornerShape(10.dp))
+                        .padding(vertical = 8.dp)
+                        .fillMaxWidth(0.93f),
+                    style = HudType.ValueStrong.copy(color = if (on) IrisMint else TextSecondary, textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(10.sp, 13.sp, 1.sp),
+                )
+            }
         }
     }
 }
@@ -213,26 +234,33 @@ fun <T> Segmented(
     modifier: Modifier = Modifier,
     accent: (T) -> Color = { TextPrimary },
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
-            .padding(3.dp),
+            .clip(shape)
+            .background(Color(0xA5080C12))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .padding(4.dp),
     ) {
         options.forEach { option ->
             val on = option == selected
-            Text(
-                label(option),
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (on) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                    .clickable(role = Role.RadioButton) { onSelect(option) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                style = HudType.Label.copy(fontSize = HudType.Value.fontSize),
-                color = if (on) accent(option) else TextMuted,
-                maxLines = 1,
-            )
+            val color = accent(option)
+            Box(
+                Modifier.weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) color.copy(alpha = 0.14f) else Color.Transparent)
+                    .semantics { this.selected = on }
+                    .clickable(role = Role.RadioButton) { onSelect(option) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label(option),
+                    style = HudType.ValueStrong,
+                    color = if (on) color else TextSecondary,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -240,24 +268,19 @@ fun <T> Segmented(
 /** One cell of a [MetricStrip]: a muted label and its value. */
 data class Metric(val label: String, val value: String, val color: Color = TextPrimary)
 
-/** "Top pool $1.8M | Top10 14% | Mint revoked": cells separated by thin vertical hairlines. */
+/** Label above value so that a long price never crowds the next safety metric. */
 @Composable
 fun MetricStrip(metrics: List<Metric>, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         metrics.forEachIndexed { i, m ->
             if (i > 0) {
-                Box(Modifier.padding(horizontal = 9.dp).width(1.dp).height(12.dp).background(GlassHairline))
+                Box(Modifier.padding(end = 12.dp).width(1.dp).height(26.dp).background(GlassHairline))
             }
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = TextMuted)) { append(m.label) }
-                    append(" ")
-                    withStyle(SpanStyle(color = m.color, fontFeatureSettings = "tnum")) { append(m.value) }
-                },
-                style = HudType.Label,
-                maxLines = 1,
-                softWrap = false,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(m.label, style = HudType.Label, color = TextSecondary)
+                Spacer(Modifier.height(4.dp))
+                Text(m.value, style = HudType.ValueStrong, color = m.color)
+            }
         }
     }
 }
@@ -283,7 +306,7 @@ fun PrimaryCta(
     Row(
         modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer { this.alpha = alpha }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.08f))))
@@ -297,7 +320,7 @@ fun PrimaryCta(
             leading()
             Spacer(Modifier.width(12.dp))
         }
-        Text(text, style = HudType.Cta, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.padding(vertical = 10.dp), style = HudType.Cta, color = TextPrimary, textAlign = TextAlign.Center)
     }
 }
 
@@ -379,7 +402,11 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier)
             drawPath(line, color, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         val dot = ((shown - 0.85f) / 0.15f).coerceIn(0f, 1f)
-        if (dot > 0f) drawCircle(color.copy(alpha = dot), 2.4.dp.toPx() * (0.5f + 0.5f * dot), Offset(size.width, y(values.last())))
+        if (dot > 0f) {
+            val end = Offset(size.width, y(values.last()))
+            drawCircle(color.copy(alpha = 0.17f * dot), 6.dp.toPx(), end)
+            drawCircle(color.copy(alpha = dot), 2.7.dp.toPx(), end)
+        }
     }
 }
 
@@ -424,7 +451,7 @@ fun HoldToConfirm(
     Box(
         modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer { this.alpha = alpha }
             .clip(shape)
             .background(accent.copy(alpha = 0.08f))
@@ -488,7 +515,7 @@ fun HoldToConfirm(
                 leading()
                 Spacer(Modifier.width(12.dp))
             }
-            Text(text, style = HudType.Cta, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, Modifier.padding(vertical = 10.dp), style = HudType.Cta, color = TextPrimary, textAlign = TextAlign.Center)
         }
     }
 }
@@ -513,7 +540,11 @@ private class SlideState {
 @Composable
 fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifier: Modifier = Modifier) {
     val loud = tone == GlassTone.Danger || tone == GlassTone.Caution
-    val accent = tone.accent ?: Mint
+    val accent = when (tone) {
+        GlassTone.Danger -> Coral
+        GlassTone.Caution -> Amber
+        else -> IrisMint
+    }
     val trackShape = CircleShape
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -561,7 +592,7 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
                 if (loud) {
                     Modifier.background(accent.copy(alpha = 0.12f)).border(1.dp, accent.copy(alpha = 0.55f), trackShape)
                 } else {
-                    Modifier.background(Brush.verticalGradient(listOf(Color(0xFF3AF7AA), Mint, Color(0xFF0FD487))))
+                    Modifier.background(Brush.linearGradient(listOf(Color(0xFFAEFFF0), IrisMint, Color(0xFF62DFD0))))
                 },
             )
             .clickable(role = Role.Button, onClickLabel = label, onClick = ::tap)
@@ -602,8 +633,13 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(label, style = HudType.Cta, color = if (loud) accent else OnMint)
-            ArrowGlyph(if (loud) accent else OnMint, Modifier.size(width = 14.dp, height = 12.dp))
+            BasicText(
+                label,
+                Modifier.padding(horizontal = 54.dp),
+                style = HudType.Cta.copy(color = if (loud) accent else OnMint),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(11.sp, 16.sp, 1.sp),
+            )
         }
         Box(
             Modifier
@@ -611,10 +647,10 @@ fun SwipeToTrade(label: String, tone: GlassTone, onComplete: () -> Unit, modifie
                 .offset { IntOffset(state.offset.coerceIn(0f, state.travel).roundToInt(), 0) }
                 .size(thumb)
                 .clip(CircleShape)
-                .background(if (loud) accent.copy(alpha = 0.22f) else OnMint.copy(alpha = 0.9f)),
+                .background(if (loud) accent.copy(alpha = 0.17f) else Color(0xFF0C1D21)),
             contentAlignment = Alignment.Center,
         ) {
-            ChevronGlyph(if (loud) accent else Mint, Modifier.size(width = 9.dp, height = 14.dp))
+            ArrowGlyph(accent, Modifier.size(width = 18.dp, height = 16.dp), stroke = 2.dp)
         }
     }
 }

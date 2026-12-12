@@ -20,16 +20,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import trade.scouter.app.data.Candle
-import trade.scouter.app.ui.components.EmphasizedDecelerate
-import trade.scouter.app.ui.components.rememberReducedMotion
-import trade.scouter.app.ui.theme.Crimson
-import trade.scouter.app.ui.theme.HudType
-import trade.scouter.app.ui.theme.Mint
-import trade.scouter.app.ui.theme.TextMuted
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import trade.scouter.app.data.Candle
+import trade.scouter.app.ui.components.EmphasizedDecelerate
+import trade.scouter.app.ui.components.rememberReducedMotion
+import trade.scouter.app.ui.theme.Coral
+import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
+import trade.scouter.app.ui.theme.TextMuted
 
 /**
  * Hand-drawn candlestick chart over faint gridlines, with volume along the bottom sixth.
@@ -65,6 +65,11 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
         }
 
+        for (i in 1..3) {
+            val gx = size.width * i / 4f
+            drawLine(grid, Offset(gx, priceTop), Offset(gx, priceTop + priceHeight), strokeWidth = 0.75.dp.toPx())
+        }
+
         var (lo, hi) = chartRange(candles)
         if (hi <= lo) { // flat: pad so the line sits mid-chart
             val pad = if (hi == 0.0) 1.0 else hi * 0.01
@@ -95,7 +100,7 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             val t = ((p * (n + spread) - i) / spread).coerceIn(0f, 1f)
             if (t <= 0f) return@forEachIndexed
             val up = c.close >= c.open
-            val color = if (up) Mint else Crimson
+            val color = if (up) IrisMint else Coral
             val cx = slot * i + slot / 2
             val mid = y((c.open + c.close) / 2)
             fun grow(v: Float) = mid + (v - mid) * t
@@ -105,13 +110,13 @@ fun OhlcvChart(candles: List<Candle>, modifier: Modifier = Modifier, height: Dp 
             drawRect((if (up) color else color.copy(alpha = 0.9f)).copy(alpha = (if (up) 1f else 0.9f) * t), Offset(cx - body / 2, top), Size(body, height))
 
             val vh = (volumeHeight * (c.volume / maxVolume)).toFloat() * t
-            drawRect(color.copy(alpha = 0.22f * t), Offset(cx - body / 2, size.height - vh), Size(body, vh))
+            drawRect(color.copy(alpha = 0.35f * t), Offset(cx - body / 2, size.height - vh), Size(body, vh))
         }
         // Last close marker with a soft halo, once the series is in.
         val dot = ((p - 0.8f) / 0.2f).coerceIn(0f, 1f)
         if (dot > 0f) {
             val end = Offset(slot * (candles.size - 1) + slot / 2, y(last))
-            val tint = if (last >= first) Mint else Crimson
+            val tint = if (last >= first) IrisMint else Coral
             drawCircle(tint.copy(alpha = 0.22f * dot), radius = 6.dp.toPx(), center = end)
             drawCircle(tint.copy(alpha = dot), radius = 2.6.dp.toPx(), center = end)
         }

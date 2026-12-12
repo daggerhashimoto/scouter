@@ -43,6 +43,16 @@ class ReceiptModelTest {
         timeframe: String = "4h",
     ) = IntelState(mint = mint, hud = hud, selected = selected, timeframe = timeframe)
 
+    @Test
+    fun `share caption matches the side and only links to a real swap`() {
+        assertEquals("Sold \$JUP with Scouter\nhttps://solscan.io/tx/${sell.signature}", receiptShareText(sell))
+        assertEquals("Sold \$JUP with Scouter", receiptShareText(sell.copy(signature = null)))
+        assertEquals(
+            "Paper buy \$BONK with Scouter\nSimulated paper trade. No funds moved.",
+            receiptShareText(paperBuy.copy(signature = sell.signature)),
+        )
+    }
+
     // --- Snapshot mapping ---
 
     @Test

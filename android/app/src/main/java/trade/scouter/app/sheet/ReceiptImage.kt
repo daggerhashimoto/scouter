@@ -14,12 +14,12 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.R
 import trade.scouter.app.swap.SwapReceipt
-import java.io.File
 
 /**
  * The branded share image: 1080 × 1350 px (4:5), drawn on Canvas in the Obsidian Glass language.
@@ -69,6 +69,7 @@ object ReceiptImage {
         val scene = ReceiptScene(
             receiptCopy(receipt), snapshot?.takeIf { it.receiptId == receipt.id }, logo, ReceiptFonts(context),
             wordmark = checkNotNull(context.getDrawable(R.drawable.scouter_lockup)),
+            horizon = checkNotNull(context.getDrawable(R.drawable.scouter_horizon)).mutate(),
         )
         val canvas = Canvas(bitmap)
         when (style) {

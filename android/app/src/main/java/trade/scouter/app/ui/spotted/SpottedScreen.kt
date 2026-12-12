@@ -1,6 +1,6 @@
 package trade.scouter.app.ui.spotted
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,12 +20,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -36,37 +38,41 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.abs
+import trade.scouter.app.R
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
 import trade.scouter.app.data.Verdict
 import trade.scouter.app.data.percentSince
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
-import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GroupLabel
 import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.RowShape
 import trade.scouter.app.ui.components.ScreenHeader
+import trade.scouter.app.ui.components.ScreenTabs
 import trade.scouter.app.ui.components.SourceChip
 import trade.scouter.app.ui.components.TagBadge
+import trade.scouter.app.ui.components.appPanel
 import trade.scouter.app.ui.components.changeTint
-import trade.scouter.app.ui.components.signedPercent
+import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.components.formatTimeAgo
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
-import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.components.signedPercent
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.ScouterTheme
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
-import trade.scouter.app.ui.theme.glass
 
-/** Every token the sheet loaded, newest first, with how its price moved since it was spotted. */
+/** Token history, with live price changes since the first check. */
 @Composable
 fun SpottedScreen(onOpen: (mint: String) -> Unit, modifier: Modifier = Modifier, onOpenSandbox: (() -> Unit)? = null) {
     val viewModel: SpottedViewModel = viewModel()
@@ -89,7 +95,11 @@ internal fun SpottedBody(
     modifier: Modifier = Modifier,
     onOpenSandbox: (() -> Unit)? = null,
 ) {
-    val (sandbox, real) = remember(entries) { entries.partition { it.isSandbox } }
+    var byMove by rememberSaveable { mutableStateOf(false) }
+    val (sandbox, real) = remember(entries, prices.usd, byMove) {
+        val ordered = if (byMove) byLargestMove(entries, prices.usd) else entries
+        ordered.partition { it.isSandbox }
+    }
     PullToRefreshBox(isRefreshing = prices.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -97,6 +107,11 @@ internal fun SpottedBody(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "header") { Header(prices) }
+            if (entries.size > 1) {
+                item(key = "sort") {
+                    ScreenTabs(listOf(false, true), byMove, { if (it) "Biggest moves" else "Recent" }) { byMove = it }
+                }
+            }
             if (entries.isEmpty()) {
                 item(key = "empty") { EmptyState(onOpenSandbox) }
             }
@@ -106,9 +121,8 @@ internal fun SpottedBody(
             if (sandbox.isNotEmpty()) {
                 item(key = "sandbox-label") {
                     GroupLabel(
-                        "From the Sandbox",
+                        "Sandbox",
                         Modifier.padding(top = if (real.isEmpty()) 0.dp else 18.dp),
-                        note = "Demo taps, kept apart from what you spot for real.",
                     )
                 }
                 items(sandbox, key = { "sandbox-" + it.mint }) { entry ->
@@ -119,17 +133,20 @@ internal fun SpottedBody(
     }
 }
 
+/** Missing quotes sort last. Kotlin's stable sort preserves recency for ties. */
+internal fun byLargestMove(entries: List<SpottedEntry>, usd: Map<String, Double?>): List<SpottedEntry> =
+    entries.sortedByDescending { percentSince(it.firstPriceUsd, usd[it.mint])?.let { change -> abs(change) } }
+
 @Composable
 private fun Header(prices: SpottedPrices) {
     ScreenHeader(
         "Spotted",
-        "What you checked, and how it has moved since.",
-        Modifier.padding(bottom = 0.dp),
+        "Track prices from your first check.",
         below = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CoinGeckoAttribution()
-                    if (prices.stale) TagBadge("delayed", TextMuted)
+                    if (prices.stale) TagBadge("Delayed", TextMuted)
                 }
                 if (prices.failed) {
                     Text("Couldn't update every price. Pull down to retry.", style = HudType.Label, color = Amber)
@@ -141,11 +158,18 @@ private fun Header(prices: SpottedPrices) {
 
 @Composable
 private fun EmptyState(onOpenSandbox: (() -> Unit)?) {
-    GlassPanel(padding = PaddingValues(horizontal = 22.dp, vertical = 28.dp)) {
-        ScopeMark(Modifier.align(Alignment.CenterHorizontally).size(72.dp))
-        Spacer(Modifier.height(20.dp))
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painterResource(R.drawable.spotted_scope),
+            contentDescription = null,
+            modifier = Modifier.size(width = 232.dp, height = 146.dp),
+        )
+        Spacer(Modifier.height(22.dp))
         Text(
-            "Nothing spotted yet",
+            "Your first token goes here",
             Modifier.fillMaxWidth(),
             style = AppType.CardTitle.copy(fontSize = AppType.Symbol.fontSize * 1.12f),
             color = TextPrimary,
@@ -153,97 +177,94 @@ private fun EmptyState(onOpenSandbox: (() -> Unit)?) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Every token you check in Scouter lands here with its price at that moment. Come back later to see how it moved.",
+            "Search on Home or tap the floating pill to start tracking a token.",
             Modifier.fillMaxWidth(),
-            style = AppType.Body,
-            color = TextMuted,
+            style = AppType.Lede,
+            color = TextSecondary,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(20.dp))
-        Column(Modifier.fillMaxWidth().glassInset().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            listOf("Tap the pill", "Share a post to Scouter", "Search on Home").forEachIndexed { i, way ->
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", Modifier.width(22.dp), style = HudType.ValueStrong, color = TextMuted)
-                    Text(way, style = AppType.BodyStrong, color = TextSecondary)
-                }
-            }
-        }
         if (onOpenSandbox != null) {
-            Spacer(Modifier.height(18.dp))
-            PrimaryCta("Try the Sandbox", onOpenSandbox)
+            Spacer(Modifier.height(24.dp))
+            PrimaryCta("Try Sandbox", onOpenSandbox, accent = IrisMint)
         }
-    }
-}
-
-/** Concentric rings with a centre dot: the Spotted tab glyph, large and quiet. */
-@Composable
-private fun ScopeMark(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val c = center
-        val r = size.minDimension / 2
-        listOf(1f to 0.06f, 0.68f to 0.10f, 0.36f to 0.18f).forEach { (k, a) ->
-            drawCircle(Color.White.copy(alpha = a), r * k - 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
-        }
-        drawCircle(TextSecondary, 3.dp.toPx(), c)
     }
 }
 
 @Composable
 private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, onOpen: (String) -> Unit, quiet: Boolean = false) {
+    val compact = compactLayout()
     val change = percentSince(entry.firstPriceUsd, nowPrice)
-    // Sandbox rows sit recessed instead of raised: the same facts, quieter.
-    Row(
+    val prices = buildAnnotatedString {
+        append(hudPriceText(entry.firstPriceUsd))
+        append(" → ")
+        append(hudPriceText(nowPrice))
+    }
+
+    @Composable
+    fun Change() {
+        Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change))
+    }
+
+    @Composable
+    fun Prices(modifier: Modifier = Modifier) {
+        Text(
+            prices,
+            modifier.spokenPrices(prices),
+            style = HudType.Label,
+            color = TextSecondary,
+            textAlign = TextAlign.End,
+        )
+    }
+
+    Column(
         Modifier
             .fillMaxWidth()
-            .then(if (quiet) Modifier.glassInset(RowShape) else Modifier.glass(RowShape, outer = false).clip(RowShape))
+            .then(if (quiet) Modifier.glassInset(RowShape) else Modifier.appPanel(RowShape))
             .clickable(role = Role.Button) { onOpen(entry.mint) }
             .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoinLogo(entry.imageUrl, entry.symbol, 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    entry.symbol?.let { "$$it" } ?: entry.mint.shortAddress(),
-                    Modifier.weight(1f, fill = false),
-                    style = AppType.Symbol,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                verdictTag(entry)?.let { (label, color) ->
-                    Spacer(Modifier.width(8.dp))
-                    TagBadge(label, color)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CoinLogo(entry.imageUrl, entry.symbol, 42.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        entry.symbol?.let { "$$it" } ?: entry.mint.shortAddress(),
+                        Modifier.weight(1f, fill = false),
+                        style = AppType.Symbol,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    verdictTag(entry)?.let { (label, color) ->
+                        Spacer(Modifier.width(8.dp))
+                        TagBadge(label, color)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!quiet) {
+                        SourceChip(sourceLabel(entry.source))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!quiet) {
-                    SourceChip(sourceLabel(entry.source))
-                    Spacer(Modifier.width(8.dp))
+            if (!compact) {
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(0.84f)) {
+                    Change()
+                    Spacer(Modifier.height(6.dp))
+                    Prices()
                 }
-                Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(8.dp))
-            val prices = buildAnnotatedString {
-                append(hudPriceText(entry.firstPriceUsd))
-                append("  →  ")
-                append(hudPriceText(nowPrice))
-            }
-            Text(
-                prices,
-                Modifier.spokenPrices(prices),
-                style = HudType.Value,
-                color = TextSecondary,
-                maxLines = 1,
-            )
         }
-        Spacer(Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change), maxLines = 1)
-            Spacer(Modifier.height(3.dp))
-            Text("since spotted", style = AppType.Caption, color = TextMuted)
+        if (compact) {
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Change()
+                Spacer(Modifier.width(8.dp))
+                Prices(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -261,7 +282,7 @@ private fun verdictTag(entry: SpottedEntry): Pair<String, Color>? = when (entry.
 
 private fun spottedLine(entry: SpottedEntry, nowMillis: Long): String {
     val ago = formatTimeAgo(entry.firstSeenMillis, nowMillis)
-    return if (entry.count > 1) "$ago · seen ${entry.count}×" else ago
+    return if (entry.count > 1) "$ago · ${entry.count}×" else ago
 }
 
 private fun sourceLabel(source: SpottedSource): String = when (source) {
@@ -276,7 +297,7 @@ private fun sourceLabel(source: SpottedSource): String = when (source) {
 
 @Preview
 @Composable
-private fun SpottedPreview() {
+internal fun SpottedPreview() {
     val now = 1_765_400_000_000
     val entries = listOf(
         SpottedEntry("A", "BONK", "Bonk", null, now - 7_200_000, 0.00002, Verdict.SAFE, SpottedSource.TELEGRAM, now - 600_000, 3),

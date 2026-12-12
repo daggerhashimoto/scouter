@@ -164,7 +164,7 @@ internal fun Canvas.glassCard(rect: RectF, radius: Float, accent: Color, glow: F
 
 /** Match the app header on both 1080 px share layouts. */
 internal fun Canvas.wordmark(logo: Drawable, x: Float, centerY: Float) {
-    val height = 46
+    val height = 66
     val width = height * logo.intrinsicWidth / logo.intrinsicHeight
     val left = x.toInt()
     val top = centerY.toInt() - height / 2

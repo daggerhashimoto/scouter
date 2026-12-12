@@ -1,5 +1,9 @@
 package trade.scouter.app.ui.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,10 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,42 +26,54 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import trade.scouter.app.R
 import trade.scouter.app.WalletUiState
 import trade.scouter.app.ui.components.ArrowGlyph
+import trade.scouter.app.ui.components.ControlGlyph
+import trade.scouter.app.ui.components.ControlIcon
 import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GlassSwitch
-import trade.scouter.app.ui.components.PillMark
 import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.ScouterLogo
 import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.TagBadge
-import trade.scouter.app.ui.components.glassInset
+import trade.scouter.app.ui.components.compactLayout
+import trade.scouter.app.ui.components.horizon
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.theme.AppType
-import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
-import trade.scouter.app.ui.theme.Mint
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.OnMint
 import trade.scouter.app.ui.theme.ScouterTheme
 import trade.scouter.app.ui.theme.SurfaceRaised
-import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
@@ -74,28 +92,28 @@ fun HomeScreen(
     onDisconnect: () -> Unit,
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSandbox: (() -> Unit)? = null,
 ) {
     GlassScreen(modifier) {
-        Header()
-        val gap = Modifier.height(14.dp)
+        Column(Modifier.fillMaxWidth().horizon(home = true)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ScouterLogo(Modifier.height(32.dp))
+                Spacer(Modifier.weight(1f))
+                if (onOpenSandbox != null) {
+                    SmallGlassButton("Try Sandbox", onOpenSandbox)
+                }
+            }
+            Spacer(Modifier.height(42.dp))
+            SearchCard(onSearch)
+            Spacer(Modifier.height(30.dp))
+        }
         if (setup.showOnboarding) {
             SetupCard(setup, setupActions)
-            Spacer(gap)
+        } else {
+            PillCard(setup, setupActions)
         }
-        PillCard(setup, setupActions)
-        Spacer(gap)
-        SearchCard(onSearch)
-        Spacer(gap)
+        Spacer(Modifier.height(16.dp))
         WalletCard(wallet, onConnect, onSignIn, onDisconnect)
-    }
-}
-
-@Composable
-private fun Header() {
-    Column(Modifier.fillMaxWidth().padding(start = 2.dp, top = 12.dp, bottom = 24.dp)) {
-        ScouterLogo(Modifier.height(44.dp))
-        Spacer(Modifier.height(8.dp))
-        Text("Check tokens in your X feed or Telegram chats before you trade.", style = AppType.Lede, color = TextMuted)
     }
 }
 
@@ -103,30 +121,58 @@ private fun Header() {
 @Composable
 private fun PillCard(setup: SetupState, actions: SetupActions) {
     val on = setup.pillOn
-    GlassPanel(tone = if (on) GlassTone.Verified else GlassTone.Neutral) {
+    GlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PillMark(on)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pill", style = AppType.CardTitle, color = TextPrimary)
-                    Spacer(Modifier.width(8.dp))
-                    TagBadge(if (on) "On" else "Off", if (on) Mint else TextMuted)
+            if (!compactLayout()) {
+                if (on && setup.scanOn) {
+                    Image(
+                        painterResource(R.drawable.spotted_scope),
+                        contentDescription = null,
+                        modifier = Modifier.size(width = 82.dp, height = 64.dp),
+                    )
+                } else {
+                    ControlIcon(ControlGlyph.Pill)
                 }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        !on -> "Floating pill"
+                        setup.scanOn -> "Scanner active"
+                        else -> "Clipboard mode"
+                    },
+                    style = AppType.CardTitle,
+                    color = if (on) IrisMint else TextPrimary,
+                )
                 Spacer(Modifier.height(4.dp))
-                Text(pillBody(setup), style = AppType.Body, color = TextMuted)
+                Text(pillBody(setup), style = AppType.Body, color = TextSecondary)
             }
             Spacer(Modifier.width(12.dp))
-            GlassSwitch(checked = on, onCheckedChange = { actions.requestPill(setup, it) })
+            GlassSwitch(
+                checked = on,
+                onCheckedChange = { actions.requestPill(setup, it) },
+                modifier = Modifier.semantics { contentDescription = "Floating pill" },
+            )
+        }
+        if (on && setup.hasScanner && !setup.scanOn) {
+            Spacer(Modifier.height(12.dp))
+            Text(SCANNER_PRIVACY_NOTE, style = HudType.Label, color = TextSecondary)
+            Spacer(Modifier.height(10.dp))
+            if (setup.grants.scanner) {
+                SmallGlassButton("Enable scanning", { actions.onScanChange(true) })
+            } else {
+                SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+            }
         }
     }
 }
 
 private fun pillBody(setup: SetupState): String = when {
-    !setup.grants.overlay -> "Needs permission to display over other apps."
-    setup.pillOn && setup.scanOn -> "The pill lights up when a post or message mentions a token."
+    !setup.grants.overlay -> "Allow Scouter to display over other apps to use the pill."
+    setup.pillOn && setup.scanOn -> "Detecting tokens in X and Telegram."
     setup.pillOn -> "Copy a token address or \$TICKER, then tap the pill."
-    else -> "An edge tab over other apps. Tap it to scout a token."
+    else -> "Turn it on to check tokens without leaving your feed or chat."
 }
 
 @Composable
@@ -138,36 +184,40 @@ fun WalletCard(
 ) {
     val walletKind = LocalWalletKind.current
     GlassPanel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Wallet", style = AppType.CardTitle, color = TextPrimary)
-            Spacer(Modifier.width(8.dp))
-            when {
-                state.address == null -> TagBadge("Not connected", TextMuted)
-                state.signedIn -> TagBadge("Signed in", Mint)
-                else -> TagBadge("Connected", TextSecondary)
-            }
-            if (state.address != null && state.hasSgt) {
-                Spacer(Modifier.width(6.dp))
-                TagBadge(
-                    "Seeker SGT",
-                    VioletText,
-                    Modifier.semantics { contentDescription = "Seeker Genesis Token verified" },
-                )
-            }
-        }
         if (state.address == null) {
-            Spacer(Modifier.height(4.dp))
-            Text(walletKind.connectPrompt, style = AppType.Body, color = TextMuted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ControlIcon(ControlGlyph.Wallet)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Wallet", style = AppType.CardTitle, color = TextPrimary)
+                    Spacer(Modifier.height(3.dp))
+                    Text("Only needed for live swaps.", style = AppType.Body, color = TextSecondary)
+                }
+            }
             Spacer(Modifier.height(16.dp))
             if (walletKind == WalletKind.SEED_VAULT) {
                 SeekerConnectButton(onClick = onConnect, modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading)
             } else {
                 // Seeker Connect's own button says "Connect with Seeker"; elsewhere any Solana wallet answers.
-                PrimaryCta("Connect wallet", onConnect, enabled = !state.isLoading)
+                PrimaryCta("Connect wallet", onConnect, enabled = !state.isLoading, accent = IrisMint)
             }
         } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Wallet", style = AppType.CardTitle, color = TextPrimary)
+                Spacer(Modifier.weight(1f))
+                if (state.hasSgt) {
+                    TagBadge("Seeker SGT", VioletText, Modifier.semantics { contentDescription = "Seeker Genesis Token verified" })
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    if (state.signedIn) "Signed in" else "Connected",
+                    style = HudType.ValueStrong,
+                    color = IrisMint,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             val skr = state.skrDomain?.takeIf { it.isNotBlank() }
+            val compact = compactLayout()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AddressMark(state.address, skr, state.hasSgt)
                 Spacer(Modifier.width(12.dp))
@@ -191,12 +241,18 @@ fun WalletCard(
                         maxLines = 1,
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                if (!compact) {
+                    Spacer(Modifier.width(8.dp))
+                    SmallGlassButton("Disconnect", onDisconnect, enabled = !state.isLoading)
+                }
+            }
+            if (compact) {
+                Spacer(Modifier.height(12.dp))
                 SmallGlassButton("Disconnect", onDisconnect, enabled = !state.isLoading)
             }
             if (!state.signedIn) {
                 Spacer(Modifier.height(16.dp))
-                PrimaryCta("Sign in with Solana", onSignIn, enabled = !state.isLoading)
+                PrimaryCta("Sign in with Solana", onSignIn, enabled = !state.isLoading, accent = IrisMint)
             }
         }
         state.message?.let {
@@ -222,14 +278,17 @@ private fun AddressMark(address: String, skrDomain: String? = null, hasSgt: Bool
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(if (hasSgt) Violet.copy(alpha = 0.14f) else SurfaceRaised)
+            .background(
+                if (hasSgt) Brush.linearGradient(listOf(Violet.copy(alpha = 0.4f), SurfaceRaised))
+                else Brush.linearGradient(listOf(Color(0xFF244A4F), Color(0xFF2D2845))),
+            )
             .border(1.dp, if (hasSgt) VioletText.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             walletMonogram(address, skrDomain),
             style = HudType.ValueStrong,
-            color = if (hasSgt) VioletText else TextSecondary,
+            color = if (hasSgt) VioletText else IrisMint,
         )
     }
 }
@@ -238,40 +297,88 @@ private fun AddressMark(address: String, skrDomain: String? = null, hasSgt: Bool
 private fun SearchCard(onSearch: (String) -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
     val ready = input.isNotBlank()
-    val submit = { if (ready) onSearch(input.trim()) }
-    GlassPanel {
-        Text("Scout a token", style = AppType.CardTitle, color = TextPrimary)
-        Spacer(Modifier.height(4.dp))
-        Text("Paste a contract address or type a \$TICKER.", style = AppType.Body, color = TextMuted)
-        Spacer(Modifier.height(14.dp))
+    var focused by remember { mutableStateOf(false) }
+    val duration = if (rememberReducedMotion()) 0 else 180
+    val edge by animateColorAsState(
+        if (focused) IrisMint else Color(0xFF576475),
+        animationSpec = tween(duration),
+        label = "Search focus",
+    )
+    val action by animateColorAsState(
+        if (ready) IrisMint else Color(0xFF29323E),
+        animationSpec = tween(duration),
+        label = "Search ready",
+    )
+    val focus = LocalFocusManager.current
+    val submit = {
+        if (ready) {
+            focus.clearFocus()
+            onSearch(input.trim())
+        }
+    }
+    Column {
+        Text("Check a token", Modifier.semantics { heading() }, style = AppType.ScreenTitle, color = Color.White)
+        Spacer(Modifier.height(19.dp))
+        val shape = RoundedCornerShape(21.dp)
         Row(
-            Modifier.fillMaxWidth().height(54.dp).glassInset(CircleShape).padding(start = 18.dp, end = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
+                .background(Color(0xF910141D))
+                .border(1.dp, Brush.linearGradient(listOf(edge, edge.copy(alpha = 0.48f), edge)), shape)
+                .padding(start = 19.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val searchTint = if (focused) IrisMint else TextSecondary
+            Canvas(Modifier.size(20.dp)) {
+                val radius = size.width * 0.335f
+                val stroke = 1.8.dp.toPx()
+                drawCircle(searchTint, radius, Offset(size.width * 0.405f, size.height * 0.405f), style = Stroke(stroke))
+                drawLine(searchTint, Offset(size.width * 0.65f, size.height * 0.65f),
+                    Offset(size.width * 0.92f, size.height * 0.92f), stroke, StrokeCap.Round)
+            }
+            Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (input.isEmpty()) Text("\$TICKER or mint address", style = AppType.Body.copy(fontSize = HudType.Cta.fontSize), color = TextFaint)
+                if (input.isEmpty()) {
+                    Text(
+                        if (compactLayout()) "Ticker or address" else "Ticker or token address",
+                        style = AppType.Lede,
+                        color = TextSecondary,
+                    )
+                }
                 BasicTextField(
                     value = input,
                     onValueChange = { input = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = "Token ticker or address" }
+                        .padding(vertical = 14.dp),
                     singleLine = true,
                     textStyle = AppType.Body.copy(fontSize = HudType.Cta.fontSize, color = TextPrimary),
-                    cursorBrush = SolidColor(Mint),
+                    cursorBrush = SolidColor(IrisMint),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
                 )
             }
+            if (input.isNotEmpty()) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape)
+                        .clickable(role = Role.Button) { input = "" }
+                        .semantics { contentDescription = "Clear search" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", style = AppType.Body.copy(fontSize = 24.sp, lineHeight = 26.sp), color = TextSecondary)
+                }
+            }
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(if (ready) Mint else Color.White.copy(alpha = 0.06f))
+                    .background(action)
                     .clickable(enabled = ready, role = Role.Button, onClick = submit)
-                    .semantics { contentDescription = "Scout" },
+                    .semantics { contentDescription = "Check token" },
                 contentAlignment = Alignment.Center,
             ) {
-                ArrowGlyph(if (ready) OnMint else TextFaint, Modifier.size(width = 15.dp, height = 12.dp))
+                ArrowGlyph(if (ready) OnMint else TextSecondary, Modifier.size(width = 15.dp, height = 12.dp))
             }
         }
     }

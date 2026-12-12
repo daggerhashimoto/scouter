@@ -13,9 +13,11 @@ val TextSecondary = Color(0xFFB4BCC8)
 val TextMuted = Color(0xFF8A94A3)
 val TextFaint = Color(0xFF5E6775)
 
+val IrisMint = Color(0xFF86F6E3) // Scouter wordmark, app controls and exported receipts
 val Mint = Color(0xFF14F195) // positive, verified, primary action
 val Amber = Color(0xFFF59E0B) // caution, copycat
 val Crimson = Color(0xFFEF4444) // danger
+val Coral = Color(0xFFFF837D) // lifted red for small text and marks on dark surfaces
 val Violet = Color(0xFF9945FF) // xStock, SGT
 val VioletText = Color(0xFFB98AFF) // violet lifted for small text on glass
 

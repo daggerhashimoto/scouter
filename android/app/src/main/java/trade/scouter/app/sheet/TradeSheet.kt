@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,9 +37,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -54,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,8 +67,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.util.Locale
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.FairPrice
 import trade.scouter.app.data.TokenHud
@@ -85,12 +90,10 @@ import trade.scouter.app.swap.toUiAmount
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.DisclosureGlyph
-import trade.scouter.app.ui.components.FingerprintGlyph
-import trade.scouter.app.wallet.LocalWalletKind
-import trade.scouter.app.wallet.WalletKind
-import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.EmphasizedDecelerate
+import trade.scouter.app.ui.components.FingerprintGlyph
+import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.HoldToConfirm
 import trade.scouter.app.ui.components.PrimaryCta
@@ -101,6 +104,7 @@ import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.StatusBadge
 import trade.scouter.app.ui.components.TextTabs
 import trade.scouter.app.ui.components.ageHours
+import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.components.formatAge
 import trade.scouter.app.ui.components.formatAmount
 import trade.scouter.app.ui.components.formatCompactUsd
@@ -108,20 +112,21 @@ import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.spokenPrices
-import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.home.walletDisplayName
 import trade.scouter.app.ui.theme.Amber
+import trade.scouter.app.ui.theme.Coral
 import trade.scouter.app.ui.theme.Crimson
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.Surface
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
-import java.math.BigDecimal
-import java.math.BigInteger
-import java.util.Locale
+import trade.scouter.app.ui.theme.VioletText
+import trade.scouter.app.wallet.LocalWalletKind
+import trade.scouter.app.wallet.WalletKind
 
 /** Callbacks from the intel half of the sheet. */
 class IntelActions(
@@ -184,7 +189,7 @@ fun TradeSheetContent(
         Column(dragHandle.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape))
             Spacer(Modifier.height(10.dp))
-            ScouterLogo(Modifier.height(16.dp))
+            ScouterLogo(Modifier.height(19.dp))
         }
         TradeSheetBody(request, intel, list, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
     }
@@ -279,18 +284,20 @@ private fun ColumnScope.Trade(
         onBack = intelActions.onBack.takeIf { request.tokens.size > 1 },
         pairQuote = pay.asset.symbol,
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(10.dp))
     SubLine(hud, swap.ticket?.order?.fairPrice)
     Spacer(Modifier.height(14.dp))
 
     // Chart card
-    Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextTabs(Timeframes.tabs(hud.timeframes), intel.timeframe, intelActions.onTimeframe, Modifier.weight(1f), label = Timeframes::label)
-            if (intel.loading) Skeleton(Modifier.size(width = 28.dp, height = 6.dp), CircleShape)
-            if (hud.stale) Text("cached", Modifier.padding(start = 8.dp), style = HudType.Caption, color = TextMuted)
+    ChartWell {
+        TextTabs(Timeframes.tabs(hud.timeframes), intel.timeframe, intelActions.onTimeframe, label = Timeframes::label)
+        if (hud.stale) {
+            Text("Cached prices", Modifier.padding(start = 6.dp), style = HudType.Caption, color = TextSecondary)
         }
-        OhlcvChart(hud.candleList, Modifier.padding(start = 6.dp, top = 6.dp), height = 132.dp)
+        Box(Modifier.fillMaxWidth().height(3.dp).padding(start = 6.dp)) {
+            if (intel.loading) Skeleton(Modifier.fillMaxWidth().height(3.dp), CircleShape)
+        }
+        OhlcvChart(hud.candleList, Modifier.padding(start = 6.dp, top = 5.dp), height = 136.dp)
     }
     intel.error?.let { error ->
         Spacer(Modifier.height(8.dp))
@@ -363,15 +370,16 @@ private fun TradeForm(
             swap.side,
             label = { if (it == Side.BUY) "Buy" else "Sell" },
             onSelect = swapActions.onSide,
-            accent = { if (it == Side.BUY) Mint else Crimson },
+            modifier = Modifier.weight(1f),
+            accent = { if (it == Side.BUY) IrisMint else Coral },
         )
-        Spacer(Modifier.weight(1f))
-        Text(if (swap.side == Side.BUY) "with" else "for", Modifier.padding(end = 8.dp), style = HudType.Label, color = TextMuted)
+        Text(if (swap.side == Side.BUY) "with" else "for", Modifier.padding(horizontal = 10.dp), style = HudType.Label, color = TextMuted)
         Segmented(
             QuoteAsset.entries.filter { it.mint != token.mint },
             pay,
             label = { it.asset.symbol },
             onSelect = swapActions.onQuoteAsset,
+            modifier = Modifier.weight(1.08f),
         )
     }
     Spacer(Modifier.height(10.dp))
@@ -380,39 +388,18 @@ private fun TradeForm(
     var customOpen by rememberSaveable { mutableStateOf(false) }
     val custom = customOpen || swap.customText.isNotEmpty()
     // MAX only with a connected wallet and a known balance to spend (see maxSpend).
-    if (maxSpend(walletAddress, bag, swap.side, token, pay) != null) {
-        MaxChipRow(
-            swap = swap,
-            custom = custom,
-            onPreset = { usd ->
-                customOpen = false
-                swapActions.onPreset(usd)
-            },
-            onCustom = { customOpen = true },
-            onMax = {
-                customOpen = false
-                swapActions.onMax()
-            },
-        )
-    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PRESETS_USD.forEach { usd ->
-            GlassChip(
-                "$${usd.toPlainString()}",
-                selected = !custom && swap.usd == usd,
-                onClick = {
-                    customOpen = false
-                    swapActions.onPreset(usd)
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        GlassChip(
-            if (custom && swap.usd != null && swap.customText.isNotEmpty()) "$${swap.usd.toPlainString()}" else "Custom",
-            selected = custom,
-            onClick = { customOpen = true },
-            modifier = Modifier.weight(1.25f),
-        )
-    }
+    AmountChips(
+        swap, custom, showMax = maxSpend(walletAddress, bag, swap.side, token, pay) != null,
+        onPreset = { usd ->
+            customOpen = false
+            swapActions.onPreset(usd)
+        },
+        onCustom = { customOpen = true },
+        onMax = {
+            customOpen = false
+            swapActions.onMax()
+        },
+    )
     if (custom) {
         Spacer(Modifier.height(8.dp))
         CustomAmount(swap.customText, swapActions)
@@ -441,9 +428,9 @@ private fun TradeForm(
     val ready = swap.ticket != null && !swap.filling && !swap.quoting
     // A risky token keeps the action, but never in the inviting mint.
     val ctaAccent = when (badge) {
-        BadgeKind.DANGER, BadgeKind.COPYCAT_DANGER -> Crimson
+        BadgeKind.DANGER, BadgeKind.COPYCAT_DANGER -> Coral
         BadgeKind.COPYCAT, BadgeKind.CAUTION -> Amber
-        else -> Mint
+        else -> IrisMint
     }
     val canSign = ready && walletAddress != null && shortfall == null
     val walletKind = LocalWalletKind.current
@@ -474,14 +461,17 @@ private fun TradeForm(
     var details by rememberSaveable { mutableStateOf(initialDetails) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // Paper fill stays available whatever the wallet holds.
-        QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = TextSecondary, modifier = Modifier.padding(start = 0.dp))
-        if (walletAddress == null) {
-            Text("· no wallet connected", style = HudType.Caption, color = TextFaint, maxLines = 1)
+        QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
+        if (walletAddress == null && !compactLayout()) {
+            Text("· no wallet connected", style = HudType.Caption, color = TextMuted, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
         QuietAction("Details", { details = !details }, color = TextSecondary) {
             DisclosureGlyph(TextSecondary, up = details, modifier = Modifier.size(width = 10.dp, height = 8.dp))
         }
+    }
+    if (walletAddress == null && compactLayout()) {
+        Text("No wallet connected", Modifier.padding(start = 12.dp), style = HudType.Label, color = TextSecondary)
     }
     AnimatedVisibility(details, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
         Details(request, intel, hud, walletAddress, walletSkrDomain, intelActions)
@@ -521,29 +511,41 @@ private enum class SheetPhase { STATES, SKELETON, TRADE }
 @Composable
 private fun ColumnScope.TradeSkeleton(title: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Skeleton(Modifier.size(26.dp), CircleShape)
+        Skeleton(Modifier.size(34.dp), CircleShape)
         Spacer(Modifier.width(8.dp))
         Text(title, Modifier.weight(1f), style = HudType.Title, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Placeholder { StatusBadge(BadgeKind.VERIFIED) }
     }
-    Spacer(Modifier.height(6.dp))
-    Placeholder(Modifier.width(180.dp)) { Text("$0.00", style = HudType.Label.copy(fontSize = HudType.Value.fontSize), maxLines = 1) }
+    Spacer(Modifier.height(10.dp))
+    Skeleton(Modifier.size(width = 144.dp, height = 48.dp))
     Spacer(Modifier.height(14.dp))
-    Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
+    ChartWell {
         TextTabs(Timeframes.DEFAULT, "", {}, label = Timeframes::label)
-        Skeleton(Modifier.padding(start = 6.dp, top = 6.dp).fillMaxWidth().height(132.dp), RoundedCornerShape(10.dp))
+        Skeleton(Modifier.padding(start = 6.dp, top = 6.dp).fillMaxWidth().height(136.dp), RoundedCornerShape(10.dp))
     }
     Spacer(Modifier.height(12.dp))
     Placeholder(Modifier.fillMaxWidth(), CircleShape) { Segmented(listOf("Buy"), "Buy", { it }, {}) }
     Spacer(Modifier.height(10.dp))
     Placeholder(Modifier.fillMaxWidth(), CircleShape) { GlassChip("$1", selected = false, onClick = {}) }
     Spacer(Modifier.height(10.dp))
-    Skeleton(Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp))
+    Skeleton(Modifier.fillMaxWidth().height(64.dp), RoundedCornerShape(14.dp))
     Spacer(Modifier.height(12.dp))
     Skeleton(Modifier.fillMaxWidth().height(54.dp), RoundedCornerShape(16.dp))
     Placeholder(Modifier.padding(top = 4.dp)) { QuietAction("Paper fill", {}) }
     Spacer(Modifier.height(6.dp))
     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 14.dp))
+}
+
+@Composable
+private fun ChartWell(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Color(0xFF0B0E15), shape)
+            .border(1.dp, Color(0x22D4E4FF), shape)
+            .padding(start = 8.dp, end = 14.dp, top = 4.dp, bottom = 14.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -554,34 +556,50 @@ private fun ColumnScope.Footer(request: SheetRequest) {
     )
 }
 
-/** "$0.0₅1872 · −1.69% 24h", then the fair-price spread once a quote exists. */
+/** Price and 24-hour change opposite the spread once a quote exists. */
 @Composable
 private fun SubLine(hud: TokenHud, fair: FairPrice?) {
     val change = hud.change.h24
     val spread = fair?.spreadBps
-    val line = buildAnnotatedString {
-        withStyle(SpanStyle(color = TextSecondary)) { append(hudPriceText(hud.priceUsd)) }
-        append("  ")
-        withStyle(SpanStyle(color = changeColor(change))) { append(signedPercent(change)) }
-        withStyle(SpanStyle(color = TextMuted)) { append(" 24h") }
+    val price = hudPriceText(hud.priceUsd)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                price,
+                Modifier.fillMaxWidth().spokenPrices(price),
+                style = HudType.Price.copy(color = TextPrimary, letterSpacing = (-0.6).sp),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(13.sp, 24.sp, 1.sp),
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = changeColor(change))) { append(signedPercent(change)) }
+                    append("  24h")
+                },
+                style = HudType.Value,
+                color = TextSecondary,
+            )
+        }
         if (spread != null) {
-            withStyle(SpanStyle(color = TextMuted)) { append("  ·  CoinGecko spread ") }
-            withStyle(SpanStyle(color = if (fair.warning) Amber else Mint)) { append(String.format(Locale.US, "%+.2f%%", spread / 100).replace('-', '\u2212')) }
+            Spacer(Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text("CoinGecko spread", style = HudType.Label, color = TextSecondary)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    String.format(Locale.US, "%+.2f%%", spread / 100).replace('-', '−'),
+                    style = HudType.ValueStrong,
+                    color = if (fair.warning) Amber else IrisMint,
+                )
+            }
         }
     }
-    Text(
-        line,
-        Modifier.spokenPrices(line),
-        style = HudType.Label.copy(fontSize = HudType.Value.fontSize),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 @Composable
 private fun CustomAmount(text: String, actions: SwapActions) {
     Row(
-        Modifier.fillMaxWidth().glassInset(CircleShape).padding(start = 16.dp, end = 5.dp).height(44.dp),
+        Modifier.fillMaxWidth().glassInset(RoundedCornerShape(18.dp)).padding(start = 16.dp, end = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("$", style = HudType.ValueStrong, color = TextMuted)
@@ -599,58 +617,47 @@ private fun CustomAmount(text: String, actions: SwapActions) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        GlassChip("Quote", selected = text.isNotBlank(), onClick = actions.onSubmitCustom, modifier = Modifier.height(34.dp))
+        GlassChip("Quote", selected = text.isNotBlank(), onClick = actions.onSubmitCustom, modifier = Modifier.width(78.dp))
     }
 }
 
-/**
- * The amount chips with MAX at the end (ref 8). Each chip gets its natural width plus an even
- * share of what's left, so "Custom" and "MAX" never clip where the row fits (any phone from about
- * 340 dp). On a narrower screen the gaps tighten first, then every chip gives up the same width.
- */
+/** Give Custom its own space. At large font scales the presets and actions get separate rows. */
 @Composable
-private fun MaxChipRow(swap: SwapUiState, custom: Boolean, onPreset: (BigDecimal) -> Unit, onCustom: () -> Unit, onMax: () -> Unit) {
-    Layout(
-        content = {
-            PRESETS_USD.forEach { usd ->
-                GlassChip("$${usd.toPlainString()}", selected = !custom && !swap.max && swap.usd == usd, onClick = { onPreset(usd) })
-            }
+private fun AmountChips(
+    swap: SwapUiState,
+    custom: Boolean,
+    showMax: Boolean,
+    onPreset: (BigDecimal) -> Unit,
+    onCustom: () -> Unit,
+    onMax: () -> Unit,
+) {
+    val compact = compactLayout()
+    @Composable
+    fun RowScope.MoreAmounts() {
+        GlassChip("Custom", selected = custom, onClick = onCustom, modifier = Modifier.weight(if (compact) 1f else 1.54f))
+        if (showMax) GlassChip("MAX", selected = swap.max && !custom, onClick = onMax, modifier = Modifier.weight(1.08f))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PRESETS_USD.forEach { usd ->
             GlassChip(
-                if (custom && swap.usd != null && swap.customText.isNotEmpty()) "$${swap.usd.toPlainString()}" else "Custom",
-                selected = custom,
-                onClick = onCustom,
+                "$${usd.toPlainString()}",
+                selected = !custom && !swap.max && swap.usd == usd,
+                onClick = { onPreset(usd) },
+                modifier = Modifier.weight(1f),
             )
-            GlassChip("MAX", selected = swap.max && !custom, onClick = onMax)
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val n = measurables.size
-        val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val minGap = 4.dp.roundToPx()
-        val gap = ((width - natural.sum()) / (n - 1)).coerceIn(minGap, 8.dp.roundToPx())
-        val spare = width - natural.sum() - gap * (n - 1)
-        val share = spare / n // negative only when even the tight row doesn't fit
-        val placeables = measurables.mapIndexed { i, m ->
-            val w = (natural[i] + share).coerceAtLeast(0)
-            m.measure(Constraints(minWidth = w, maxWidth = w))
         }
-        val height = placeables.maxOf { it.height }
-        layout(width, height) {
-            var x = 0
-            placeables.forEach {
-                it.placeRelative(x, (height - it.height) / 2)
-                x += it.width + gap
-            }
-        }
+        if (!compact) MoreAmounts()
+    }
+    if (compact) {
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { MoreAmounts() }
     }
 }
 
-/** One line: "Receive ~0.377 NVDAx · Impact 0.04%", or the state the quote is in. Jupiter is named on the empty state. */
+/** Keep the estimated output, exact MAX input and price impact visible as text scales. */
 @Composable
 private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
-    // At least one line tall; a long quote wraps to a second line rather than cutting off the impact.
-    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).glassInset(RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).glassInset(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
         val ticket = swap.ticket
         when {
             swap.quoting -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -658,27 +665,27 @@ private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
                 Spacer(Modifier.width(10.dp))
                 Skeleton(Modifier.weight(1f).height(8.dp), CircleShape)
             }
-            ticket != null -> Text(
-                buildAnnotatedString {
-                    if (swap.max) {
-                        // MAX: the exact amount spent, then what it buys.
-                        withStyle(SpanStyle(color = TextMuted)) { append("MAX ") }
-                        append(amountText(ticket.inAmount, ticket.input).replace(' ', '\u00A0'))
-                        withStyle(SpanStyle(color = TextMuted)) { append(" → ") }
-                    } else {
-                        withStyle(SpanStyle(color = TextMuted)) { append(if (ticket.side == Side.BUY) "Receive " else "Get ") }
+            ticket != null -> Column {
+                if (swap.max) {
+                    Text("MAX · " + amountText(ticket.inAmount, ticket.input), style = HudType.ValueStrong, color = TextPrimary)
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (ticket.side == Side.BUY) "Receive" else "Get", style = HudType.Label, color = TextSecondary)
+                        Spacer(Modifier.height(4.dp))
+                        Text("~" + shortAmountText(ticket.outAmount, ticket.output), style = HudType.Change, color = TextPrimary)
                     }
-                    // Non-breaking spaces keep each figure whole when the strip wraps.
-                    append(("~" + shortAmountText(ticket.outAmount, ticket.output)).replace(' ', '\u00A0'))
-                    withStyle(SpanStyle(color = TextFaint)) { append("  ·  ") }
-                    withStyle(SpanStyle(color = TextMuted)) { append("Impact\u00A0") }
-                    append(impactText(ticket.order.priceImpact))
-                },
-                style = HudType.Label.copy(color = TextPrimary),
-                maxLines = 2,
-            )
-            swap.unavailable != null -> Text(swap.unavailable, style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            swap.usd == null && !swap.max -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Price impact", style = HudType.Label, color = TextSecondary)
+                        Spacer(Modifier.height(4.dp))
+                        Text(impactText(ticket.order.priceImpact), style = HudType.Change, color = TextPrimary)
+                    }
+                }
+            }
+            swap.unavailable != null -> Text(swap.unavailable, style = HudType.Label, color = TextSecondary)
+            swap.usd == null && !swap.max -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextSecondary)
             else -> Text("No quote yet", style = HudType.Label, color = TextMuted)
         }
     }
@@ -709,7 +716,7 @@ private fun Note(text: String, color: Color) {
 /** DANGER / COPYCAT / CAUTION, directly above the CTA. */
 @Composable
 private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, symbol: String?, onOpen: (Detected) -> Unit) {
-    val color = if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Crimson
+    val color = if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Coral
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier
@@ -727,9 +734,7 @@ private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, sym
                 append(reason)
             },
             Modifier.weight(1f),
-            style = HudType.Label.copy(color = TextPrimary),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            style = HudType.Value.copy(color = TextPrimary),
         )
         if (intel.isCopycat && symbol != null) {
             QuietAction("Open real", { onOpen(Detected.Cashtag(symbol)) }, color = Mint)

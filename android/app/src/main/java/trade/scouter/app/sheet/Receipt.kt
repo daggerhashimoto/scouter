@@ -75,11 +75,12 @@ fun solscanUrl(signature: String): String = "https://solscan.io/tx/$signature"
 
 /** The text shared with the receipt image. A paper fill says it is simulated; a real swap links its transaction. */
 fun receiptShareText(receipt: SwapReceipt): String {
-    val scouted = "Scouted \$${receipt.token.symbol} with Scouter"
+    val trade = receiptCopy(receipt)
+    val caption = "${trade.verb} ${trade.symbol} with Scouter"
     return when {
-        receipt.paper -> "$scouted (paper fill: simulated, no funds moved)"
-        receipt.signature != null -> "$scouted\n${solscanUrl(receipt.signature)}"
-        else -> scouted
+        receipt.paper -> "$caption\nSimulated paper trade. No funds moved."
+        receipt.signature != null -> "$caption\n${solscanUrl(receipt.signature)}"
+        else -> caption
     }
 }
 

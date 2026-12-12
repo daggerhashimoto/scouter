@@ -29,9 +29,10 @@ data class SetupState(
     val scanOn: Boolean get() = hasScanner && grants.scanner && scanEnabled
 
     val setupDone: Boolean
-        get() = grants.overlay && grants.notifications && (!hasScanner || grants.scanner) && pillOn
+        get() = grants.overlay && (!hasScanner || grants.scanner) && pillOn
 
-    val showOnboarding: Boolean get() = !onboardingDismissed && !setupDone
+    /** A running pill always needs a visible stop switch, including clipboard-only use. */
+    val showOnboarding: Boolean get() = !onboardingDismissed && !pillOn
 
     /** On app start or resume: bring the pill back if the user left it on and the grant is still there. */
     val shouldRestorePill: Boolean get() = pillEnabled && grants.overlay && !pillRunning

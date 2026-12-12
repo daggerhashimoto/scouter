@@ -3,6 +3,7 @@ package trade.scouter.app.sheet
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -14,11 +15,10 @@ import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.withSave
 import trade.scouter.app.ui.components.BadgeKind
-import trade.scouter.app.ui.theme.Mint
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Obsidian
 import trade.scouter.app.ui.theme.OnMint
 import trade.scouter.app.ui.theme.TextFaint
-import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.ui.theme.Violet
@@ -31,17 +31,18 @@ internal class ReceiptScene(
     val logo: Bitmap?,
     val fonts: ReceiptFonts,
     val wordmark: Drawable,
+    val horizon: Drawable,
 ) {
     val paper = copy.paper
-    val accent: Color = if (paper) Violet else Mint
-    val accentText: Color = if (paper) VioletText else Mint
+    val accent: Color = if (paper) Violet else IrisMint
+    val accentText: Color = if (paper) VioletText else IrisMint
     val closes: List<Double>? = receiptChart(snapshot)
     val badge: BadgeKind? = snapshot?.badge
     val warning: String? = snapshot?.warning?.takeIf { badge?.isAlarm() == true }
     val chartLabel: String = listOfNotNull("${copy.unit} / USD", snapshot?.timeframe?.let(Timeframes::label)).joinToString(" · ")
     val primary = TextPrimary.argb()
     val secondary = TextSecondary.argb()
-    val muted = TextMuted.argb()
+    val muted = Color(0xFFA8B1C2).argb()
     val faint = TextFaint.argb()
 }
 
@@ -195,8 +196,8 @@ private fun Canvas.detailsGrid(s: ReceiptScene, left: Float, right: Float, top: 
     val height = rowGap * 2 - 4f + if (linkRow || s.paper) 56f else 0f
     if (!draw) return height
     val col = (right - left) / 2
-    val labelSize = 21f
-    val valueSize = 32f
+    val labelSize = 24f
+    val valueSize = 34f
     fun cell(i: Int, label: String, value: (Float, Float, Float) -> Unit) {
         val x = left + (i % 2) * (col + 8f)
         val y = top + (i / 2) * rowGap
@@ -232,11 +233,9 @@ private fun Canvas.detailsGrid(s: ReceiptScene, left: Float, right: Float, top: 
     }
     if (linkRow) {
         val y = top + rowGap * 2 + 40f
-        val p = textPaint(s.fonts.semibold, 28f, Mint.argb())
+        val p = textPaint(s.fonts.semibold, 28f, IrisMint.argb())
         drawText("Verify on Solscan", left, y, p)
-        linkArrow(left + p.measureText("Verify on Solscan") + 14f, y - 2f, 16f, Mint.argb())
-        val note = textPaint(s.fonts.medium, 24f, s.muted).apply { textAlign = Paint.Align.RIGHT }
-        drawText("Swapped on Solana", right, y, note)
+        linkArrow(left + p.measureText("Verify on Solscan") + 14f, y - 2f, 16f, IrisMint.argb())
     } else if (s.paper) {
         val y = top + rowGap * 2 + 40f
         val p = textPaint(s.fonts.medium, 26f, VioletText.argb())
@@ -253,6 +252,25 @@ private fun Canvas.fadedRule(left: Float, right: Float, y: Float, color: Color, 
     })
 }
 
+/** Reuse Home's optical artwork. The paper palette stays violet, including the reflected light. */
+private fun Canvas.receiptBackdrop(s: ReceiptScene, ticket: Boolean = false) {
+    drawColor(Obsidian.argb())
+    if (s.paper) {
+        s.horizon.colorFilter = ColorMatrixColorFilter(
+            floatArrayOf(
+                0.35f, 0f, 0.65f, 0f, 0f,
+                0.45f, 0.16f, 0f, 0f, 0f,
+                0f, 0f, 1f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+    }
+    // In the ticket layout the chart has no panel behind it. End the artwork above the plot.
+    s.horizon.alpha = if (ticket) 110 else 255
+    s.horizon.setBounds(0, 0, width, if (ticket) 400 else 728)
+    s.horizon.draw(this)
+}
+
 // ---------------------------------------------------------------------------------------------
 // A · Hero card
 // ---------------------------------------------------------------------------------------------
@@ -263,15 +281,15 @@ private fun Canvas.fadedRule(left: Float, right: Float, y: Float, color: Color, 
  * glowing price line ending in the "filled here" marker, then a quiet 2 × 2 of details.
  */
 internal fun Canvas.drawHeroCard(s: ReceiptScene) {
-    drawColor(Obsidian.argb())
-    aurora(W * 0.74f, -40f, W * 1.05f, H * 0.62f, s.accent, if (s.paper) 0.42f else 0.30f)
+    receiptBackdrop(s)
+    aurora(W * 0.74f, -40f, W * 1.05f, H * 0.62f, if (s.paper) Violet else Color(0xFF717FCD), 0.21f)
     aurora(W * 0.10f, H * 1.02f, W * 0.8f, H * 0.32f, s.accent, 0.06f)
 
     // Header: wordmark and the status banner.
-    wordmark(s.wordmark, 64f, 94f)
-    statusPill(s, W - 60f, 94f, 60f)
+    wordmark(s.wordmark, 60f, 90f)
+    statusPill(s, W - 60f, 90f, 60f)
 
-    val card = RectF(44f, 168f, W - 44f, 1196f)
+    val card = RectF(44f, 186f, W - 44f, 1196f)
     // An on-chain COPYCAT/DANGER/CAUTION buy lights the card's edge in the alarm colour, not mint.
     val edge = s.badge?.takeIf { it.isAlarm() && !s.paper }?.color ?: s.accent
     glassCard(card, 52f, edge, glow = if (s.paper) 0.20f else 0.14f)
@@ -286,18 +304,14 @@ internal fun Canvas.drawHeroCard(s: ReceiptScene) {
     fadedRule(card.left + 24f, card.right - 24f, details - 18f, Color.White, 0.10f)
     detailsGrid(s, l, r, details + 4f, rowGap = 94f)
 
-    // Footer.
-    val credit = textPaint(s.fonts.semibold, 30f, s.secondary).apply { textAlign = Paint.Align.CENTER }
-    drawText("Scouted with Scouter", W / 2, 1268f, credit)
-    val notePaint = textPaint(s.fonts.medium, 24f, s.muted).apply { textAlign = Paint.Align.CENTER }
-    drawText("Data by CoinGecko API · Swap via Jupiter", W / 2, 1310f, notePaint)
+    receiptCredit(s, 1282f)
     grain()
 }
 
 /** A with a chart: the token row, the amount, then the price line down to the details. */
 private fun Canvas.heroRows(s: ReceiptScene, card: RectF, l: Float, r: Float, details: Float) {
     val logoR = 62f
-    val heroTop = card.top + 58f
+    val heroTop = card.top + 50f
     tokenLogo(s.logo, s.copy.unit, l + logoR, heroTop + logoR, logoR, s.accent, s.fonts, s.primary)
     val tx = l + logoR * 2 + 34f
     val chipRect = verdictChip(s, r, heroTop + 26f, 50f, alignRight = true)
@@ -414,7 +428,7 @@ private fun Canvas.dropLine(p: PointF, bottom: Float, accent: Color) {
  * logo take the chart's place.
  */
 internal fun Canvas.drawTicket(s: ReceiptScene) {
-    drawColor(Obsidian.argb())
+    receiptBackdrop(s, ticket = true)
     val left = 60f
     val right = W - 60f
 
@@ -462,7 +476,7 @@ internal fun Canvas.drawTicket(s: ReceiptScene) {
 
     // Ticket.
     val ticket = RectF(44f, 712f, W - 44f, 1252f)
-    val perfY = 952f
+    val perfY = 964f
     val notch = 26f
     withSave {
         clipOutPath(Path().apply {
@@ -488,21 +502,22 @@ internal fun Canvas.drawTicket(s: ReceiptScene) {
     // Logo seal on the ticket's top edge.
     tokenLogo(s.logo, s.copy.unit, tr - 58f, ticket.top, 58f, s.accent, s.fonts, s.primary)
     val run = AmountRun(s, 128f, tr - tl)
-    val base = ticket.top + 64f + run.capHeight + 18f
+    val base = ticket.top + 66f + run.capHeight
     run.draw(this, tl - 4f, base)
     counterLine(s, tl, base + 62f, 34f, tr - tl)
 
     // Stub.
-    detailsGrid(s, tl, tr, perfY + 36f, rowGap = 98f)
+    detailsGrid(s, tl, tr, perfY + 28f, rowGap = 98f)
 
-    // Footer.
-    val credit = textPaint(s.fonts.semibold, 28f, s.secondary)
-    val creditText = "Scouted with Scouter"
-    drawText(creditText, left, 1312f, credit)
-    val note = "Data by CoinGecko API · Swap via Jupiter"
-    val notePaint = textPaint(s.fonts.medium, 24f, s.muted).apply { textAlign = Paint.Align.RIGHT }
-    drawText(notePaint.fit(note, right - left - credit.measureText(creditText) - 32f, 16f), right, 1312f, notePaint)
+    receiptCredit(s, 1312f)
     grain()
+}
+
+/** A paper quote is not a completed Jupiter swap. Keep this visible even when shared without text. */
+private fun Canvas.receiptCredit(s: ReceiptScene, baseline: Float) {
+    val note = if (s.paper) "Data by CoinGecko API   ·   Quote via Jupiter" else "Data by CoinGecko API   ·   Swap via Jupiter"
+    val paint = textPaint(s.fonts.medium, 30f, s.secondary).apply { textAlign = Paint.Align.CENTER }
+    drawText(note, W / 2, baseline, paint)
 }
 
 /** Concentric scope rings with ticks: the no-chart art for B. */

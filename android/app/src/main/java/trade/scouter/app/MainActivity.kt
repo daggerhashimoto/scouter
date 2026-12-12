@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 val setupState by setup.state.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Home) }
 
+                BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
                 ScouterFrame(tab, onSelect = { tab = it }) { modifier ->
                     when (tab) {
                         Tab.Home -> HomeScreen(
@@ -86,6 +89,7 @@ class MainActivity : ComponentActivity() {
                             onSignIn = { viewModel.signIn(this) },
                             onDisconnect = { viewModel.disconnect() },
                             onSearch = { openSheet(searchQuery(it), SheetRequest.SOURCE_SEARCH) },
+                            onOpenSandbox = { tab = Tab.Sandbox },
                             modifier = modifier,
                         )
                         Tab.Sandbox -> SandboxScreen(
@@ -164,6 +168,7 @@ class MainActivity : ComponentActivity() {
 /** The tab chrome: obsidian backdrop and the glass tab bar. Debug fixtures reuse it for screenshots. */
 @Composable
 internal fun ScouterFrame(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable (Modifier) -> Unit) {
+    val tabState = rememberSaveableStateHolder()
     Scaffold(
         modifier = Modifier.obsidianBackdrop(),
         containerColor = ComposeColor.Transparent,
@@ -175,6 +180,8 @@ internal fun ScouterFrame(selected: Tab, onSelect: (Tab) -> Unit, content: @Comp
             )
         },
     ) { innerPadding ->
-        content(Modifier.padding(innerPadding))
+        tabState.SaveableStateProvider(selected.name) {
+            content(Modifier.padding(innerPadding))
+        }
     }
 }

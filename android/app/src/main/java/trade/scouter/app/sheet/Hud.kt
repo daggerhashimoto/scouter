@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.Verification
@@ -64,15 +63,16 @@ import trade.scouter.app.scanner.Detected
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.ChevronGlyph
 import trade.scouter.app.ui.components.CoinGeckoAttribution
+import trade.scouter.app.ui.components.CoinLogo
+import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.GlassDivider
-import trade.scouter.app.ui.components.Emphasized
-import trade.scouter.app.ui.components.Metric
 import trade.scouter.app.ui.components.MetricStrip
 import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.Sparkline
 import trade.scouter.app.ui.components.StatusBadge
 import trade.scouter.app.ui.components.SwipeToTrade
+import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
@@ -81,11 +81,11 @@ import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.tone
 import trade.scouter.app.ui.theme.Amber
-import trade.scouter.app.ui.theme.Crimson
+import trade.scouter.app.ui.theme.AppType
+import trade.scouter.app.ui.theme.Coral
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.Mint
-import trade.scouter.app.ui.theme.SurfaceRaised
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
@@ -182,28 +182,32 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
         xStock = showsXStockTag(intel),
         onBack = actions.onBack.takeIf { request.tokens.size > 1 },
     )
-    Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        val price = hudPriceText(hud.priceUsd)
-        BasicText(
-            price,
-            Modifier.weight(1f, fill = false).spokenPrices(price),
-            style = HudType.Price.copy(color = TextPrimary),
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = HudType.Price.fontSize, stepSize = 1.sp),
+    Spacer(Modifier.height(16.dp))
+    val compact = compactLayout()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            val price = hudPriceText(hud.priceUsd)
+            BasicText(
+                price,
+                Modifier.fillMaxWidth().spokenPrices(price),
+                style = HudType.Price.copy(color = Color.White, letterSpacing = (-1).sp),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(14.sp, HudType.Price.fontSize, 1.sp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(signedPercent(change), style = HudType.Change, color = changeColor(change))
+                Spacer(Modifier.width(6.dp))
+                Text("24h", style = HudType.Label, color = TextSecondary)
+            }
+        }
+        Sparkline(
+            sparkValues(hud),
+            changeColor(change),
+            Modifier.padding(start = 10.dp, end = 6.dp).size(width = if (compact) 64.dp else 103.dp, height = 46.dp),
         )
-        Text(
-            signedPercent(change),
-            // End padding keeps a gap to the sparkline when a long price squeezes the row.
-            Modifier.padding(start = 10.dp, end = 10.dp, bottom = 5.dp),
-            style = HudType.Change,
-            color = changeColor(change),
-            maxLines = 1,
-        )
-        Spacer(Modifier.weight(0.01f))
-        Sparkline(sparkValues(hud), changeColor(change).takeIf { change != null } ?: TextMuted, Modifier.padding(bottom = 4.dp).size(width = 76.dp, height = 30.dp))
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(18.dp))
     MetricStrip(hudMetrics(hud))
     bagLine(bag, hud.symbol ?: intel.selected?.symbol)?.let { line ->
         Spacer(Modifier.height(8.dp))
@@ -211,15 +215,13 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     }
     reasonLine(intel)?.let { reason ->
         Spacer(Modifier.height(10.dp))
-        ReasonLine(reason, if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Crimson, maxLines = 2)
+        ReasonLine(reason, if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Coral)
     }
-    Spacer(Modifier.height(14.dp))
-    GlassDivider()
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(18.dp))
     val loud = badge == BadgeKind.DANGER || badge == BadgeKind.COPYCAT_DANGER || badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION
     SwipeToTrade(
-        label = if (loud) "Swipe to review" else "Swipe to Trade",
-        tone = if (loud) badge?.tone() ?: GlassTone.Danger else GlassTone.Verified,
+        label = if (loud) "Swipe to review" else "Swipe to trade",
+        tone = if (loud) badge.tone() else GlassTone.Verified,
         onComplete = actions.onExpand,
     )
     Spacer(Modifier.height(10.dp))
@@ -289,41 +291,39 @@ fun TokenHeader(
     onBack: (() -> Unit)?,
     pairQuote: String? = null,
 ) {
+    val stackTags = compactLayout() && (xStock || onBack != null || (symbol?.length ?: 0) > 6)
+    @Composable
+    fun Tags() {
+        if (xStock) {
+            StatusBadge(BadgeKind.XSTOCK)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (badge != null) StatusBadge(badge)
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) BackButton(onBack)
-        TokenLogo(image, symbol, if (pairQuote != null) 26 else 22)
-        Spacer(Modifier.width(8.dp))
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (pairQuote != null) {
-                Text(
-                    "${symbol ?: "?"} / $pairQuote",
-                    style = HudType.Title,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            } else {
-                Text(symbol ?: "?", style = HudType.Symbol, color = TextPrimary, maxLines = 1)
-                if (!name.isNullOrBlank() && name != symbol) {
-                    Text(
-                        " · $name",
-                        style = HudType.Body.copy(fontSize = 13.sp),
-                        color = TextMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
+        TokenLogo(image, symbol, 34)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                if (pairQuote != null) "${symbol ?: "?"} / $pairQuote" else symbol ?: "?",
+                style = HudType.Title.copy(color = TextPrimary),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(12.sp, HudType.Title.fontSize, 1.sp),
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!name.isNullOrBlank() && !name.equals(symbol, ignoreCase = true)) {
+                Spacer(Modifier.height(2.dp))
+                Text(name, style = HudType.Label, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (stackTags) {
+                Spacer(Modifier.height(5.dp))
+                Row { Tags() }
             }
         }
-        if (xStock) {
+        if (!stackTags) {
             Spacer(Modifier.width(6.dp))
-            StatusBadge(BadgeKind.XSTOCK)
-        }
-        badge?.let {
-            Spacer(Modifier.width(6.dp))
-            StatusBadge(it)
+            Tags()
         }
     }
 }
@@ -333,8 +333,9 @@ fun BackButton(onBack: () -> Unit) {
     Box(
         Modifier
             .padding(end = 6.dp)
-            .size(28.dp)
+            .size(42.dp)
             .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.06f))
             .clickable(role = Role.Button, onClick = onBack)
             .semantics { contentDescription = "Back to the list" },
         contentAlignment = Alignment.Center,
@@ -345,48 +346,45 @@ fun BackButton(onBack: () -> Unit) {
 
 @Composable
 fun TokenLogo(image: String?, symbol: String?, sizeDp: Int) {
-    val size = sizeDp.dp
-    Box(Modifier.size(size).clip(CircleShape).background(SurfaceRaised), contentAlignment = Alignment.Center) {
-        Text(symbol?.take(1)?.uppercase().orEmpty(), style = HudType.Caption, color = TextMuted)
-        if (image != null) AsyncImage(image, null, Modifier.size(size).clip(CircleShape))
-    }
+    CoinLogo(image, symbol, sizeDp.dp)
 }
 
 @Composable
-fun ReasonLine(text: String, color: Color, maxLines: Int = 1) {
-    Row(verticalAlignment = Alignment.Top) {
+fun ReasonLine(text: String, color: Color) {
+    Row(
+        Modifier.fillMaxWidth().background(color.copy(alpha = 0.09f), RoundedCornerShape(12.dp)).padding(11.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         Box(Modifier.padding(top = 5.dp).size(6.dp).background(color, CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(text, style = HudType.Label.copy(fontSize = 12.5.sp), color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, style = HudType.Value, color = color)
     }
 }
 
-/**
- * Loading: the details layout in skeleton, under the query being looked up. Every row is measured
- * from the same text styles and spacers as [HudDetails] (invisible text under each bar), so the
- * card keeps its height when the data lands.
- */
+/** Reserve space for the token, price, chart and metrics while the data loads. */
 @Composable
 private fun ColumnScope.HudSkeleton(title: String, showBack: Boolean = false, onBack: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (showBack) BackButton(onBack)
-        Skeleton(Modifier.size(22.dp), CircleShape)
+        Skeleton(Modifier.size(34.dp), CircleShape)
         Spacer(Modifier.width(8.dp))
         Text(title, Modifier.weight(1f), style = HudType.Symbol, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Placeholder(RoundedCornerShape(6.dp)) { StatusBadge(BadgeKind.VERIFIED) }
     }
-    Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Placeholder(Modifier.width(150.dp)) { BasicText("$0.00", style = HudType.Price, maxLines = 1) }
-        Placeholder(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) { Text("+0.00%", style = HudType.Change, maxLines = 1) }
-        Spacer(Modifier.weight(1f))
-        Skeleton(Modifier.padding(bottom = 4.dp).size(width = 76.dp, height = 30.dp))
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Placeholder(Modifier.fillMaxWidth(0.85f)) { BasicText("$0.00", style = HudType.Price, maxLines = 1) }
+            Spacer(Modifier.height(4.dp))
+            Placeholder { Text("+0.00% 24h", style = HudType.Change, maxLines = 1) }
+        }
+        Skeleton(Modifier.size(width = 86.dp, height = 46.dp))
     }
-    Spacer(Modifier.height(10.dp))
-    Placeholder(Modifier.width(230.dp)) { MetricStrip(listOf(Metric("Top pool", "$0"))) }
-    Spacer(Modifier.height(14.dp))
-    GlassDivider()
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(18.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(3) { Skeleton(Modifier.weight(1f).height(36.dp)) }
+    }
+    Spacer(Modifier.height(18.dp))
     Skeleton(Modifier.fillMaxWidth().height(52.dp), CircleShape)
     Spacer(Modifier.height(10.dp))
     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
@@ -460,9 +458,9 @@ fun SearchField(onSearch: (String) -> Unit) {
 @Composable
 private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, onPick: (Detected) -> Unit) {
     // The rows, not the raw detections: `$JUP` and JUP's own address are one token.
-    Text(listHeader(list.rows.size, request.source), style = HudType.Symbol, color = TextPrimary)
+    Text(listHeader(list.rows.size, request.source), style = HudType.Title, color = TextPrimary)
     Spacer(Modifier.height(2.dp))
-    Text("Pick one for the details", style = HudType.Caption, color = TextMuted)
+    Text("Select a token to check its price and risk.", style = HudType.Label, color = TextSecondary)
     Spacer(Modifier.height(8.dp))
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         list.rows.forEachIndexed { i, row ->
@@ -479,15 +477,16 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
     val c = row.candidate
     val symbol = displaySymbol(c?.symbol) ?: (row.token as? Detected.Cashtag)?.symbol
     val isMint = row.token is Detected.Mint
+    val stackBadge = compactLayout() || (symbol?.length ?: 0) > 6
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedRow)
             .clickable(role = Role.Button) { onPick(row.token) }
-            .padding(vertical = 11.dp),
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (row.resolving) Skeleton(Modifier.size(30.dp), CircleShape) else TokenLogo(c?.icon, symbol, 30)
+        if (row.resolving) Skeleton(Modifier.size(36.dp), CircleShape) else TokenLogo(c?.icon, symbol, 36)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // A contract address shows under its resolved symbol, so "$TSLAx" next to "$TSLAx"
@@ -501,12 +500,12 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
                         else -> "?"
                     },
                     Modifier.weight(1f, fill = false),
-                    style = HudType.BodyStrong,
+                    style = AppType.BodyStrong,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                rowBadge(c)?.let {
+                if (!stackBadge) rowBadge(c)?.let {
                     Spacer(Modifier.width(8.dp))
                     StatusBadge(it)
                 }
@@ -524,6 +523,10 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (stackBadge) rowBadge(c)?.let {
+                Spacer(Modifier.height(5.dp))
+                StatusBadge(it)
+            }
         }
         Spacer(Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.End) {
@@ -533,7 +536,7 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
                 Skeleton(Modifier.size(width = 40.dp, height = 10.dp))
             } else {
                 val price = hudPriceText(row.priceUsd)
-                Text(price, Modifier.spokenPrices(price), style = HudType.Value, color = TextPrimary, maxLines = 1)
+                Text(price, Modifier.spokenPrices(price), style = HudType.ValueStrong, color = TextPrimary, maxLines = 1)
                 Spacer(Modifier.height(3.dp))
                 Text(signedPercent(row.change24h), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(row.change24h))
             }

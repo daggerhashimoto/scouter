@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 /** What a glass surface is saying. The accent tints the hairline, the inner wash and the edge glow. */
 enum class GlassTone(val accent: Color?) {
     Neutral(null),
-    Verified(Mint),
+    Verified(IrisMint),
     Caution(Amber),
     Danger(Crimson),
     XStock(Violet),

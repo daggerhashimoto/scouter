@@ -1,10 +1,12 @@
 package trade.scouter.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,36 +32,45 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import trade.scouter.app.R
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.Crimson
-import trade.scouter.app.ui.theme.GlassBottom
 import trade.scouter.app.ui.theme.GlassTone
-import trade.scouter.app.ui.theme.GlassTop
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.OnMint
-import trade.scouter.app.ui.theme.SurfaceRaised
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
@@ -68,19 +80,51 @@ import trade.scouter.app.ui.theme.glass
 // Obsidian Glass for the in-app tabs (Home, Sandbox, Spotted, Settings). Built on the overlay kit
 // in GlassKit.kt and Glass.kt, which stays untouched.
 
-val PanelShape = RoundedCornerShape(22.dp)
+val PanelShape = RoundedCornerShape(24.dp)
 val RowShape = RoundedCornerShape(18.dp)
 
-/** The screen behind every tab: obsidian with a faint cool light from the top, so glass has depth. */
-fun Modifier.obsidianBackdrop(): Modifier = drawBehind {
-    drawRect(Color(0xFF090B0E))
-    drawRect(
-        Brush.radialGradient(
-            listOf(Color(0xFF1B2433).copy(alpha = 0.55f), Color.Transparent),
-            center = Offset(size.width * 0.5f, -size.width * 0.15f),
-            radius = size.width * 1.15f,
-        ),
-    )
+private val Ink = Color(0xFF080A0F)
+
+fun Modifier.obsidianBackdrop(): Modifier = background(Ink)
+
+/** Keep room for text on narrow phones and at larger font scales. */
+@Composable
+internal fun compactLayout(): Boolean {
+    val density = LocalDensity.current
+    return LocalWindowInfo.current.containerSize.width / density.density < 368f * density.fontScale
+}
+
+/** The optical artwork scrolls away with the title, so rows always sit on solid ink. */
+@Composable
+fun Modifier.horizon(home: Boolean = false): Modifier {
+    val artwork = ImageBitmap.imageResource(R.drawable.scouter_horizon)
+    val compact = compactLayout()
+    return drawBehind {
+        val inset = 20.dp.roundToPx()
+        val width = size.width.toInt() + 2 * inset
+        val height = (if (home) 278.dp else 182.dp).roundToPx()
+        val area = Size(width.toFloat(), height.toFloat())
+        drawImage(
+            artwork,
+            dstOffset = IntOffset(-inset, -inset),
+            dstSize = IntSize(width, height),
+            alpha = when {
+                compact -> 0.34f
+                home -> 1f
+                else -> 0.72f
+            },
+        )
+        drawRect(
+            Brush.horizontalGradient(
+                0f to Ink.copy(alpha = 0.4f),
+                0.53f to Ink.copy(alpha = if (home) 0.21f else 0.74f),
+                0.92f to Color.Transparent,
+                endX = size.width,
+            ),
+            topLeft = Offset(-inset.toFloat(), -inset.toFloat()),
+            size = area,
+        )
+    }
 }
 
 /** Scrollable tab body: header, then glass groups. */
@@ -102,11 +146,11 @@ fun GlassScreen(
 /** A tab title with its one-line purpose. */
 @Composable
 fun ScreenHeader(title: String, lede: String?, modifier: Modifier = Modifier, below: (@Composable () -> Unit)? = null) {
-    Column(modifier.fillMaxWidth().padding(start = 2.dp, top = 8.dp, bottom = 20.dp)) {
-        Text(title, style = AppType.ScreenTitle, color = TextPrimary)
+    Column(modifier.fillMaxWidth().horizon().padding(start = 2.dp, top = 12.dp, bottom = 22.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = AppType.ScreenTitle, color = Color.White)
         if (lede != null) {
             Spacer(Modifier.height(6.dp))
-            Text(lede, style = AppType.Lede, color = TextMuted)
+            Text(lede, Modifier.fillMaxWidth(0.76f), style = AppType.Lede, color = TextSecondary)
         }
         if (below != null) {
             Spacer(Modifier.height(10.dp))
@@ -115,11 +159,11 @@ fun ScreenHeader(title: String, lede: String?, modifier: Modifier = Modifier, be
     }
 }
 
-/** Uppercase label above a glass group, with an optional muted note on the right or below. */
+/** Section heading, with an optional description. */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier, note: String? = null) {
     Column(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 10.dp)) {
-        Text(text.uppercase(), style = AppType.Group, color = TextSecondary)
+        Text(text, style = AppType.CardTitle, color = TextPrimary)
         if (note != null) {
             Spacer(Modifier.height(4.dp))
             Text(note, style = HudType.Label, color = TextMuted)
@@ -127,17 +171,27 @@ fun GroupLabel(text: String, modifier: Modifier = Modifier, note: String? = null
     }
 }
 
-/** A glass group: the HUD's surface, with padding. Shadows and glow stay off for stacked panels. */
+/** A quiet surface for in-app controls. Keep the stronger glow for warnings. */
+fun Modifier.appPanel(shape: Shape = PanelShape): Modifier =
+    clip(shape)
+        .background(Brush.verticalGradient(listOf(Color(0xFF171C25), Color(0xFF11151D))))
+        .border(
+            1.dp,
+            Brush.verticalGradient(listOf(Color(0x2FFFFFFF), Color(0x0EFFFFFF), Color(0x18FFFFFF))),
+            shape,
+        )
+
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
     tone: GlassTone = GlassTone.Neutral,
     outer: Boolean = false,
     shape: Shape = PanelShape,
-    padding: PaddingValues = PaddingValues(18.dp),
+    padding: PaddingValues = PaddingValues(20.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().glass(shape, tone, outer).clip(shape).padding(padding), content = content)
+    val surface = if (tone == GlassTone.Neutral) Modifier.appPanel(shape) else Modifier.glass(shape, tone, outer).clip(shape)
+    Column(modifier.fillMaxWidth().then(surface).padding(padding), content = content)
 }
 
 /** A tinted outline label in the [StatusBadge] style, for states that have no [BadgeKind]. */
@@ -179,10 +233,10 @@ fun SourceChip(label: String, modifier: Modifier = Modifier) {
 fun SmallGlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(
         modifier
-            .heightIn(min = 34.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .background(Color(0xDD1B222D))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -201,8 +255,8 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
         enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = OnMint,
-            checkedTrackColor = Mint,
-            checkedBorderColor = Mint,
+            checkedTrackColor = IrisMint,
+            checkedBorderColor = IrisMint,
             uncheckedThumbColor = TextSecondary,
             uncheckedTrackColor = Color.White.copy(alpha = 0.06f),
             uncheckedBorderColor = Color.White.copy(alpha = 0.16f),
@@ -213,14 +267,21 @@ fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
     )
 }
 
+private val avatarColors = listOf(IrisMint, Color(0xFFA8B7FF), Color(0xFFF2B5DD), Color(0xFFFFC585), Color(0xFF84CFFF))
+
+internal fun avatarColor(name: String) = avatarColors[name.hashCode().mod(avatarColors.size)]
+
 /** A token logo with its initial underneath, so a missing or slow image still reads. */
 @Composable
 fun CoinLogo(url: String?, symbol: String?, size: Dp, modifier: Modifier = Modifier) {
+    val tint = avatarColor(symbol.orEmpty())
     Box(
-        modifier.size(size).clip(CircleShape).background(SurfaceRaised).border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
+        modifier.size(size).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.04f))))
+            .border(1.dp, tint.copy(alpha = 0.14f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol?.trimStart('$')?.take(1)?.uppercase().orEmpty(), style = HudType.ValueStrong, color = TextMuted)
+        Text(symbol?.trimStart('$')?.take(1)?.uppercase().orEmpty(), style = AppType.Symbol, color = tint)
         if (url != null) AsyncImage(url, null, Modifier.size(size).clip(CircleShape))
     }
 }
@@ -269,60 +330,88 @@ fun CheckGlyph(color: Color, modifier: Modifier = Modifier, stroke: Dp = 1.8.dp)
     }
 }
 
-/** The edge pill in miniature: a dark glass capsule with its mint handle when it is on. */
-@Composable
-fun PillMark(on: Boolean, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(modifier.size(width = 30.dp, height = 44.dp).glass(shape, outer = false), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(width = 3.dp, height = 18.dp)
-                .clip(CircleShape)
-                .background(if (on) Mint else Color.White.copy(alpha = 0.18f)),
-        )
-    }
-}
-
 // ---- Bottom navigation ------------------------------------------------------------------------
 
 enum class NavGlyph { Home, Sandbox, Spotted, Settings }
 
 data class NavItem(val label: String, val glyph: NavGlyph)
 
-/** A quiet glass tab bar: muted glyphs, the selected tab in mint with a short mint bar above it. */
+/** A single line of light tracks the selected tab. Mirrored coordinates follow the row in RTL. */
+@Composable
+private fun Modifier.tabLight(index: Int, count: Int, bottom: Boolean): Modifier {
+    val position = animateFloatAsState(
+        targetValue = index.toFloat(),
+        animationSpec = tween(if (rememberReducedMotion()) 0 else 225, easing = Emphasized),
+        label = "Tab position",
+    )
+    return drawBehind {
+        val cell = size.width / count
+        val logicalX = (position.value + 0.5f) * cell
+        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - logicalX else logicalX
+        val y = if (bottom) 0f else size.height
+        val center = Offset(x, y)
+        drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        val beam = if (bottom) 32.dp.toPx() else cell * 0.63f
+        drawRect(Brush.radialGradient(listOf(IrisMint.copy(alpha = 0.095f), Color.Transparent), center, cell * 0.59f))
+        drawRoundRect(
+            IrisMint,
+            Offset(x - beam / 2f, if (bottom) 0f else y - 2.dp.toPx()),
+            Size(beam, 2.dp.toPx()),
+            CornerRadius(2.dp.toPx()),
+        )
+    }
+}
+
+@Composable
+private fun selectedTint(selected: Boolean): Color {
+    val tint by animateColorAsState(
+        if (selected) IrisMint else Color(0xFFA1AABE),
+        animationSpec = tween(if (rememberReducedMotion()) 0 else 165),
+        label = "Tab color",
+    )
+    return tint
+}
+
+@Composable
+fun <T> ScreenTabs(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectableGroup().tabLight(options.indexOf(selected), options.size, bottom = false),
+    ) {
+        for (item in options) {
+            val active = selected == item
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { this.selected = active }
+                    .clickable(role = Role.Tab) { onSelect(item) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label(item), style = AppType.BodyStrong, color = selectedTint(active))
+            }
+        }
+    }
+}
+
 @Composable
 fun GlassNavBar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(GlassTop, GlassBottom)))
-                drawRect(Color.White.copy(alpha = 0.07f), size = Size(size.width, 1.dp.toPx()))
-            }
-            .windowInsetsPadding(WindowInsets.navigationBars),
+    Row(
+        modifier.fillMaxWidth().background(Color(0xFF0D1017))
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .selectableGroup().tabLight(selected, items.size, bottom = true),
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp)) {
-            items.forEachIndexed { i, item ->
-                val on = i == selected
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .semantics { this.selected = on }
-                        .clickable(role = Role.Tab) { onSelect(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .size(width = 22.dp, height = 2.dp)
-                            .clip(RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp))
-                            .background(if (on) Mint else Color.Transparent),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    NavIcon(item.glyph, if (on) Mint else TextMuted, Modifier.size(24.dp))
-                    Spacer(Modifier.height(5.dp))
-                    Text(item.label, style = AppType.Nav, color = if (on) TextPrimary else TextMuted, maxLines = 1)
-                }
+        items.forEachIndexed { i, item ->
+            val on = i == selected
+            val tint = selectedTint(on)
+            Column(
+                Modifier.weight(1f)
+                    .semantics { this.selected = on }
+                    .clickable(role = Role.Tab) { onSelect(i) }
+                    .padding(top = 12.dp, bottom = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                NavIcon(item.glyph, tint, Modifier.size(26.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(item.label, style = AppType.Nav, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -362,26 +451,20 @@ private fun DrawScope.home(color: Color, stroke: Stroke) {
 }
 
 private fun DrawScope.sandbox(color: Color, stroke: Stroke) {
-    // A chat bubble: the mock chat the Sandbox stands in for.
-    val r = size.width * 0.16f
+    val w = size.width
     val path = Path().apply {
-        moveTo(size.width * 0.16f + r, size.height * 0.20f)
-        lineTo(size.width * 0.84f - r, size.height * 0.20f)
-        quadraticTo(size.width * 0.84f, size.height * 0.20f, size.width * 0.84f, size.height * 0.20f + r)
-        lineTo(size.width * 0.84f, size.height * 0.66f - r)
-        quadraticTo(size.width * 0.84f, size.height * 0.66f, size.width * 0.84f - r, size.height * 0.66f)
-        lineTo(size.width * 0.46f, size.height * 0.66f)
-        lineTo(size.width * 0.28f, size.height * 0.82f)
-        lineTo(size.width * 0.30f, size.height * 0.66f)
-        lineTo(size.width * 0.16f + r, size.height * 0.66f)
-        quadraticTo(size.width * 0.16f, size.height * 0.66f, size.width * 0.16f, size.height * 0.66f - r)
-        lineTo(size.width * 0.16f, size.height * 0.20f + r)
-        quadraticTo(size.width * 0.16f, size.height * 0.20f, size.width * 0.16f + r, size.height * 0.20f)
-        close()
+        moveTo(w * 0.38f, w * 0.14f)
+        lineTo(w * 0.38f, w * 0.41f)
+        lineTo(w * 0.16f, w * 0.75f)
+        quadraticTo(w * 0.10f, w * 0.86f, w * 0.24f, w * 0.86f)
+        lineTo(w * 0.76f, w * 0.86f)
+        quadraticTo(w * 0.90f, w * 0.86f, w * 0.84f, w * 0.75f)
+        lineTo(w * 0.62f, w * 0.41f)
+        lineTo(w * 0.62f, w * 0.14f)
     }
     drawPath(path, color, style = stroke)
-    drawLine(color, p(0.33f, 0.37f), p(0.67f, 0.37f), stroke.width, StrokeCap.Round)
-    drawLine(color, p(0.33f, 0.49f), p(0.55f, 0.49f), stroke.width, StrokeCap.Round)
+    drawLine(color, p(0.30f, 0.14f), p(0.70f, 0.14f), stroke.width, StrokeCap.Round)
+    drawLine(color, p(0.27f, 0.61f), p(0.73f, 0.61f), stroke.width, StrokeCap.Round)
 }
 
 private fun DrawScope.spotted(color: Color, stroke: Stroke) {

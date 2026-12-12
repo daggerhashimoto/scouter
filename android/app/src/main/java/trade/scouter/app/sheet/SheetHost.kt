@@ -26,15 +26,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import trade.scouter.app.R
 import trade.scouter.app.overlay.EdgeHandle
 import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.EmphasizedAccelerate
@@ -42,7 +52,6 @@ import trade.scouter.app.ui.components.EmphasizedDecelerate
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.glass
-import kotlin.math.roundToInt
 
 private enum class Slot { Scrim, Tab, Glass, Hud, Sheet }
 
@@ -68,6 +77,7 @@ fun SheetHost(
     sheet: @Composable (dragHandle: Modifier) -> Unit,
     dismissRequest: Int = 0,
 ) {
+    val horizon = ImageBitmap.imageResource(R.drawable.scouter_horizon)
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     val startedExpanded = remember { expanded }
@@ -149,8 +159,8 @@ fun SheetHost(
         val rw = if (hudPlaceable == null) w else if (sheetPlaceable == null) hudW else lerp(hudW.toFloat(), w.toFloat(), p).roundToInt()
         val rh = if (hudPlaceable == null) sheetH else if (sheetPlaceable == null) hudH else lerp(hudH.toFloat(), sheetH.toFloat(), p).roundToInt()
 
-        val topRadius = lerp(20f, 28f, p).dp
-        val bottomRadius = lerp(20f, 0f, p).dp
+        val topRadius = lerp(26f, 32f, p).dp
+        val bottomRadius = lerp(26f, 0f, p).dp
         val shape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
 
         val scrim = subcompose(Slot.Scrim) {
@@ -166,7 +176,19 @@ fun SheetHost(
                 Modifier
                     // The full sheet is a reading surface: fade in an opaque base so chat text never ghosts through.
                     .background(Color(0xFF0F1318).copy(alpha = p), shape)
-                    .glass(shape, tone, glow = 1f - 0.6f * p)
+                    .glass(shape, tone, glow = 0.46f - 0.2f * p)
+                    .clip(shape)
+                    .drawWithCache {
+                        // Keep the highlight above market data. Warnings keep their own warm light.
+                        val warn = tone == GlassTone.Caution || tone == GlassTone.Danger
+                        val band = IntSize(size.width.roundToInt(), 102.dp.roundToPx())
+                        val lift = IntOffset(0, -36.dp.roundToPx())
+                        val shade = Brush.verticalGradient(listOf(Color(0x46101621), Color(0x93060910)))
+                        onDrawBehind {
+                            drawRect(shade)
+                            if (!warn) drawImage(horizon, dstOffset = lift, dstSize = band, alpha = 0.22f, blendMode = BlendMode.Screen)
+                        }
+                    }
                     // Swallow taps on the card so they don't fall through to the scrim.
                     .pointerInput(Unit) { detectTapGestures { } },
             )
@@ -203,7 +225,7 @@ fun SheetHost(
         }
 
         layout(w, h) {
-            scrim.placeWithLayer(0, 0) { alpha = e * lerp(0.14f, 0.40f, p) }
+            scrim.placeWithLayer(0, 0) { alpha = e * lerp(0.24f, 0.46f, p) }
             tab?.placeWithLayer(w - tab.width, anchor - tab.height / 2) { alpha = e * hudness }
             glass.placeWithLayer(x, y, layerBlock = layer)
             hudPlaceable?.placeWithLayer(x, y) {

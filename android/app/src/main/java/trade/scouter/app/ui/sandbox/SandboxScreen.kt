@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -54,19 +56,20 @@ import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GroupLabel
 import trade.scouter.app.ui.components.ScreenHeader
-import trade.scouter.app.ui.components.Segmented
+import trade.scouter.app.ui.components.ScreenTabs
 import trade.scouter.app.ui.components.SkeletonBar
 import trade.scouter.app.ui.components.StatusBadge
+import trade.scouter.app.ui.components.avatarColor
 import trade.scouter.app.ui.components.changeTint
-import trade.scouter.app.ui.components.signedPercent
 import trade.scouter.app.ui.components.hudPriceText
-import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.ui.components.signedPercent
+import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.ScouterTheme
-import trade.scouter.app.ui.theme.SurfaceRaised
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
@@ -79,57 +82,74 @@ fun SandboxScreen(onScout: (query: String) -> Unit, modifier: Modifier = Modifie
     SandboxBody(prices, onScout, modifier)
 }
 
-private class GroupSpec(val group: SandboxGroup, val title: String, val note: String, val badge: BadgeKind, val tone: GlassTone)
+private enum class Practice(val title: String) { Tokens("Tokens"), Chat("Group chat"), Feed("X feed") }
+
+private class GroupSpec(val group: SandboxGroup, val title: String, val note: String? = null, val tone: GlassTone = GlassTone.Neutral)
 
 private val GROUPS = listOf(
-    GroupSpec(SandboxGroup.VERIFIED, "Verified", "Real tokens. The HUD checks them live.", BadgeKind.VERIFIED, GlassTone.Neutral),
-    GroupSpec(SandboxGroup.COPYCAT, "Copycat demo", "A planted fake that copies the real TSLAx ticker and name.", BadgeKind.COPYCAT_DANGER, GlassTone.Danger),
-    GroupSpec(SandboxGroup.XSTOCKS, "xStocks", "Tokenized stocks, trading around the clock.", BadgeKind.XSTOCK, GlassTone.Neutral),
+    GroupSpec(SandboxGroup.VERIFIED, "Verified tokens"),
+    GroupSpec(SandboxGroup.COPYCAT, "Spot the copycat", "Tap the imitation TSLAx to see the warning.", GlassTone.Danger),
+    GroupSpec(SandboxGroup.XSTOCKS, "Tokenized stocks"),
 )
 
 @Composable
 private fun SandboxBody(prices: PricesResponse?, onScout: (String) -> Unit, modifier: Modifier = Modifier) {
+    var mode by rememberSaveable { mutableStateOf(Practice.Tokens) }
     GlassScreen(modifier) {
         ScreenHeader(
             "Sandbox",
-            "No wallet, no permissions. Tap a token to open the HUD, as the pill would. One of them is a fake.",
+            "Practice swaps without a wallet.",
             below = { CoinGeckoAttribution() },
         )
+        ScreenTabs(Practice.entries, mode, { it.title }) { mode = it }
+        Spacer(Modifier.height(22.dp))
+        if (mode != Practice.Tokens) {
+            InContext(mode == Practice.Feed, prices, onScout)
+            return@GlassScreen
+        }
         GROUPS.forEachIndexed { i, spec ->
             if (i > 0) Spacer(Modifier.height(22.dp))
-            GroupLabel(spec.title, note = spec.note)
+            Row(verticalAlignment = Alignment.Top) {
+                GroupLabel(spec.title, Modifier.weight(1f), note = spec.note)
+                if (spec.group != SandboxGroup.COPYCAT) {
+                    Text("Price / 24h", Modifier.padding(top = 4.dp, end = 4.dp), style = HudType.Label, color = TextMuted)
+                }
+            }
             GlassPanel(tone = spec.tone, outer = spec.tone != GlassTone.Neutral, padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                 val tokens = SANDBOX_TOKENS.filter { it.group == spec.group }
                 tokens.forEachIndexed { j, token ->
                     if (j > 0) GlassDivider(Modifier.padding(horizontal = 12.dp))
-                    TokenRow(token, spec.badge, prices, onScout)
+                    TokenRow(token, prices, onScout)
                 }
             }
         }
-        Spacer(Modifier.height(30.dp))
-        InContext(prices, onScout)
     }
 }
 
 /** One tile, laid out like a row of the HUD's token picker. */
 @Composable
-private fun TokenRow(token: SandboxToken, badge: BadgeKind, prices: PricesResponse?, onScout: (String) -> Unit) {
+private fun TokenRow(token: SandboxToken, prices: PricesResponse?, onScout: (String) -> Unit) {
     val price = prices?.prices?.get(token.mint)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button) { onScout(token.query) }
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoinLogo(token.icon, token.symbol, 40.dp)
+        CoinLogo(token.icon, token.symbol, 43.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$" + token.symbol, style = AppType.Symbol, color = TextPrimary, maxLines = 1)
-                Spacer(Modifier.width(8.dp))
-                StatusBadge(badge)
+                Text(
+                    "$" + token.symbol, Modifier.weight(1f, fill = false),
+                    style = AppType.Symbol, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (token.group == SandboxGroup.COPYCAT) {
+                    Spacer(Modifier.width(8.dp))
+                    StatusBadge(BadgeKind.COPYCAT_DANGER)
+                }
             }
             Spacer(Modifier.height(4.dp))
             Text(
@@ -140,8 +160,10 @@ private fun TokenRow(token: SandboxToken, badge: BadgeKind, prices: PricesRespon
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(10.dp))
-        PriceColumn(price, loading = prices == null)
+        if (token.group != SandboxGroup.COPYCAT || price?.usd != null) {
+            Spacer(Modifier.width(10.dp))
+            PriceColumn(price, loading = prices == null)
+        }
     }
 }
 
@@ -163,22 +185,11 @@ private fun PriceColumn(price: TokenPrice?, loading: Boolean) {
 
 /** The same tokens where they would really turn up: a mock group chat and feed. */
 @Composable
-private fun InContext(prices: PricesResponse?, onScout: (String) -> Unit) {
-    var feed by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        GroupLabel(
-            if (feed) "In a feed" else "In a chat",
-            Modifier.weight(1f),
-            note = if (feed) "Sample posts. Tap any highlighted token." else "Sample messages. Tap any highlighted token.",
-        )
-        Segmented(
-            options = listOf(false, true),
-            selected = feed,
-            label = { if (it) "Feed" else "Group chat" },
-            onSelect = { feed = it },
-        )
-    }
-    Spacer(Modifier.height(4.dp))
+private fun InContext(feed: Boolean, prices: PricesResponse?, onScout: (String) -> Unit) {
+    GroupLabel(
+        if (feed) "Sample posts" else "Sample messages",
+        note = "Tap a highlighted token to try a paper trade.",
+    )
     GlassPanel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
         val messages = if (feed) MOCK_FEED else MOCK_CHAT
         messages.forEachIndexed { i, message ->
@@ -192,23 +203,25 @@ private fun InContext(prices: PricesResponse?, onScout: (String) -> Unit) {
 @Composable
 private fun MessageRow(message: MockMessage, prices: PricesResponse?, onScout: (String) -> Unit, chat: Boolean) {
     val spans = remember(message.text) { tokenSpans(message.text) }
-    val text = remember(message.text) { highlighted(message.text, spans, onScout) }
+    val text = remember(message.text, onScout) { highlighted(message.text, spans, onScout) }
+    val accent = avatarColor(message.handle)
     Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier
-                .size(32.dp)
+                .size(36.dp)
                 .clip(CircleShape)
-                .background(SurfaceRaised)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape),
+                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.06f))))
+                .border(1.dp, accent.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(message.author.take(1), style = HudType.ValueStrong, color = TextSecondary)
+            Text(message.author.take(1), style = AppType.BodyStrong, color = accent)
         }
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(message.author, style = HudType.ValueStrong, color = TextPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(message.author, style = AppType.BodyStrong, color = TextPrimary)
                 Text(
                     if (chat) message.time else "@${message.handle} · ${message.time}",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = HudType.Label,
                     color = TextMuted,
                 )
@@ -239,9 +252,10 @@ private fun PriceChip(detected: Detected, prices: PricesResponse?, onScout: (Str
     }
     Row(
         Modifier
-            .clip(CircleShape)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(13.dp))
             .clickable(role = Role.Button) { onScout(detected.query) }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -263,7 +277,7 @@ private fun highlighted(text: String, spans: List<TokenSpan>, onScout: (String) 
         append(text, cursor, span.start)
         val link = LinkAnnotation.Clickable(
             tag = span.query,
-            styles = TextLinkStyles(SpanStyle(color = TextPrimary, fontWeight = FontWeight.SemiBold, background = Color.White.copy(alpha = 0.08f))),
+            styles = TextLinkStyles(SpanStyle(color = IrisMint, fontWeight = FontWeight.SemiBold)),
             linkInteractionListener = { onScout(span.query) },
         )
         withLink(link) { append(text, span.start, span.end) }
