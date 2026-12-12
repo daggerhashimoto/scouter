@@ -1,98 +1,58 @@
 <a href="https://scouter-landing.pages.dev/"><img src="docs/readme/hero.png" width="100%" alt="Scouter — Trade from your feed. The floating pill and TSLAx token check on Solana Seeker."></a>
 
 <p align="center">
-  <a href="https://scouter-landing.pages.dev/#walkthrough"><strong>Walkthrough</strong></a> &nbsp; · &nbsp;
-  <a href="docs/INSTALL.md"><strong>Install</strong></a> &nbsp; · &nbsp;
-  <a href="https://scouter-landing.pages.dev/brand/"><strong>Brand kit</strong></a>
+  <a href="docs/INSTALL.md"><strong>Install on Android</strong></a> &nbsp; · &nbsp;
+  <a href="JUDGING.md"><strong>Judge’s guide</strong></a> &nbsp; · &nbsp;
+  <a href="https://scouter-landing.pages.dev/#walkthrough"><strong>Walkthrough</strong></a>
 </p>
 
-**Scouter lets you check and trade Solana tokens from your X feed or Telegram chat.** Tap the floating pill to match a ticker to its mint address, inspect liquidity and review a Jupiter quote. Close the overlay to return to the same post.
+**Scouter lets you check and trade Solana tokens from your X feed or Telegram chat.** Two tokens can share a ticker. Scouter’s native Android overlay opens over the post so you can match the mint address, check liquidity and return to the same conversation or feed.
 
-Built for the **Seeker Mobile Apps** track of the CoinGecko API × Superteam Long Tail hackathon.
+The floating pill expands when it detects a ticker or Solana address. **CoinGecko API** data drives the liquidity warning and a price check against Jupiter’s quote. On **Solana Seeker**, Seeker Connect hands the mainnet swap to Seed Vault for your approval.
 
-## How it works
+Built in Kotlin and Jetpack Compose for [Long Tail · Seeker Mobile Apps](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/). [See what we built during the hackathon](JUDGING.md#built-during-long-tail).
 
-<a href="docs/how-it-works.png">
-  <picture>
-    <source media="(max-width: 650px)" srcset="docs/readme/flow-mobile.png">
-    <img src="docs/how-it-works.png" width="100%" alt="Tap the pill, check liquidity and top holders, compare the Jupiter quote with CoinGecko and choose between a Seed Vault swap and a paper fill.">
-  </picture>
-</a>
+## Try Scouter
 
-### Try it without a wallet
+[Download the signed 0.5.3 APK](https://github.com/kimbotai1337/scouter/releases/download/v0.5.3-seeker/scouter-scanner-0.5.3.apk) · [Install with ADB](docs/INSTALL.md) · [Verify the build](JUDGING.md#reproduce-the-checks)
 
-1. [Download the v0.5.2 preview APK](https://github.com/kimbotai1337/scouter/releases/download/v0.5.2/scouter-scanner-0.5.2.apk) and follow the [ADB install guide](docs/INSTALL.md). The APK requires access to this repository.
-2. Open **Sandbox → Spot the copycat**. Tap the imitation TSLAx, swipe to review the warning and choose **Open real** to compare it with the verified token.
-3. Pick an amount, wait for a quote and tap **Paper fill**. You get a simulated receipt without signing a transaction or spending funds.
+The APK and the four captures below are from Scouter 0.5.3. The APK connects to the deployed backend, so you don’t need API keys.
 
-To try it over a live post, open **Home**, allow **Display over other apps**, enable **Scouter token scanner** in Android Accessibility and turn on the pill. The [privacy guide](docs/INSTALL.md#scanner-privacy) explains what Scouter reads and sends.
+1. **Test wallet signing without a purchase.** On Home, tap **Connect with Seeker**, then **Sign in with Solana**. Review the message in your wallet. When approved, the wallet card reads **Signed in**.
+2. **Try a token check without a wallet.** Open **Sandbox → Spot the copycat**. Tap the imitation TSLAx, swipe to review, then choose **Open real**. Select an amount and tap **Paper fill** for a simulated receipt.
+3. **See it over a live post.** [Enable the pill and scanner](docs/INSTALL.md#turn-on-token-detection), then open X or Telegram. The [privacy guide](docs/INSTALL.md#scanner-privacy) explains which matches leave the phone.
 
 ## On Solana Seeker
 
-These [screenshots](docs/brand-kit/02-seeker/) show **Scouter 0.5.3**. Select any phone for the original capture. Prices and balances reflect the time of capture.
-
 ### Three tickers in one X post
 
-As you scroll past this post, the Scouter pill expands automatically on the right. It shows `$TSLAx` and a **+2** badge for the other two tickers, NVDAx and AAPLx.
+Before the first tap, the pill shows `$TSLAx` and **+2** for NVDAx and AAPLx. Tap to [see all three](docs/brand-kit/02-seeker/x-picker.png). The post stays in view.
 
-<a href="docs/brand-kit/02-seeker/x-pill.png"><img src="docs/readme/x-pill.png" width="100%" alt="Before any tap, the Scouter pill shows $TSLAx +2 beside the TSLAx, NVDAx and AAPLx tickers in an xStocks post on X."></a>
-
-Tap the pill to see all three matches. Here, selecting **TSLAx** revealed **$1.91M** in its top pool. Swipe to open the chart, then enter an amount to compare Jupiter’s quote with the CoinGecko price.
-
-<p align="center">
-  <a href="docs/brand-kit/02-seeker/x-picker.png"><img src="docs/readme/x-picker.png" width="31%" alt="Three tokens in one X post. Scouter lists TSLAx, NVDAx and AAPLx."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/x-verified.png"><img src="docs/readme/x-verified.png" width="31%" alt="The verified TSLAx check shows a $1.91M top pool and an issuer-controlled mint."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/x-quote.png"><img src="docs/readme/x-quote.png" width="31%" alt="The SOL to TSLAx quote shows weekly candles, estimated output and the spread against CoinGecko."></a>
-</p>
+<a href="docs/brand-kit/02-seeker/x-pill.png"><img src="docs/readme/x-pill.png" width="100%" alt="Scouter expands beside three tickers on X and shows $TSLAx +2."></a>
 
 ### Two tokens, one ticker
 
-A Telegram message mentioned `$BAGWORKER`. Two tokens matched, but only one had the address in the message. Scouter flagged **Danger** because that token had just **$3.2K** in its top pool. **Details** shows that the top ten holders, including a liquidity pool, accounted for **85.6%** of supply.
+A Telegram message linked to one of [two BAGWORKER mints](docs/brand-kit/02-seeker/telegram-picker.png). That mint had just **$3.2K** in its top pool, which triggered **Danger**. [Details](docs/brand-kit/02-seeker/telegram-details.png) showed the top ten accounts held **85.6%** of supply, including a liquidity pool.
 
 <p align="center">
-  <a href="docs/brand-kit/02-seeker/telegram-picker.png"><img src="docs/readme/telegram-picker.png" width="31%" alt="Two BAGWORKER results on Telegram. The first matches the address in the message."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="31%" alt="Scouter flags thin liquidity on the posted mint and shows $3.2K in its top pool."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/telegram-details.png"><img src="docs/readme/telegram-details.png" width="31%" alt="Details shows the reasons for the warning, the top ten holders at 85.6% and the largest holder marked LP."></a>
+  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="31%" alt="Scouter flags thin liquidity on the BAGWORKER address posted in Telegram."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/x-quote.png"><img src="docs/readme/x-quote.png" width="31%" alt="A SOL to TSLAx quote on X shows weekly candles and the spread against CoinGecko."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/nvdax-receipt.png"><img src="docs/readme/nvdax-receipt.png" width="31%" alt="A separate completed mainnet swap shows 0.00077353 NVDAx received and a Solscan button."></a>
 </p>
 
-### Practice, trade and track
+From left to right, the **BAGWORKER warning**, a **TSLAx quote** and a **separate completed SOL → NVDAx swap**. Prices and balances reflect the time of capture. Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
-**Sandbox** lets you inspect a planted copycat. The middle screen is a **separate, completed mainnet swap** from SOL to NVDAx. You can share the receipt or open the transaction on Solscan. **Spotted** tracks price changes from your first check, even for tokens you never bought.
+[All ten Seeker captures](docs/brand-kit/02-seeker/) · [Full gallery and brand kit](https://scouter-landing.pages.dev/brand/)
 
-<p align="center">
-  <a href="docs/brand-kit/02-seeker/sandbox-copycat.png"><img src="docs/readme/sandbox-copycat.png" width="31%" alt="Sandbox flags an imitation TSLAx with no liquidity pool."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/nvdax-receipt.png"><img src="docs/readme/nvdax-receipt.png" width="31%" alt="A completed Solana mainnet swap. The receipt shows 0.00077353 NVDAx received and links to Solscan and sharing."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/spotted.png"><img src="docs/readme/spotted.png" width="31%" alt="Spotted compares the first and latest prices for tokens checked on Telegram, X and Android sharing."></a>
-</p>
+## How CoinGecko API is used
 
-## Architecture
-
-<a href="docs/architecture.png">
-  <picture>
-    <source media="(max-width: 650px)" srcset="docs/readme/architecture-mobile.png">
-    <img src="docs/architecture.png" width="100%" alt="The Android app detects tokens locally. Seeker Connect hands signing to Seed Vault. A separate HTTPS connection reaches a Cloudflare Worker for CoinGecko, Jupiter and Solana RPC requests.">
-  </picture>
-</a>
-
-**On the phone.** The [Kotlin and Jetpack Compose app](android/README.md) matches tickers and Solana addresses locally in X and Telegram. It skips password and editable fields and discards the screen text. While the pill is on, Scouter automatically sends matches to the Worker for lookup. A match can be a wallet address.
-
-**At the edge.** The [Cloudflare Worker](worker/README.md) validates requests, keeps provider keys out of the APK and caches market data. Jupiter Tokens V2 supplies token search and verification. The Worker queries Solana RPC to check Seeker Genesis Token ownership and resolve `.skr` names.
-
-**In the wallet.** Seeker Connect handles Sign In With Solana and requests approval from Seed Vault. Other Android phones can use a Mobile Wallet Adapter wallet. For a live swap, Scouter requests a Jupiter Swap V2 order, asks the wallet to sign it and sends the signed transaction through the Worker for execution on Solana mainnet.
-
-## How Scouter uses CoinGecko
-
-The quote screen compares Jupiter’s estimated output with fresh CoinGecko prices. Scouter warns when the quote is more than **3%** below the reference value. It skips that comparison if fresh prices are unavailable.
-
-| What you see | CoinGecko on-chain data |
+| Decision | What Scouter checks |
 | --- | --- |
-| Token check | Price, volume, top pool liquidity, mint and freeze authorities |
-| Chart | Pool candles from 15 minutes to one day, aggregated for weekly and monthly views |
-| Details | Holder concentration and the largest holders’ shares |
-| Sandbox and Spotted | Current prices for multiple tokens in one request |
-| Your bag | Wallet balances, average buy price and profit or loss |
+| Is the pool thin? | [Scouter check](worker/src/scouterCheck.ts) flags **Danger** below $10,000 in the top pool. Details also shows holder concentration and mint and freeze authorities. |
+| How does the quote compare? | [Fair-price check](worker/src/fairPrice.ts) values both sides using CoinGecko spot prices. It warns if Jupiter’s estimated output is worth more than **3% less** than the input. Missing or stale prices skip the comparison. |
+| What changed since I first looked? | Pool candles show price history. [Spotted](docs/brand-kit/02-seeker/spotted.png) uses batch prices to track tokens from the first check, even without a purchase. **Your bag** shows wallet balances, average buy price and profit or loss. |
 
-Scouter assigns its own [risk labels](worker/src/scouterCheck.ts). For example, a top pool under $10,000 triggers **Danger**. **Verified** identifies a token on Scouter’s list or verified by Jupiter. It doesn’t guarantee safety.
+Scouter assigns its own risk labels. **Verified** means Scouter recognizes the mint or Jupiter verified it. It doesn’t guarantee safety.
 
 <details>
 <summary>API endpoints, data sources and attribution</summary>
@@ -115,22 +75,39 @@ The Worker uses CoinGecko’s Analyst API when configured and the public GeckoTe
 
 </details>
 
+## How Solana Mobile is used
+
+- **Wallet connection.** [Seeker Connect](android/app/src/main/java/trade/scouter/app/ScouterApp.kt) uses Mobile Wallet Adapter. On Seeker, Seed Vault handles approval. Other Android devices can use a compatible wallet. [Sign In With Solana](android/app/src/main/java/trade/scouter/app/MainViewModel.kt) requests a message signature.
+- **Seeker identity.** The [identity lookup](worker/src/identity.ts) checks Seeker Genesis Token ownership and resolves the primary `.skr` domain. When available, Home shows a **Seeker SGT** badge and the wallet name.
+- **Mainnet swaps.** The [trade sheet](android/app/src/main/java/trade/scouter/app/sheet/SheetViewModel.kt) asks the wallet to sign a Jupiter Swap V2 order. The [executor](android/app/src/main/java/trade/scouter/app/swap/SeedVaultExecutor.kt) submits the signed transaction through the Worker. The receipt links to Solscan.
+
+## Architecture
+
+<a href="docs/architecture.png">
+  <picture>
+    <source media="(max-width: 650px)" srcset="docs/readme/architecture-mobile.png">
+    <img src="docs/architecture.png" width="100%" alt="The Android app detects tokens locally. Seeker Connect hands signing to Seed Vault. A separate HTTPS connection reaches a Cloudflare Worker for CoinGecko, Jupiter and Solana RPC requests.">
+  </picture>
+</a>
+
+The [Android scanner](android/app/src/main/java/trade/scouter/app/scanner/ScouterAccessibilityService.kt) extracts tickers and addresses locally. When the pill is on, matches go to a Cloudflare Worker for lookup. This can include wallet addresses. The [Worker](worker/README.md) validates requests, caches market data and keeps provider keys out of the APK.
+
 ## Build from source
 
-Scouter started from Solana Mobile’s [`kotlin-compose-minimal` template](https://github.com/kimbotai1337/scouter/commit/004dccca0b37be12a1f14983019ca119e1f82088). The Android build requires JDK 25 and Android SDK 37. It connects to the deployed Worker by default. Run each command from the repository root.
+Scouter started from Solana Mobile’s [`kotlin-compose-minimal` template](https://github.com/kimbotai1337/scouter/commit/004dccca0b37be12a1f14983019ca119e1f82088). Use JDK 25 and Android SDK 37 for Android, and Node.js 22 and npm 10 for the Worker. Run each command from the repository root.
 
 ```sh
 # Build the Android debug APK and run its unit tests
 (cd android && ./gradlew :app:testScannerDebugUnitTest :app:assembleScannerDebug)
 
 # Install the Worker dependencies and run its tests
-(cd worker && npm ci && npm test)
+(cd worker && npm ci && npm run typecheck && npm test)
 ```
 
-See [Android setup](android/README.md) for custom Worker URLs and release signing. To run your own Worker, follow the [Worker setup guide](worker/README.md#setup) and use [`worker/.dev.vars.example`](worker/.dev.vars.example) for local credentials.
+The [configuration example](.env.example) lists the supported settings. See [Android setup](android/README.md) for custom Worker URLs and release signing. To run your own Worker, follow the [Worker setup guide](worker/README.md#setup) and use [`worker/.dev.vars.example`](worker/.dev.vars.example) for local credentials.
 
 ## Credits and license
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api). Token search and swaps by Jupiter. Scouter uses Seeker Connect, `@solana-mobile/skr-genesis-token` and `@solana-mobile/skr-domain` from [Solana Mobile](https://solanamobile.com/). Typography by [Inter](https://rsms.me/inter/).
 
-[AGPL-3.0-only](LICENSE) · [Brand kit and dApp Store files](docs/brand-kit/) · [API reference](worker/API.md)
+[AGPL-3.0-only](LICENSE) · [Brand kit and dApp Store files](docs/brand-kit/) · [API reference](worker/API.md) · [Implementation and tests](JUDGING.md#trace-each-feature)
