@@ -32,7 +32,8 @@ const checkImage=(file,w,h)=>{
   const folder='01-store'
   const {order}=d
   assert.deepEqual(Object.keys(d.shots).sort(),order.slice().sort())
-  const originals=[...order.map(id=>d.shots[id].src),'x-pill','x-picker'].map(name=>name+'.png')
+  const originals=d.originals.map(shot=>shot.src+'.png')
+  for(const id of order)assert(originals.includes(d.shots[id].src+'.png'),'Missing original for '+id)
   const captures=path.join(root,'02-seeker')
   assert.deepEqual(fs.readdirSync(captures).filter(f=>f.endsWith('.png')).sort(),originals.sort())
   for(const name of originals){

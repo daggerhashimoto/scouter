@@ -93,4 +93,17 @@ const scouter = {
     }
   }
 }
+// Group the Seeker originals by the flow on the phone, independent of store order.
+scouter.originals = [
+  {src:'x-pill',label:'X pill',alt:'The floating Scouter pill highlights TSLAx beside an xStocks post on X.'},
+  {src:'x-picker',label:'X picker',alt:'Scouter lists TSLAx, NVDAx and AAPLx over the same X post.'},
+  {...scouter.shots.scan,label:'TSLAx check'},
+  {...scouter.shots.quote,label:'TSLAx quote'},
+  {...scouter.shots.receipt,label:'NVDAx receipt'},
+  {...scouter.shots.picker,label:'Telegram picker'},
+  {...scouter.shots.liquidity,label:'Risk warning'},
+  {...scouter.shots.holders,label:'Top holders'},
+  {...scouter.shots.spotted,label:'Spotted'},
+  {...scouter.shots.sandbox,label:'Sandbox'}
+]
 if (typeof module !== 'undefined') module.exports = scouter

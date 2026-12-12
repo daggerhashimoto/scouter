@@ -4,7 +4,7 @@
 
 [App icon](01-store/icon.png) · [Logo SVG](03-brand/scouter.svg) · [Iris SVG](03-brand/scouter-mark.svg) · [Twitter assets](#twitter-assets) · [Telegram assets](#telegram-assets) · [Campaign artwork](04-campaign/)
 
-Open [index.html](index.html) locally to preview the listing. The back button and icon overlap show how the banner will appear in the store.
+Open [index.html](index.html) locally to preview the store listing, browse the [original Seeker screenshots](02-seeker/) and download individual images. The store preview shows how the back button and icon overlap the banner.
 
 ## Solana dApp Store
 

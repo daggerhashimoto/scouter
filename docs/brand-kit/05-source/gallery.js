@@ -1,7 +1,9 @@
 const byId=id=>document.getElementById(id)
-const link=(file,label)=>'<a href="'+file+'" download>'+label+'</a>'
+// The web build versions the gallery script. Offline files have no query string.
+const version=new URL(document.currentScript.src).search
+const link=(file,label)=>'<a href="'+file+version+'" download>'+label+'</a>'
 if (location.hostname==='127.0.0.1' && location.port==='4179') document.body.classList.add('served')
-const art=(file,label,alt)=>'<figure><a href="'+file+'" target="_blank"><img loading="lazy" src="'+file+'" alt="'+alt+'"></a><figcaption>'+label+link(file,'PNG ↓')+'</figcaption></figure>'
+const art=(file,label,alt)=>`<figure><a href="${file}${version}" target="_blank"><img loading="lazy" src="${file}${version}" alt="${alt}"></a><figcaption><span>${label}</span><a href="${file}${version}" aria-label="Download ${label} PNG" download>PNG ↓</a></figcaption></figure>`
 function copyButton(text,label,show){
   const b=document.createElement('button')
   b.textContent=label
@@ -37,14 +39,16 @@ function renderListing(){
  }
 }
 renderListing()
+byId('originals').innerHTML=scouter.originals.map(({src,label,alt})=>
+  art('02-seeker/'+src+'.png',label,alt)
+).join('')
 function preview(file,{size:[w,h],alt}){
-  return `<a href="${file}" target="_blank"><img src="${file}" width="${w}" height="${h}" alt="${alt}"></a>`
+  return `<a href="${file}${version}" target="_blank"><img src="${file}${version}" width="${w}" height="${h}" alt="${alt}"></a>`
 }
 function addPost(container,file,post){
   container.insertAdjacentHTML('beforeend',art(file,post.label,post.alt))
   const caption=container.lastElementChild.querySelector('figcaption')
   const download=caption.querySelector('a')
-  download.setAttribute('aria-label','Download '+post.label+' PNG')
   const label=post.caption?'Copy caption':'Copy alt text'
   const copy=copyButton(post.caption||post.alt,label)
   copy.setAttribute('aria-label',label+' for '+post.label)
@@ -91,11 +95,12 @@ renderTelegram()
 const logos=[
  ['scouter','Primary logo'],['scouter-on-light','Logo on light',true],
  ['scouter-mark','Iris'],['scouter-mark-on-light','Iris on light',true],
- ['scouter-white','White'],['scouter-ink','Single ink',true]
+ ['scouter-white','White logo'],['scouter-ink','Ink logo',true],
+ ['scouter-mark-white','White iris'],['scouter-mark-ink','Ink iris',true]
 ]
 byId('marks').innerHTML=logos.map(([id,label,white])=>{
   const file='03-brand/'+id
-  return '<figure><div class="lockup '+(white?'light':'')+'"><img src="'+file+'.svg" alt="'+label+'"></div><figcaption><span>'+label+'</span>'+link(file+'.svg','SVG ↓')+' '+link(file+'.png','PNG ↓')+'</figcaption></figure>'
+  return '<figure><div class="lockup '+(white?'light':'')+'"><img src="'+file+'.svg'+version+'" alt="'+label+'"></div><figcaption><span>'+label+'</span>'+link(file+'.svg','SVG ↓')+' '+link(file+'.png','PNG ↓')+'</figcaption></figure>'
 }).join('')
 for(const [color,name] of [['#090B0E','Obsidian'],['#11151B','Surface'],['#86F6E3','Iris mint'],['#F8F8FE','White']]){
  const item=document.createElement('div')

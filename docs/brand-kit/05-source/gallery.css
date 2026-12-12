@@ -39,7 +39,12 @@ nav{margin-left:auto;color:var(--muted);gap:26px}
 .secondary{font-weight:400;color:var(--muted);font-size:14px;margin-top:23px}
 .section-title{margin:74px 0 24px;justify-content:space-between;align-items:baseline}
 .section-title span,.note,figcaption{color:var(--muted);font-size:14px}
-.previews,.logos,.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:24px 16px}
+.previews,.originals,.logos,.colors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}
+.originals{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:28px}
+.originals img{aspect-ratio:1200/2670}
+.originals figcaption{flex-wrap:wrap;row-gap:0}
+.originals figcaption a{color:var(--mint);padding:8px 0}
+.originals figcaption a:hover{color:white}
 figure{min-width:0}
 figure img{border-radius:16px;border:1px solid var(--line);width:100%}
 figcaption{justify-content:space-between;gap:7px;margin-top:10px}
@@ -112,7 +117,7 @@ footer a:last-child{margin-left:auto}
  .cta{font-size:14px;padding:11px 14px;gap:8px}
  .files{margin-top:17px}
  .sample{max-width:520px;width:100%;margin:auto}
- .previews,.colors{grid-template-columns:repeat(2,1fr);gap:17px 10px}
+ .previews,.colors,.originals{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 10px}
  .logos,#art,.post-gallery,#telegram-posts,.social-intro{grid-template-columns:1fr}
  .social-intro{gap:14px}
  .social-intro p{margin-bottom:15px}
