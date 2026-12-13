@@ -6,6 +6,14 @@ import { TSLAX, USDC, fx } from "./helpers";
 const tslax = fx.jupTslax as JupToken[];
 
 describe("resolve ranking", () => {
+  it("requires an explicit choice for a partial match or two verified variants", () => {
+    const one = { id: "A", symbol: "$SKR", isVerified: true };
+    const ticker = { kind: "ticker" as const, ticker: "skr" };
+    expect(rankCandidates([{ ...one, symbol: "SKRD" }], ticker).best).toBeNull();
+    expect(rankCandidates([one, { ...one, id: "a", symbol: "skr" }], ticker).best).toBeNull();
+    expect(rankCandidates([one], ticker).best?.mint).toEqual("A");
+  });
+
   it("TSLAx: canonical first, clones flagged and counted from data", () => {
     const r = rankCandidates(tslax, { kind: "ticker", ticker: "TSLAx" });
     expect(r.best?.mint).toBe(TSLAX);

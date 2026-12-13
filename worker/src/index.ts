@@ -11,7 +11,7 @@ import {
   planHistoryPages,
   type LongTimeframe,
 } from "./candles";
-import { canonicalByMint, canonicalByTicker } from "./canonical";
+import { canonicalByMint, canonicalByTicker, normSymbol } from "./canonical";
 import { ATTRIBUTION, modeOf, type AppEnv, type Env } from "./env";
 import { ApiError, UpstreamError, errorBody, knownErrorResponse } from "./errors";
 import { computeFairPrice } from "./fairPrice";
@@ -30,6 +30,7 @@ import {
 import { rankCandidates, type JupToken } from "./resolve";
 import { scouterCheck } from "./scouterCheck";
 import {
+  cachedSearch,
   cgTtl,
   getCgInfo,
   getCgPool,
@@ -138,6 +139,7 @@ async function fetchResolveTokens(ctx: CacheCtx, route: string, rq: ResolveQuery
   const canon = rq.kind === "ticker" ? canonicalByTicker(rq.ticker) : canonicalByMint(rq.mint);
   try {
     const r = await jupSearch(ctx, route, rq.kind === "ticker" ? rq.ticker : rq.mint);
+    if (r.status === "STALE") throw new UpstreamError("jupiter", 503);
     return { tokens: r.value, partial: false, cacheStatus: r.status };
   } catch (e) {
     // Jupiter down or rate-limited: still answer canonical tickers from the built-in list.
@@ -147,8 +149,16 @@ async function fetchResolveTokens(ctx: CacheCtx, route: string, rq: ResolveQuery
 }
 
 /** The /v1/resolve body. */
-function resolveBody(f: ResolveFetch, rq: ResolveQuery, env: Env) {
-  return { ...rankCandidates(f.tokens, rq), partial: f.partial, mode: modeOf(env) };
+function resolveBody(f: ResolveFetch, rq: ResolveQuery, env: Env, evidence: JupToken[] = []) {
+  return { ...rankCandidates(f.tokens, rq, evidence), partial: f.partial, mode: modeOf(env) };
+}
+
+function symbolToCheck(f: ResolveFetch, rq: ResolveQuery): string | null {
+  if (rq.kind !== "mint") return null;
+  const token = f.tokens.find((t) => t.id === rq.mint);
+  const symbol = normSymbol(token?.symbol);
+  if (!token || token.isVerified || canonicalByMint(rq.mint) || canonicalByTicker(symbol)) return null;
+  return /^[a-z0-9]{1,12}$/.test(symbol) ? symbol : null;
 }
 
 /** Same key space as jupSearch's cache: tickers case-insensitive, mints exact. */
@@ -172,7 +182,16 @@ app.get("/v1/resolve", async (c) => {
   const { q } = parseOr400(resolveQuerySchema, c.req.query());
   const rq = parseResolveQuery(q);
   if (!rq) throw new ApiError(400, "BAD_REQUEST", BAD_RESOLVE_Q);
-  const f = await fetchResolveTokens(cacheCtx(c), "resolve", rq);
+  const ctx = cacheCtx(c);
+  const f = await fetchResolveTokens(ctx, "resolve", rq);
+  const symbol = symbolToCheck(f, rq);
+  if (symbol && !f.tokens.some((t) => t.isVerified && normSymbol(t.symbol) === symbol)) {
+    // A deliberate inspection can spend one more search. Never substitute the ticker's winner.
+    const match = await withTimeout(jupSearch(ctx, "resolve", symbol), 1800, null);
+    const incomplete = !match || match.status === "STALE";
+    c.header("x-scouter-cache", combineStatus(f.cacheStatus, match?.status ?? "MISS"));
+    return c.json(resolveBody({ ...f, partial: incomplete }, rq, c.env, incomplete ? [] : match.value));
+  }
   c.header("x-scouter-cache", f.cacheStatus);
   return c.json(resolveBody(f, rq, c.env));
 });
@@ -202,6 +221,16 @@ app.get("/v1/resolve/batch", async (c) => {
     }
   });
   const byKey = new Map(keys.map((k, i) => [k, outcomes[i]]));
+  const evidence = outcomes.flatMap((o) => o.ok && !o.f.partial ? o.f.tokens.filter((t) => t.isVerified === true) : []);
+  const missing = new Set<string>();
+  for (const [key, o] of byKey) {
+    if (!o.ok) continue;
+    const symbol = symbolToCheck(o.f, unique.get(key)!);
+    if (symbol && !byKey.has("t:" + symbol)) missing.add(symbol);
+  }
+  // Automatic scans never fan out to additional upstream searches.
+  const cached = await Promise.all([...missing].map((symbol) => cachedSearch(ctx, symbol)));
+  for (const page of cached) if (page) evidence.push(...page.filter((t) => t.isVerified === true));
 
   const itemError = (err: unknown) => {
     const known = knownErrorResponse(err);
@@ -217,7 +246,7 @@ app.get("/v1/resolve/batch", async (c) => {
     if (!rq) return { q: raw, result: null, error: errorBody("BAD_REQUEST", BAD_RESOLVE_Q).error };
     const o = byKey.get(resolveKey(rq))!;
     return o.ok
-      ? { q: raw, result: resolveBody(o.f, rq, c.env), error: null }
+      ? { q: raw, result: resolveBody(o.f, rq, c.env, evidence), error: null }
       : { q: raw, result: null, error: errorOf.get(resolveKey(rq))! };
   });
 
@@ -312,6 +341,8 @@ app.get("/v1/token/:mint", async (c) => {
   const gtScore = toNum(info.gt_score);
   const isCanonical = canonicalByMint(mint) !== undefined;
   const liquidityUsd = topPool?.reserveUsd ?? null;
+  const poolRefs = (tokRes.value as any)?.data?.relationships?.top_pools?.data;
+  const poolUnavailable = !topPool && (!Array.isArray(poolRefs) || poolRefs.length > 0 || !!pinned);
   const poolAgeHours = hoursSince(topPool?.createdAt ?? null);
 
   const cacheStatus = combineStatus(
@@ -331,6 +362,7 @@ app.get("/v1/token/:mint", async (c) => {
     change,
     volume24hUsd: toNum(tok.volume_usd?.h24),
     liquidityUsd,
+    poolUnavailable,
     fdvUsd: toNum(tok.fdv_usd),
     marketCapUsd: toNum(tok.market_cap_usd),
     gtScore,
@@ -348,6 +380,7 @@ app.get("/v1/token/:mint", async (c) => {
     isCanonical,
     isVerified: meta.isVerified,
     scouterCheck: scouterCheck({
+      poolUnavailable,
       isCanonical,
       isVerified: meta.isVerified,
       mintAuthority,
@@ -355,6 +388,7 @@ app.get("/v1/token/:mint", async (c) => {
       liquidityUsd,
       hasPool: topPool !== null,
       top10Pct: holders.top10Pct,
+      holderCount: holders.count,
       gtScore,
       poolAgeHours,
       infoAvailable: infoRes !== null,
@@ -461,6 +495,7 @@ async function decimalsOf(ctx: CacheCtx, mint: string): Promise<number | null> {
   if (canon) return canon.decimals;
   try {
     const r = await getCgToken(ctx, "swap_order", mint);
+    if (r.status === "STALE") return null;
     return toNum((r.value as any)?.data?.attributes?.decimals);
   } catch {
     return null;

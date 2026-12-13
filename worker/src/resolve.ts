@@ -99,7 +99,7 @@ function fromCanonical(c: CanonicalToken): Omit<Candidate, "scouterCheck"> {
  *   UNVERIFIED otherwise
  * clonesFiltered = number of COPYCAT candidates (computed, never hardcoded).
  */
-export function rankCandidates(tokens: JupToken[], q: ResolveQuery): ResolveResult {
+export function rankCandidates(tokens: JupToken[], q: ResolveQuery, evidence: JupToken[] = []): ResolveResult {
   const byMint = new Map<string, Omit<Candidate, "scouterCheck">>();
   for (const t of tokens) {
     if (t && typeof t.id === "string" && !byMint.has(t.id)) byMint.set(t.id, fromJup(t));
@@ -110,13 +110,26 @@ export function rankCandidates(tokens: JupToken[], q: ResolveQuery): ResolveResu
 
   const base = [...byMint.values()];
   const trusted = (c: Omit<Candidate, "scouterCheck">) => c.isCanonical || c.isVerified;
-  const trustedSymbols = new Set<string>(CANONICAL.map((c) => c.ticker));
-  for (const c of base) if (trusted(c)) trustedSymbols.add(normSymbol(c.symbol));
+  // Never copy a different query's candidates into this page. Share only exact identities.
+  const verified = new Map<string, Set<string>>();
+  const add = (symbol: string, mint: string) => {
+    const key = normSymbol(symbol);
+    if (!key || !mint) return;
+    if (!verified.has(key)) verified.set(key, new Set());
+    verified.get(key)!.add(mint);
+  };
+  for (const c of CANONICAL) add(c.symbol, c.mint);
+  for (const c of base) if (trusted(c)) add(c.symbol, c.mint);
+  for (const t of evidence) if (t.isVerified === true && t.symbol) add(t.symbol, t.id);
 
-  const candidates: Candidate[] = base.map((c) => ({
-    ...c,
-    scouterCheck: trusted(c) ? "VERIFIED" : trustedSymbols.has(normSymbol(c.symbol)) ? "COPYCAT" : "UNVERIFIED",
-  }));
+  const candidates: Candidate[] = base.map((c) => {
+    const matches = verified.get(normSymbol(c.symbol));
+    const isVerified = c.isVerified || (!c.isCanonical && !!matches?.has(c.mint));
+    return {
+      ...c, isVerified,
+      scouterCheck: c.isCanonical || isVerified ? "VERIFIED" : matches?.size ? "COPYCAT" : "UNVERIFIED",
+    };
+  });
 
   const target = q.kind === "ticker" ? normSymbol(q.ticker) : null;
   const tier = (c: Candidate): number => {
@@ -135,7 +148,7 @@ export function rankCandidates(tokens: JupToken[], q: ResolveQuery): ResolveResu
   const top = candidates[0];
   if (top) {
     if (q.kind === "mint") best = top.mint === q.mint ? top : null;
-    else if (tier(top) <= 3) best = top; // exact match or a trusted token; never a copycat/unrelated unverified
+    else if (tier(top) <= 2 && (verified.get(normSymbol(q.ticker))?.size ?? 0) < 2) best = top;
   }
   const clonesFiltered = candidates.filter((c) => c.scouterCheck === "COPYCAT" && c !== best).length;
 

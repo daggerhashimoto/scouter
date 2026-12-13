@@ -4,6 +4,7 @@ import { fromBaseUnits } from "../src/fairPrice";
 import { parseCandles } from "../src/hud";
 import { getTokenMeta, jupSearch, parseTokenPrices } from "../src/services";
 import { scanWallet } from "../src/wallet";
+import { mintPairs } from "./fixtures/mintPairs";
 import { call, defaultUpstream, fx, json, makeEnv, SOL, stubFetch, TSLAX, USDC } from "./helpers";
 
 afterEach(() => {
@@ -12,6 +13,43 @@ afterEach(() => {
 });
 
 describe("concurrent token and quote work", () => {
+  it("uses a fresh cached symbol for a later scan but never a stale match or another upstream search", async () => {
+    const { verified, posted } = mintPairs[0];
+    const env = makeEnv({ SCOUTER_CACHE: "on" });
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const calls = stubFetch((url) => json(url.searchParams.get("query") === posted.id ? [posted] : [verified]));
+    await call("/v1/resolve?q=SKR", {}, env);
+    const path = `/v1/resolve/batch?q=${posted.id}`;
+    const getMint = async () => ((await (await call(path, {}, env)).json()) as any).results[0].result.best;
+    expect(await getMint()).toMatchObject({ mint: posted.id, scouterCheck: "COPYCAT" });
+    clock.mockReturnValue(start + 121_000);
+    expect(await getMint()).toMatchObject({ mint: posted.id, scouterCheck: "UNVERIFIED" });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("preserves the exact mint and partial status when inspection is throttled", async () => {
+    const { posted } = mintPairs[1];
+    const calls = stubFetch((url) => url.searchParams.get("query") === posted.id ? json([posted]) : json({}, 429));
+    const result = await call(`/v1/resolve?q=${posted.id}`);
+    expect(await result.json()).toMatchObject({ partial: true, best: { mint: posted.id, scouterCheck: "UNVERIFIED" } });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("distinguishes no pools from absent pool metadata", async () => {
+    let missing = false;
+    stubFetch((u) => u.pathname.endsWith("/tokens/" + TSLAX)
+      ? json({ data: { attributes: { address: TSLAX, symbol: "TSLAx" }, relationships: missing ? {} : { top_pools: { data: [] } } } })
+      : undefined, defaultUpstream);
+    const token = () => call(`/v1/token/${TSLAX}`);
+    expect(await (await token()).json()).toMatchObject({ poolUnavailable: false, topPool: null });
+    missing = true;
+    expect(await (await token()).json()).toMatchObject({
+      poolUnavailable: true, topPool: null,
+      scouterCheck: { verdict: "CAUTION", reasons: expect.arrayContaining(["Couldn’t load pool data"]) },
+    });
+  });
+
   it("starts candles even while optional token info is pending", async () => {
     let unlock!: () => void;
     const info = new Promise<void>((resolve) => { unlock = resolve; });

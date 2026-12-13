@@ -14,6 +14,7 @@
  *   - top-pool liquidity < $10k
  *   - no liquidity pool found at all
  * CAUTION if any of:
+ *   - pool information could not be loaded
  *   - not trusted AND the token-info call (authorities, holders, GT score) failed: we cannot
  *     vouch for it, so never SAFE (addition beyond the original brief)
  *   - not trusted AND top 10 holders own > 50% of supply (for trusted tokens it is an info note)
@@ -35,7 +36,9 @@ export interface CheckInput {
   freezeAuthority: boolean | null;
   liquidityUsd: number | null;
   hasPool: boolean;
+  poolUnavailable?: boolean;
   top10Pct: number | null;
+  holderCount?: number | null;
   gtScore: number | null;
   poolAgeHours: number | null;
   /** false when the CoinGecko token-info call failed (authorities/holders/GT score unknown) */
@@ -73,7 +76,9 @@ export function scouterCheck(i: CheckInput): ScouterCheck {
   if (!trusted && i.freezeAuthority === true) {
     danger.push("Freeze authority is active on an unverified token: your tokens could be frozen");
   }
-  if (!i.hasPool) {
+  if (i.poolUnavailable) {
+    caution.push("Couldn’t load pool data");
+  } else if (!i.hasPool) {
     danger.push("No liquidity pool found");
   } else if (i.liquidityUsd !== null && i.liquidityUsd < LIQ_DANGER_USD) {
     danger.push(`Very thin liquidity: ${fmtUsd(i.liquidityUsd)} in the top pool`);
@@ -86,7 +91,8 @@ export function scouterCheck(i: CheckInput): ScouterCheck {
   if (i.top10Pct !== null && i.top10Pct > TOP10_CAUTION_PCT) {
     // For trusted tokens the top holders are usually exchanges, stake pools or the issuer's
     // custody, so concentration is shown as information rather than lowering the verdict.
-    (trusted ? info : caution).push(`Top 10 holders own ${i.top10Pct.toFixed(1)}% of supply`);
+    const n = i.holderCount && i.holderCount > 0 ? Math.min(10, i.holderCount) : 10;
+    (trusted ? info : caution).push(`Top ${n} ${n === 1 ? "holder owns" : "holders own"} ${i.top10Pct.toFixed(1)}% of supply`);
   }
   if (i.gtScore !== null && i.gtScore < GT_SCORE_CAUTION) {
     caution.push(`Low GeckoTerminal score: ${Math.round(i.gtScore)}/100`);

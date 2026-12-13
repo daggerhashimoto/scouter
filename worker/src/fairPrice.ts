@@ -60,7 +60,8 @@ export function computeFairPrice(p: {
     quoteValueInUsd: round(vin, 6),
     quoteValueOutUsd: round(vout, 6),
     spreadBps: round(spreadBps, 2),
-    warning: spreadBps > FAIR_PRICE_WARN_BPS,
+    // Compare the values before rounding. Subtracting 0.97 from 1 yields 300.0000000000003 bps.
+    warning: vout * 10_000 < vin * (10_000 - FAIR_PRICE_WARN_BPS),
     label: "Scouter fair-price check",
   };
 }

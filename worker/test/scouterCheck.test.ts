@@ -24,6 +24,16 @@ function tslaxInput(over: Partial<CheckInput> = {}): CheckInput {
 }
 
 describe("Scouter check rules (fixtures)", () => {
+  it("keeps known risks if the pool lookup fails", () => {
+    const check = scouterCheck(tslaxInput({
+      isCanonical: false, isVerified: false, mintAuthority: true, hasPool: false, poolUnavailable: true,
+    }));
+    expect(check.verdict).toBe("DANGER");
+    expect(check.reasons[0]).toMatch(/Mint authority/);
+    expect(check.reasons).toContain("Couldn’t load pool data");
+    expect(check.reasons).not.toContain("No liquidity pool found");
+  });
+
   it("TSLAx (canonical): authorities ignored; top-10 concentration is info only → SAFE", () => {
     const r = scouterCheck(tslaxInput());
     expect(r.label).toBe("Scouter check");

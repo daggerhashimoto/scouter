@@ -1,4 +1,4 @@
-import { cached, type CacheCtx, type CacheStatus } from "./cache";
+import { cached, freshOnly, type CacheCtx, type CacheStatus } from "./cache";
 import { DAILY_PAGE_LIMIT, mergePages } from "./candles";
 import { canonicalByMint } from "./canonical";
 import { modeOf, type Env } from "./env";
@@ -160,10 +160,17 @@ export function getTopHolders(ctx: CacheCtx, route: string, mint: string) {
   );
 }
 
+function searchKey(query: string) {
+  return "jup:search:" + (query.length >= 32 ? `mint:${query}` : `ticker:${query.toLowerCase()}`);
+}
+
+export function cachedSearch(ctx: CacheCtx, symbol: string) {
+  return freshOnly<JupToken[]>(ctx, searchKey(symbol), TTL.jupSearch);
+}
+
 /** Jupiter tokens/v2/search. Cached because the Jupiter key allows ~10 requests per window. */
 export function jupSearch(ctx: CacheCtx, route: string, query: string) {
-  const key = query.length >= 32 ? `mint:${query}` : `ticker:${query.toLowerCase()}`;
-  return cached(ctx, `jup:search:${key}`, TTL.jupSearch, async () => {
+  return cached(ctx, searchKey(query), TTL.jupSearch, async () => {
     const r = await jupGet(ctx.env, route, "/tokens/v2/search", { query });
     if (r.status !== 200) throw new UpstreamError("jupiter", r.status, r.body);
     if (!Array.isArray(r.body) || r.body.some((t) =>

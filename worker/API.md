@@ -102,7 +102,7 @@ Response:
   candidates: Candidate[],      // ranked, best first; up to ~21 (Jupiter page of 20 + injected canonical)
   best: Candidate | null,       // what the app should show by default (null: no confident match)
   clonesFiltered: number,       // count of COPYCAT candidates (computed live, never hardcoded)
-  partial: boolean,             // true: Jupiter was unavailable, answer came from the built-in canonical list only
+  partial: boolean,             // true if the canonical list was used alone or the identity check was incomplete
   mode: Mode
 }
 type Candidate = {
@@ -118,16 +118,18 @@ type Candidate = {
 `scouterCheck` per candidate:
 - `VERIFIED`: canonical or Jupiter-verified.
 - `COPYCAT`: not verified, and its symbol (case-insensitive, leading `$` stripped) equals the symbol
-  of a verified/canonical token in the same result or on the canonical list.
+  of a distinct verified mint in the same result, batch, fresh ticker cache or canonical list.
 - `UNVERIFIED`: anything else.
 
 Ranking: for a mint query the queried mint is always first. Otherwise: exact-symbol canonical >
 exact-symbol verified > exact-symbol unverified (only when no trusted token has that symbol) >
 other verified > other unverified > COPYCAT, then by liquidity. A copycat can never outrank the
-real token, however much liquidity it fakes. `best` is `null` when the top candidate is neither an
-exact symbol match nor verified.
+real token, however much liquidity it fakes. Ticker queries return `best: null` for related
+symbols or more than one exact verified mint. A mint query only selects that address.
 
-UI suggestion: show `best`, hide `COPYCAT` rows by default behind "N clones filtered" (`clonesFiltered`).
+Opening an unverified address directly can require one additional ticker search, bounded
+to 1.8 seconds. A failed check preserves the address and sets `partial`. A batch uses
+only its existing results and fresh cached evidence. No extra upstream requests run while scanning.
 
 Example `GET /v1/resolve?q=%24TSLAx` (trimmed: 3 of 20 candidates shown, one of each kind):
 
@@ -202,7 +204,7 @@ Response (`200` whenever `q` itself is well formed, even if every item failed):
 {
   results: {
     q: string,                     // the item exactly as sent
-    result: ResolveResponse | null, // the same body GET /v1/resolve?q=<item> returns
+    result: ResolveResponse | null, // same shape as a single lookup, with shared batch evidence
     error: { code: string, message: string } | null   // what /v1/resolve would have returned as error
   }[],                             // same length and order as the items in q
   mode: Mode
@@ -222,10 +224,9 @@ Response (`200` whenever `q` itself is well formed, even if every item failed):
   no `attribution`, as on `/v1/resolve`. `x-scouter-cache` is the worst status across the items that
   resolved. It is absent when none did.
 - **Privacy.** Items are never logged.
-- **Copycat warning.** Choose the candidate as the sheet does: for a mint, the candidate whose `mint`
-  equals the address; for a ticker, `best` or, if null, the first candidate. Warn when its
-  `scouterCheck` is `COPYCAT`. In practice that means a fake mint, because `$TSLAx` resolves to
-  the verified token. Treat an `error` as unknown, not as a copycat.
+- **Copycat warning.** Keep the supplied address. Auto-select a ticker only when `best`
+  is the sole verified exact symbol match. Ask the user to choose between variants.
+  A failed check leaves identity unknown. A mismatch does not establish fraud.
 
 Example `GET /v1/resolve/batch?q=%24WIF,CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump,bad!` (deployed
 Worker, analyst mode, 2026-12-11 01:02 UTC; the second item is a fake `$TSLAx`. Trimmed: 1 of 20
@@ -326,6 +327,7 @@ The HUD payload for one token.
   holders: { count: number|null, top10Pct: number|null,
              distribution: { top_10?: number, "11_20"?: number, "21_40"?: number, rest?: number } | null },
   topPool: { address: string, dex: string|null, name: string|null, createdAt: string|null } | null,
+  poolUnavailable?: boolean, // pool references missing or unreadable, distinct from an empty list
   timeframe: "5m"|"15m"|"1h"|"4h"|"1d"|"1w"|"1mo",
   timeframes: string[],                  // tf codes to offer, in display order, e.g. ["15m","1h","4h","1d","1w","1mo"]
   candles: [t, o, h, l, c, v][],         // ascending by t (unix seconds), USD, from the top pool; [] if unavailable
@@ -363,7 +365,7 @@ Notes:
     untrusted** tokens (USDC and xStocks keep them legitimately).
   - **DANGER**: untrusted with mint authority active; untrusted with freeze authority active; top pool
     liquidity < $10k; no pool at all.
-  - **CAUTION** applies to any token with a GT score below 40, top pool liquidity below $100k
+  - **CAUTION** applies to any token with unavailable pool data, a GT score below 40, top pool liquidity below $100k
     or a top pool younger than 24 hours, unless a **DANGER** rule takes precedence.
   - For **untrusted** tokens, a failed token info lookup or a top ten holder share above 50%
     also triggers **CAUTION**. For trusted tokens, high concentration is informational.

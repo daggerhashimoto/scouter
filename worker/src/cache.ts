@@ -82,6 +82,18 @@ const isFresh = (s: Stored, ttlSec: number) => {
   return age >= 0 && age < ttlSec * 1000;
 };
 
+/** Read evidence without causing a provider request or extending its lifetime. */
+export async function freshOnly<T>(ctx: CacheCtx, key: string, ttlSec: number): Promise<T | undefined> {
+  if (ctx.env.SCOUTER_CACHE === "off") return;
+  const local = memGet(key, ttlSec);
+  if (local && isFresh(local, ttlSec)) return local.v as T;
+  const edge = await edgeGet(key, ttlSec);
+  if (edge && isFresh(edge, ttlSec)) {
+    memSet(key, edge);
+    return edge.v as T;
+  }
+}
+
 /** Fetch-through cache. Returns the value and where it came from. */
 export async function cached<T>(
   ctx: CacheCtx,

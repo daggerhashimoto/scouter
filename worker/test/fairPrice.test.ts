@@ -4,6 +4,16 @@ import { parseTokenPrices } from "../src/services";
 import { SOL, USDC, fx } from "./helpers";
 
 describe("fair-price math", () => {
+  it("only warns above 300 bps even when display rounding and floating point disagree", () => {
+    const compare = (outAmount: string) => computeFairPrice({
+      inAmount: "1000000000", outAmount, inDecimals: 9, outDecimals: 6, cgInputUsd: 1, cgOutputUsd: 1,
+    });
+    expect(compare("970000")).toMatchObject({ warning: false, spreadBps: 300 });
+    expect(compare("969999")).toMatchObject({ warning: true, spreadBps: 300.01 });
+    expect(compare("1000000")).toMatchObject({ warning: false, spreadBps: 0 });
+    expect(compare("1005000")).toMatchObject({ warning: false, spreadBps: -50 });
+    expect(compare("995000")).toMatchObject({ warning: false, spreadBps: 50 });
+  });
   it("base units", () => {
     expect(fromBaseUnits("12000000", 9)).toBeCloseTo(0.012, 12);
     expect(fromBaseUnits("711002", 6)).toBeCloseTo(0.711002, 12);

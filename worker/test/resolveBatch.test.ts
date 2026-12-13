@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normSymbol } from "../src/canonical";
+import { mintPairs } from "./fixtures/mintPairs";
 import { BATCH_CONCURRENCY } from "../src/index";
 import type { JupToken } from "../src/resolve";
 import { TSLAX, USDC, call, defaultUpstream, fx, json, makeEnv, stubFetch } from "./helpers";
@@ -15,6 +16,28 @@ const batch = (q: string, env = makeEnv()) => call(`/v1/resolve/batch?q=${encode
 const jupCalls = (calls: { url: URL }[]) => calls.filter((c) => c.url.host === "api.jup.ag");
 
 describe("GET /v1/resolve/batch", () => {
+  it.each(mintPairs)("keeps $verified.symbol identity consistent in either order without extra scans", async ({ verified, posted }) => {
+    const calls = stubFetch((url) => {
+      const q = url.searchParams.get("query");
+      if (q === posted.id) return json([posted]);
+      if (q?.toLowerCase() === verified.symbol.toLowerCase()) return json([verified, posted]);
+    });
+    for (const text of [`${posted.id},${verified.symbol}`, `${verified.symbol},${posted.id}`]) {
+      const { results }: any = await (await batch(text)).json();
+      const mint = results.find((r: any) => r.q === posted.id).result;
+      expect(mint.best).toMatchObject({ mint: posted.id, scouterCheck: "COPYCAT" });
+      expect(mint.candidates).toEqual([mint.best]);
+      expect(mint.clonesFiltered).toBe(0);
+      const ticker = results.find((r: any) => r.q === verified.symbol).result;
+      expect(ticker.best.mint).toBe(verified.id);
+      expect(ticker.candidates.find((c: any) => c.mint === posted.id).scouterCheck).toBe("COPYCAT");
+    }
+    expect(jupCalls(calls)).toHaveLength(4);
+    const single: any = await (await call(`/v1/resolve?q=${posted.id}`)).json();
+    expect(single.best).toMatchObject({ mint: posted.id, scouterCheck: "COPYCAT" });
+    expect(jupCalls(calls).length).toBeLessThanOrEqual(6);
+  });
+
   it("each result equals the /v1/resolve body for that item, in request order", async () => {
     stubFetch(defaultUpstream);
     const items = ["$WIF", "$TSLAx", CLONE, "JUP"];
