@@ -16,6 +16,7 @@ private val worker = Dispatchers.Default.asExecutor()
 internal fun readXPost(
     service: AccessibilityService,
     region: PostRegion,
+    cancelled: () -> Boolean,
     stillCurrent: () -> Boolean,
     done: (List<Detected.Cashtag>) -> Unit,
 ) {
@@ -33,6 +34,7 @@ internal fun readXPost(
             worker.execute {
                 val crop = try {
                     buffer.use {
+                        if (cancelled()) return@use null
                         val source = Bitmap.wrapHardwareBuffer(it, screenshot.colorSpace) ?: return@use null
                         try {
                             cropPost(source, region)
@@ -46,7 +48,7 @@ internal fun readXPost(
                 if (crop == null) {
                     main.execute { done(emptyList()) }
                 } else {
-                    recognizePost(crop) { tags -> main.execute { done(tags) } }
+                    recognizePost(crop, cancelled) { tags -> main.execute { done(tags) } }
                 }
             }
         }
@@ -70,7 +72,11 @@ internal fun cropPost(source: Bitmap, area: PostRegion): Bitmap? {
 }
 
 /** Takes ownership of the crop. Only matched cashtags leave the recognition callback. */
-internal fun recognizePost(crop: Bitmap, done: (List<Detected.Cashtag>) -> Unit) {
+internal fun recognizePost(crop: Bitmap, cancelled: () -> Boolean = { false }, done: (List<Detected.Cashtag>) -> Unit) {
+    if (cancelled()) {
+        crop.recycle()
+        return done(emptyList())
+    }
     val reader = try {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     } catch (_: RuntimeException) {
@@ -84,7 +90,7 @@ internal fun recognizePost(crop: Bitmap, done: (List<Detected.Cashtag>) -> Unit)
     }
     try {
         reader.process(InputImage.fromBitmap(crop, 0)).addOnCompleteListener(worker) { task ->
-            finish(if (task.isSuccessful) postCashtags(task.result.text) else emptyList())
+            finish(if (task.isSuccessful && !cancelled()) postCashtags(task.result.text) else emptyList())
         }
     } catch (_: RuntimeException) {
         finish(emptyList())

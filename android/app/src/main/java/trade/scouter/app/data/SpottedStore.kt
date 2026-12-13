@@ -66,6 +66,9 @@ data class SpottedEntry(
     val source: SpottedSource = SpottedSource.OTHER,
     val lastSeenMillis: Long = firstSeenMillis,
     val count: Int = 1,
+    /** Optional so older history still decodes. No screen text or wallet state is stored. */
+    val firstIdentity: Verification? = null,
+    val firstChecksComplete: Boolean = false,
 ) {
     /** Sandbox entries are demo taps: labelled "Sandbox" and listed below real sightings. */
     val isSandbox: Boolean get() = source == SpottedSource.SANDBOX
@@ -120,7 +123,7 @@ fun capSpotted(entries: List<SpottedEntry>, maxEntries: Int = MAX_SPOTTED, maxSa
 /** Percent change from [firstPrice] to [nowPrice]; null when either is missing, zero or not finite. */
 fun percentSince(firstPrice: Double?, nowPrice: Double?): Double? {
     if (firstPrice == null || nowPrice == null) return null
-    if (!firstPrice.isFinite() || !nowPrice.isFinite() || firstPrice <= 0.0) return null
+    if (!firstPrice.isFinite() || !nowPrice.isFinite() || firstPrice <= 0.0 || nowPrice < 0) return null
     return (nowPrice - firstPrice) / firstPrice * 100.0
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.FairPrice
 import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verdict
 import trade.scouter.app.data.Verification
@@ -40,6 +41,34 @@ import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
 
+/** The sign is from the recipient's perspective, independent of Buy or Sell. */
+internal enum class SpotPosition { ABOVE, BELOW, NEAR, UNAVAILABLE }
+
+internal data class SpotCheck(val position: SpotPosition, val value: String, val warning: Boolean) {
+    val available: Boolean get() = position != SpotPosition.UNAVAILABLE
+    val text: String get() {
+        val comparison = when (position) {
+            SpotPosition.UNAVAILABLE -> "Reference price unavailable"
+            SpotPosition.NEAR -> "Near CoinGecko spot"
+            else -> "$value CoinGecko spot"
+        }
+        return if (warning) "$comparison. Review this quote." else comparison
+    }
+}
+
+internal fun spotCheck(fair: FairPrice?): SpotCheck {
+    val spread = fair?.spreadBps?.takeIf { it.isFinite() && !fair.stale }
+        ?: return SpotCheck(SpotPosition.UNAVAILABLE, "Unavailable", warning = false)
+    val percent = BigDecimal.valueOf(abs(spread)).movePointLeft(2).setScale(2, RoundingMode.HALF_UP)
+    val warning = fair.warning || spread > 300.0
+    return when {
+        percent.signum() == 0 -> SpotCheck(SpotPosition.NEAR, "Near spot", warning)
+        // The API reports the shortfall (input minus output). Negative means more value received.
+        spread < 0 -> SpotCheck(SpotPosition.ABOVE, "$percent% above", warning)
+        else -> SpotCheck(SpotPosition.BELOW, "$percent% below", warning)
+    }
+}
+
 // Display mapping for the HUD and the trade sheet. Pure functions over the payloads; nothing here
 // fetches, and nothing is shown that the payload doesn't carry.
 
@@ -57,7 +86,17 @@ data class TokenRow(
     val mint: String? get() = candidate?.mint ?: (token as? Detected.Mint)?.address
 }
 
-data class TokenListState(val rows: List<TokenRow> = emptyList(), val pricesLoaded: Boolean = false)
+data class TokenListState(
+    val rows: List<TokenRow> = emptyList(),
+    val pricesLoaded: Boolean = false,
+    val delayed: Boolean = false,
+    val comparison: MintComparison? = null,
+    val comparisonExpired: Boolean = false,
+    /** Missing key = loading, null value = failed. */
+    val markets: Map<String, TokenHud?> = emptyMap(),
+    val holding: String? = null,
+    val nested: Boolean = false,
+)
 
 /** A token's badge in the list: copycats are red (every live copycat Scouter has seen is also DANGER). */
 fun rowBadge(candidate: Candidate?): BadgeKind? = when {
@@ -83,6 +122,7 @@ fun statusBadge(intel: IntelState): BadgeKind? {
         intel.isCopycat -> if (verdict == Verdict.DANGER || verdict == null) BadgeKind.COPYCAT_DANGER else BadgeKind.COPYCAT
         verdict == Verdict.DANGER -> BadgeKind.DANGER
         verdict == Verdict.CAUTION -> BadgeKind.CAUTION
+        intel.verificationFailed -> null
         trusted -> BadgeKind.VERIFIED
         hud == null && intel.selected == null -> null
         else -> BadgeKind.UNVERIFIED
@@ -116,13 +156,18 @@ fun reasonLine(intel: IntelState): String? {
 fun hudMetrics(hud: TokenHud): List<Metric> = buildList {
     val liq = hud.liquidityUsd
     add(
-        if (hud.topPool == null && liq == null) {
+        if (hud.poolUnavailable) {
+            Metric("Pool", "unknown", TextMuted)
+        } else if (hud.topPool == null && liq == null) {
             Metric("Pool", "none", Crimson)
         } else {
             Metric("Top pool", formatCompactUsd(liq), when { liq == null -> TextMuted; liq < 10_000 -> Crimson; liq < 100_000 -> Amber; else -> TextPrimary })
         },
     )
-    hud.holders?.top10Pct?.let { add(Metric("Top10", String.format(Locale.US, "%.0f%%", it.coerceIn(0.0, 100.0)), if (it > 50 && !hud.isTrusted) Amber else TextPrimary)) }
+    hud.holders?.top10Pct?.takeIf { it in 0.0..100.0 && hud.holders.count != 0L }?.let {
+        val n = hud.holders.count?.takeIf { count -> count > 0 }?.coerceAtMost(10) ?: 10
+        add(Metric("Top $n", String.format(Locale.US, "%.0f%%", it.coerceIn(0.0, 100.0)), if (it > 50 && !hud.isTrusted) Amber else TextPrimary))
+    }
     when (hud.mintAuthority) {
         false -> add(Metric("Mint", "revoked", Mint))
         true -> add(Metric("Mint", if (hud.isTrusted) "issuer" else "active", if (hud.isTrusted) TextPrimary else Crimson))

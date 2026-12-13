@@ -57,10 +57,7 @@ open class SheetActivity : ComponentActivity() {
             savedInstanceState == null && scouterApp.consumeClipboardScout()
         }
         if (savedInstanceState == null) {
-            LabLog.log(
-                "Sheet opened: ${javaClass.simpleName} task=$taskId root=$isTaskRoot source=${request.source} " +
-                    "token=${request.token?.key ?: "none"} readClipboard=${request.readClipboard}",
-            )
+            LabLog.log("Sheet opened: ${request.tokens.size} matches, readClipboard=${request.readClipboard}")
         }
         viewModel.start(request) // no-op on recreation unless the process was lost
         // While a fill is in flight (the Seed Vault prompt may stop this sheet), the pill stays away.
@@ -76,7 +73,6 @@ open class SheetActivity : ComponentActivity() {
             onShowPicker = vm::showPicker,
             onTimeframe = vm::setTimeframe,
             onRetry = vm::retry,
-            onOpen = vm::open,
             onSearch = vm::search,
             onBack = vm::backToList,
             onPickRow = vm::pickFromList,
@@ -132,8 +128,8 @@ open class SheetActivity : ComponentActivity() {
                     dismissRequest = exitRequests.intValue,
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.
-                BackHandler(enabled = request.token != null && request.tokens.size > 1) { vm.backToList() }
-                SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
+                BackHandler(enabled = (request.token != null && request.tokens.size > 1) || (request.listing && list.nested)) { vm.backToList() }
+                if (!request.practice) SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
             }
         }
     }

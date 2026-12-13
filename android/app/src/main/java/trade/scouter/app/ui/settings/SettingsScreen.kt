@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,7 +41,6 @@ import trade.scouter.app.ui.components.KeyValueRow
 import trade.scouter.app.ui.components.ScreenHeader
 import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.compactLayout
-import trade.scouter.app.ui.components.webLink
 import trade.scouter.app.ui.home.Grants
 import trade.scouter.app.ui.home.SCANNER_PRIVACY_NOTE
 import trade.scouter.app.ui.home.SetupActions
@@ -130,7 +128,8 @@ fun SettingsScreen(
                         color = TextMuted,
                     )
                 }
-                SmallGlassButton(if (setup.grants.notifications) "Manage" else "Allow", actions.onAllowNotifications)
+                val action = if (setup.grants.notifications) "Manage" else "Allow"
+                SmallGlassButton(action, actions.onAllowNotifications, spokenLabel = "$action notifications")
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -161,18 +160,7 @@ fun SettingsScreen(
                 color = TextMuted,
             )
         }
-        Text(
-            buildAnnotatedString {
-                webLink("Privacy", "https://scouter.trade/privacy/")
-                append("     ")
-                webLink("Terms", "https://scouter.trade/terms/")
-                append("     ")
-                webLink("Support", "https://scouter.trade/support/")
-            },
-            Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp),
-            style = HudType.Value,
-            color = TextSecondary,
-        )
+        LegalLinks(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp))
         CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
 
         onOpenLab?.let { openLab ->

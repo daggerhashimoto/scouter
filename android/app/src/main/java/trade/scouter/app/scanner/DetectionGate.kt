@@ -1,5 +1,18 @@
 package trade.scouter.app.scanner
 
+/** Main thread only. A stopped session invalidates queued work before a restart can observe it. */
+internal class ScanSession(private val start: () -> Unit, private val stop: () -> Unit) {
+    var active = false
+        private set
+
+    fun update(enabled: Boolean, interactive: Boolean, pillRunning: Boolean) {
+        val next = enabled && interactive && pillRunning
+        if (active == next) return
+        active = next
+        if (next) start() else stop()
+    }
+}
+
 /**
  * Rate-limits accessibility scans and suppresses repeat detections.
  * Not thread-safe: call from one thread (the accessibility service's main thread).

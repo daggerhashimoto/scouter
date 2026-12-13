@@ -8,7 +8,7 @@ import trade.scouter.app.lab.LabLog
 /** What to show after a wallet call fails. [cancelled] is the user backing out: a note, not an error. */
 data class WalletMessage(val text: String, val cancelled: Boolean = false)
 
-const val WALLET_UNREACHABLE = "Couldn't reach the wallet. If it's your first time, finish setting up Seed Vault Wallet, then try again."
+const val WALLET_UNREACHABLE = "Couldn’t reach the wallet. Wait a moment and try again. If this is your first connection, open Seed Vault Wallet to finish setup."
 const val WALLET_UNREACHABLE_OTHER = "Couldn't reach the wallet. Open your Solana wallet app once to finish setting it up, then try again."
 const val WALLET_CANCELLED = "Cancelled in wallet."
 const val WALLET_GENERIC = "Wallet error. Try again."
@@ -23,15 +23,16 @@ val USER_CANCEL_CODES: Set<SeekerConnectException.Code> = setOf(
 )
 
 /**
- * Seeker Connect's presenter, minus its error dialog for user cancels: the library shows
- * "Connection lost" when the user just backs out of the wallet. Our own neutral
- * "Cancelled in wallet." note covers those; every other failure still gets the library dialog.
+ * Show cancellation and connection errors inline. Retrying a just-closed session can
+ * report an association failure even when the wallet is already set up.
  */
 class QuietCancelPresenter(private val inner: SeekerConnectPresenter) : SeekerConnectPresenter {
     override fun interactionStarted(cancel: () -> Unit): () -> Unit = inner.interactionStarted(cancel)
 
     override fun interactionFailed(error: SeekerConnectException) {
-        if (error.code !in USER_CANCEL_CODES) inner.interactionFailed(error)
+        if (error.code !in USER_CANCEL_CODES && error.code != SeekerConnectException.Code.ASSOCIATION_FAILED) {
+            inner.interactionFailed(error)
+        }
     }
 }
 
@@ -55,5 +56,5 @@ fun walletMessage(t: Throwable, kind: WalletKind = WalletKind.SEED_VAULT): Walle
 /** Logs a wallet failure to logcat (tag `ScouterLab`, debug builds) with its Seeker Connect code. */
 fun logWalletFailure(what: String, t: Throwable) {
     val code = (t as? SeekerConnectException)?.code?.name ?: t::class.qualifiedName
-    LabLog.log("$what FAILED: code=$code: ${t.message} (cause=${t.cause?.let { it::class.qualifiedName }})")
+    LabLog.log("$what FAILED: code=$code (cause=${t.cause?.let { it::class.qualifiedName }})")
 }

@@ -8,6 +8,17 @@ class SetupStateTest {
     private val allGrants = Grants(overlay = true, notifications = true, scanner = true)
 
     @Test
+    fun `allowing notifications after startup republishes Stop only for an active pill`() {
+        val old = allGrants.copy(notifications = false)
+        val state = SetupState(true, allGrants, pillEnabled = true, pillRunning = true)
+        assertTrue(state.shouldRefreshNotification(old))
+        assertFalse(state.shouldRefreshNotification(allGrants))
+        assertFalse(state.copy(pillEnabled = false).shouldRefreshNotification(old))
+        assertFalse(state.copy(pillRunning = false).shouldRefreshNotification(old))
+        assertFalse(state.copy(grants = old).shouldRefreshNotification(old))
+    }
+
+    @Test
     fun `store setup is done without the scanner grant`() {
         val state = SetupState(hasScanner = false, grants = allGrants.copy(scanner = false), pillEnabled = true, pillRunning = true)
         assertTrue(state.setupDone)

@@ -43,6 +43,14 @@ Open Scouter after updating. If you enabled USB debugging just for installation,
 - **Wallet signing.** Open **Home → Connect with Seeker → Sign in with Solana**. Review the message in your wallet. After approval, check for **Signed in** on Home. A live swap requires a separate transaction signature.
 - **Simulated swap.** Open **Sandbox → Spot the copycat**, tap the imitation TSLAx and swipe to review. Choose **Open real**, pick an amount, then tap **Paper fill**.
 
+## Try the 0.5.7 source build
+
+[Build from this repository](../android/README.md#build) to try the following changes.
+
+- **Simulate a swap.** On Home, tap **Try the pill**. Tap the red SKR pill in the sample message. Compare the two addresses, then choose **Preview verified SKR → Practice swap**. Pick an amount and tap **Simulate swap**. No funds move.
+- **Check the quote.** Compare what you pay with the estimated amount you receive. The CoinGecko row shows whether the value received is above, below or near spot. If fresh prices are missing, the comparison is unavailable.
+- **Reopen a token.** In **Spotted**, check the source, time and short mint. Sandbox entries reopen in simulation mode. A later sighting in X, Telegram, search or shared text starts an independent record for that mint.
+
 ## Turn on token detection
 
 These steps apply to the full build. Review [what the scanner reads](#scanner-privacy) before enabling it.
@@ -51,7 +59,9 @@ These steps apply to the full build. Review [what the scanner reads](#scanner-pr
 2. From the setup card, open **Accessibility** and enable **Scouter token scanner**.
 3. Turn on **Pill**, then open your X feed or a Telegram chat. Tap the pill to inspect a token in a post or message.
 
-To stop automatic detection, turn off scanning in Scouter or disable the service in Android’s Accessibility settings. You can also copy a ticker or address and tap the pill to check it.
+Turn off **Token detection** to stop scanning and keep the clipboard pill. Disable the service in Android’s Accessibility settings to revoke access.
+
+In 0.5.6 and later, turning off **Floating pill** also stops scanning, including local text matching. It clears the current matches and keeps your detection preferences for next time. In 0.5.5 and earlier, turn off **Token detection** to stop local matching when the pill is off.
 
 ### Optional reading for open X posts
 
@@ -59,14 +69,16 @@ On Android 14 and later, enabling **Token detection** also turns on **Read open 
 
 To keep regular scanning without window capture, turn off **Settings → Token detection → Read open X posts**. Scouter remembers your choice when you pause or restart detection. Updating the app alone leaves your current settings unchanged.
 
-The reader waits for the post to settle. It requires the author row and the body to be visible together, so it can miss symbols farther down long posts. It skips focused reply fields and uncertain layouts. Recognition can confuse similar characters. Check the symbol and token details before trading. Scouter only accepts Solana addresses from its existing text scanner.
+The reader waits for the post to settle. Older releases can miss tickers when X hides the text. In 0.5.7, if X updates the window during capture, Scouter discards that frame and can retry once for the same post. Keep the author and body visible together. Scouter skips focused reply fields and uncertain layouts, so it can miss symbols farther down long posts.
+
+Try [Scouter’s three-ticker reply](https://x.com/scoutertrade/status/2131752313320804684). If X shows the feed, tap the Scouter post to open it. Tap the pill to compare TSLAx, NVDAx and AAPLx. Recognition can confuse similar characters. Check the symbol and token details before trading. Scouter only accepts Solana addresses from its text scanner.
 
 ## Scanner privacy
 
 [Privacy policy](https://scouter.trade/privacy/) · [Terms](https://scouter.trade/terms/) · [Support](https://scouter.trade/support/)
 
 - **Package allowlist:** Receives events only from Telegram (`org.telegram.messenger`, `org.telegram.messenger.web`) and X (`com.twitter.android`). To tell when you leave them, it also checks the package name of the app in front and which keyboard is set as default.
-- **On-device matching:** Reads the text and content descriptions of the Telegram or X window locally, including nodes scrolled off screen in the window tree (up to 1,500 nodes per scan), extracts `$TICKER`s and Solana addresses, and discards the text immediately. Any Solana address matches, so a wallet address on screen is picked up too.
+- **On-device matching:** Scouter checks up to 1,500 nodes per scan. Version 0.5.5 can read off-screen nodes in the window tree. The 0.5.7 scanner uses text and descriptions that Android marks as visible in X or Telegram. It extracts `$TICKER` symbols and Solana addresses, including wallet addresses, and discards the surrounding text.
 - **Skipped fields:** Nodes marked editable or password are skipped, so the message you are typing is never read.
 - **Optional window capture:** The scanner declares Android’s [screenshot capability](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#takeScreenshotOfWindow(int,%20java.util.concurrent.Executor,%20android.accessibilityservice.AccessibilityService.TakeScreenshotCallback)). Scouter enforces the X-only restriction in its code. With the switch on, it takes a temporary image of the X window when the post text is unavailable. The image may include other visible parts of X. Only the cropped post area goes to on-device recognition. Images and surrounding text are discarded. Turning the switch off stops captures. Disabling Scouter in Accessibility revokes the service’s access.
 - **Recognition metrics:** [Google ML Kit](https://developers.google.com/ml-kit/terms) sends performance and usage metrics to Google. The image, post text and recognized symbols stay out of those metrics.

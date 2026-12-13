@@ -68,12 +68,13 @@ internal fun postCashtags(text: String): List<Detected.Cashtag> =
 
 /** Main thread only. Leaving and reopening even the same region invalidates outstanding callbacks. */
 internal class XPostReads {
-    class Read(val region: PostRegion) {
+    class Read(val region: PostRegion, val retried: Boolean = false) {
         var started = false
         var tags: List<Detected.Cashtag>? = null
     }
 
-    var current: Read? = null
+    // Only the identity is read off the main thread, to skip cancelled image processing.
+    @Volatile var current: Read? = null
         private set
 
     fun observe(region: PostRegion?): Read? {
@@ -87,9 +88,16 @@ internal class XPostReads {
         return true
     }
 
-    fun complete(read: Read, tags: List<Detected.Cashtag>): Boolean {
+    fun complete(read: Read, tags: List<Detected.Cashtag>, frameInvalidated: Boolean = false): Boolean {
         if (read !== current || !read.started || read.tags != null) return false
-        read.tags = tags
+        // X can update the window while Android is acquiring the frame. Give that region
+        // one fresh, throttled scan. A valid empty result is final. Old callbacks must
+        // never publish into the new attempt, even when the bounds are identical.
+        if (frameInvalidated && !read.retried) {
+            current = Read(read.region, retried = true)
+        } else {
+            read.tags = if (frameInvalidated) emptyList() else tags
+        }
         return true
     }
 }

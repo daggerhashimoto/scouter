@@ -68,6 +68,8 @@ import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.GlassChip
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.MetricStrip
+import trade.scouter.app.ui.components.PrimaryCta
+import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.Sparkline
 import trade.scouter.app.ui.components.StatusBadge
@@ -116,9 +118,12 @@ fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, a
             .fillMaxWidth()
             // A row that arrives late (the bag, a reason line) grows the card instead of jumping it.
             .then(if (reducedMotion) Modifier else Modifier.animateContentSize(tween(260, easing = Emphasized)))
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp),
     ) {
-        HudStates(request, intel, list, actions, bag)
+        if (request.practice) PracticeLabel()
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            HudStates(request, intel, list, actions, bag)
+        }
     }
 }
 
@@ -158,19 +163,22 @@ fun HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, ac
         Column(Modifier.fillMaxWidth()) {
             when (phase) {
                 HudPhase.CLIPBOARD -> HudSkeleton("Checking your clipboard…")
-                HudPhase.LIST -> TokenList(request, list, actions.onPickRow)
+                HudPhase.LIST -> if (list.comparison != null) {
+                    if (list.nested) BackButton(actions.onBack)
+                    CompareTokens(list.comparison, request, list, actions)
+                } else TokenList(request, list, actions)
                 HudPhase.NOTHING -> NothingToScout(request.source == SheetRequest.SOURCE_CLIPBOARD, actions.onSearch)
                 HudPhase.LOADING -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
                 HudPhase.PICKING -> intel.resolve?.let { CandidatePicker(it, request.tokens.size > 1, actions) }
                 HudPhase.ERROR -> HudError(queryLabel(request.token), intel.error.orEmpty(), request.tokens.size > 1, actions)
-                HudPhase.DETAILS -> HudDetails(request, intel, actions, bag)
+                HudPhase.DETAILS -> HudDetails(request, intel, actions, bag, list.comparison != null)
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, actions: HudActions, bag: WalletBag?) {
+private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, actions: HudActions, bag: WalletBag?, comparing: Boolean) {
     val hud = intel.hud ?: return
     val badge = statusBadge(intel)
     val change = hud.change.h24
@@ -182,9 +190,15 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
         xStock = showsXStockTag(intel),
         onBack = actions.onBack.takeIf { request.tokens.size > 1 },
     )
-    Spacer(Modifier.height(16.dp))
+    MintDisclosure(hud.mint)
+    IdentityNote(intel, actions.onRetry, actions.onSearch, actions.onBack.takeIf { comparing })
+    if (hud.stale) Text("Delayed market data", style = HudType.Label, color = Amber)
     val compact = compactLayout()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    if (hud.priceUsd == null || hud.topPool == null || hud.stale) {
+        Text(poolLabel(hud), style = HudType.BodyStrong, color = TextPrimary)
+        Text(hud.priceUsd?.let { hudPriceText(it).text } ?: "Price unavailable", style = HudType.Body, color = TextSecondary)
+        QuietAction("Retry market data", actions.onRetry, color = Mint)
+    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             val price = hudPriceText(hud.priceUsd)
             BasicText(
@@ -194,11 +208,13 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(14.sp, HudType.Price.fontSize, 1.sp),
             )
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(signedPercent(change), style = HudType.Change, color = changeColor(change))
-                Spacer(Modifier.width(6.dp))
-                Text("24h", style = HudType.Label, color = TextSecondary)
+            if (change?.isFinite() == true) {
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(signedPercent(change), style = HudType.Change, color = changeColor(change))
+                    Spacer(Modifier.width(6.dp))
+                    Text("24h", style = HudType.Label, color = TextSecondary)
+                }
             }
         }
         Sparkline(
@@ -219,7 +235,9 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     }
     Spacer(Modifier.height(18.dp))
     val loud = badge == BadgeKind.DANGER || badge == BadgeKind.COPYCAT_DANGER || badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION
-    SwipeToTrade(
+    if (request.practice) {
+        PrimaryCta("Practice swap", actions.onExpand)
+    } else SwipeToTrade(
         label = if (loud) "Swipe to review" else "Swipe to trade",
         tone = if (loud) badge.tone() else GlassTone.Verified,
         onComplete = actions.onExpand,
@@ -420,11 +438,10 @@ private fun NothingToScout(clipboard: Boolean, onSearch: (String) -> Unit) {
     Text(if (clipboard) "Nothing to scout" else "No token found", style = HudType.Symbol, color = TextPrimary)
     Spacer(Modifier.height(6.dp))
     Text(
-        if (clipboard) "Copy a contract address or \$TICKER, then tap the handle." else "Share a message with a \$TICKER or a contract address.",
+        if (clipboard) "Copy a contract address or \$TICKER, then tap the handle." else "A post link doesn’t include its text. Share selected text to Scouter or paste a \$TICKER or token address here.",
         style = HudType.Body,
         color = TextMuted,
     )
-    if (!clipboard) return
     Spacer(Modifier.height(14.dp))
     SearchField(onSearch)
 }
@@ -456,7 +473,7 @@ fun SearchField(onSearch: (String) -> Unit) {
 
 /** First step for several tokens: one row each, resolved progressively, then priced in one batch. */
 @Composable
-private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, onPick: (Detected) -> Unit) {
+private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, actions: HudActions) {
     // The rows, not the raw detections: `$JUP` and JUP's own address are one token.
     Text(listHeader(list.rows.size, request.source), style = HudType.Title, color = TextPrimary)
     Spacer(Modifier.height(2.dp))
@@ -465,11 +482,29 @@ private fun ColumnScope.TokenList(request: SheetRequest, list: TokenListState, o
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         list.rows.forEachIndexed { i, row ->
             if (i > 0) GlassDivider()
-            TokenRowItem(row, list.pricesLoaded, onPick)
+            TokenRowItem(row, list.pricesLoaded, actions.onPickRow)
         }
     }
     Spacer(Modifier.height(8.dp))
+    if (list.delayed) Text("Prices delayed or unavailable", style = HudType.Label, color = Amber)
+    if (list.delayed || list.rows.any { it.failed }) QuietAction("Retry", actions.onRetry, color = Mint)
     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))
+}
+
+@Composable
+internal fun IdentityNote(intel: IntelState, onRetry: () -> Unit, onSearch: (String) -> Unit, compare: (() -> Unit)?) {
+    if (intel.verificationFailed) {
+        Text("Couldn’t verify with Jupiter", style = HudType.Label, color = Amber)
+        QuietAction("Retry verification", onRetry, color = Mint)
+    }
+    if (compare != null && intel.isCopycat) {
+        QuietAction("Compare mints", compare, color = Mint)
+    } else if (intel.selected?.scouterCheck != Verification.VERIFIED && intel.hud?.isTrusted != true) {
+        val symbol = displaySymbol(intel.selected?.symbol ?: intel.hud?.symbol)
+        if (symbol != null && symbol.matches(Regex("[a-zA-Z][a-zA-Z0-9]{1,11}"))) {
+            QuietAction("Search \$$symbol", { onSearch(symbol) }, color = Mint)
+        }
+    }
 }
 
 @Composable
@@ -482,7 +517,7 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
         Modifier
             .fillMaxWidth()
             .clip(RoundedRow)
-            .clickable(role = Role.Button) { onPick(row.token) }
+            .clickable(enabled = !row.resolving, role = Role.Button) { onPick(row.token) }
             .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -513,8 +548,8 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
             Spacer(Modifier.height(3.dp))
             when {
                 row.resolving -> Skeleton(Modifier.size(width = 110.dp, height = 10.dp))
-                row.failed -> Text(listOfNotNull(ca, "couldn't look this up").joinToString(" · "), style = HudType.Caption, color = TextMuted)
-                c == null -> Text(listOfNotNull(ca, "unknown to Jupiter").joinToString(" · "), style = HudType.Caption, color = TextMuted)
+                row.failed -> Text(listOfNotNull(ca?.takeIf { symbol != null }, "Couldn’t verify").joinToString(" · "), style = HudType.Caption, color = Amber)
+                c == null -> Text(if (isMint) "Unknown to Jupiter" else "Choose a match", style = HudType.Caption, color = TextMuted)
                 else -> Text(
                     listOfNotNull(if (isMint && symbol != null) ca else null, c.name).joinToString(" · "),
                     style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
@@ -534,11 +569,15 @@ private fun TokenRowItem(row: TokenRow, pricesLoaded: Boolean, onPick: (Detected
                 Skeleton(Modifier.size(width = 64.dp, height = 12.dp))
                 Spacer(Modifier.height(5.dp))
                 Skeleton(Modifier.size(width = 40.dp, height = 10.dp))
-            } else {
+            } else if (row.priceUsd?.isFinite() == true) {
                 val price = hudPriceText(row.priceUsd)
                 Text(price, Modifier.spokenPrices(price), style = HudType.ValueStrong, color = TextPrimary, maxLines = 1)
-                Spacer(Modifier.height(3.dp))
-                Text(signedPercent(row.change24h), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(row.change24h))
+                if (row.change24h?.isFinite() == true) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(signedPercent(row.change24h), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(row.change24h))
+                }
+            } else if (row.mint != null && !row.failed) {
+                Text("No price", style = HudType.Caption, color = TextMuted)
             }
         }
     }
@@ -557,7 +596,7 @@ fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, act
     }
     Spacer(Modifier.height(2.dp))
     Text(
-        if (resolve.clonesFiltered > 0) "${resolve.clonesFiltered} copycats filtered out" else "No verified match: pick carefully",
+        if (resolve.clonesFiltered > 0) "${resolve.clonesFiltered} possible copycats hidden" else "Check the mint before choosing.",
         style = HudType.Caption,
         color = if (resolve.clonesFiltered > 0) Amber else TextMuted,
     )
@@ -579,6 +618,7 @@ fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, act
     }
     if (resolve.partial) {
         Text("Jupiter is unavailable. Showing Scouter’s built-in list.", style = HudType.Caption, color = TextMuted)
+        QuietAction("Retry verification", actions.onRetry, color = Mint)
     } else if (resolve.candidates.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         Text("Liquidity by Jupiter", Modifier.align(Alignment.CenterHorizontally), style = HudType.Caption, color = TextMuted)

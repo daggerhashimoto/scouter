@@ -24,6 +24,18 @@ class SpottedSightingTest {
     private val candidate = Candidate(mint, "\$BONK", "Bonk (Jupiter)", icon = "https://jup/bonk.webp", priceUsd = 0.5, scouterCheck = Verification.VERIFIED)
 
     @Test
+    fun `missing verification cannot turn a cached positive badge into a complete check`() {
+        val positive = hud.copy(isVerified = true, scouterCheck = ScouterCheck(Verdict.SAFE))
+        val intel = IntelState(selected = candidate, mint = mint, hud = positive, verificationFailed = true)
+        assertNull(statusBadge(intel))
+        val record = checkNotNull(spottedSighting(mint, "share", positive, candidate, 1, verificationFailed = true))
+        assertNull(record.firstIdentity)
+        assertEquals(false, record.firstChecksComplete)
+        assertNull(intel.copy(hud = positive.copy(stale = true)).priceUsd)
+        assertNull(intel.copy(hud = positive.copy(priceUsd = null)).priceUsd)
+    }
+
+    @Test
     fun `builds the entry from the CoinGecko payload and the request source`() {
         val e = checkNotNull(spottedSighting(mint, "org.telegram.messenger", hud, candidate, 1_000))
         assertEquals(mint, e.mint)

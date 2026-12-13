@@ -9,6 +9,8 @@ import org.junit.Test
 import trade.scouter.app.data.ScouterJson
 import trade.scouter.app.data.WalletResponse
 import trade.scouter.app.data.WalletToken
+import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.Verification
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.QuoteAsset
 import trade.scouter.app.swap.SOL_MINT
@@ -23,6 +25,31 @@ import java.time.Instant
 
 /** `/v1/wallet` decoding, the "Your bag" row and the MAX gate, from the worker/API.md examples. */
 class WalletBagTest {
+    @Test
+    fun `ownership is exact current optional and independent of PnL`() {
+        val posted = Candidate("fake", "JUP", "Unverified")
+        val verified = Candidate(JUP, "jup", "Jupiter", isVerified = true, scouterCheck = Verification.VERIFIED)
+        val pair = checkNotNull(compareMints(posted, listOf(verified)))
+        assertNull(compareMints(posted, listOf(verified, verified.copy(mint = "variant"))))
+        assertNull(compareMints(posted, listOf(verified.copy(symbol = "JUPSOL"))))
+        assertNull(compareMints(posted, listOf(verified.copy(mint = "fake"))))
+        val coin = WalletToken(JUP, "JUP", amount = 1.0)
+        val current = bag(JUP, coin).copy(asOfMillis = 100, fetchedAtMillis = 100)
+        fun note(b: WalletBag) = holdingNote(pair, WALLET, b, 200, null)
+        assertNotNull(note(current))
+        assertNull(note(current.copy(holdings = emptyMap())))
+        assertNull(note(current.copy(holdings = mapOf(JUP to coin.copy(amount = Double.NaN)))))
+        assertNull(note(current.copy(holdings = mapOf("fake" to coin.copy(mint = "fake")))))
+        assertNull(note(current.copy(wallet = "different")))
+        assertNull(note(current.copy(truncated = true)))
+        assertNull(note(current.copy(stale = true)))
+        assertNull(note(current.copy(asOfMillis = null)))
+        assertNull(holdingNote(pair, WALLET, current, 30_100, null))
+        assertNull(holdingNote(pair, WALLET, current, 200, 150))
+        assertNull(holdingNote(pair, null, current, 200, null))
+        val both = current.copy(holdings = mapOf(JUP to coin, "fake" to coin.copy(mint = "fake")))
+        assertTrue(note(both)!!.contains("both"))
+    }
 
     private fun fixture(name: String): WalletResponse =
         ScouterJson.decodeFromString(checkNotNull(javaClass.getResource("/fixtures/$name")) { name }.readText())

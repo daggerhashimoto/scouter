@@ -25,6 +25,10 @@ const val MICROCAP_MINT = "A8C3xuqscfmyLrte3VmTqrAq8kgMASius9AFNANwpump" // FWOG
  */
 const val FAKE_TSLAX_MINT = "CDEHLCi63JF6PeaJkqP5cafhhWDTfcVA2R6Likojpump"
 
+/** Fictional message. Identity, liquidity, ownership and prices are always checked live. */
+internal const val SAMPLE_ADDRESS = "3a59bom116KYcvHZgRgNWfa67PhbeH1gr82YvUfX8gEZ"
+internal const val SAMPLE_MESSAGE = "Is this the right address for \$SKR?\n$SAMPLE_ADDRESS"
+
 /**
  * Mints for the live price chips under each message, keyed by [Detected.key]. Cashtags map to
  * the canonical mints on the Worker's built-in list; the sheet still resolves them live.

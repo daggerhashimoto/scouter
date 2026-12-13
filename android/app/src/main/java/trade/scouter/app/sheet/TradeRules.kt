@@ -152,7 +152,9 @@ enum class ReceiptExit(val label: String) {
 }
 
 /** Sources that open the sheet from Scouter's own tabs. */
-private val IN_APP_SOURCES = setOf(SheetRequest.SOURCE_SANDBOX, SheetRequest.SOURCE_SEARCH, SheetRequest.SOURCE_SPOTTED)
+private val IN_APP_SOURCES = setOf(
+    SheetRequest.SOURCE_SANDBOX, SheetRequest.SOURCE_SANDBOX_HISTORY, SheetRequest.SOURCE_SEARCH, SheetRequest.SOURCE_SPOTTED,
+)
 
 /** Only name the destination when the source identifies the app beneath the sheet. */
 fun receiptExit(source: String, ownTask: Boolean): ReceiptExit {

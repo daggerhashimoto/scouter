@@ -25,6 +25,15 @@ fi
 OUT="$ANDROID/app/build/outputs/apk"
 STORE_APK="$OUT/store/release/app-store-release.apk"
 SCANNER_APK="$OUT/scanner/release/app-scanner-release.apk"
+# The scanner loads these classes from the manifest. Debug tests do not run R8.
+SEEDS="$ANDROID/app/build/outputs/mapping/scannerRelease/seeds.txt"
+for registrar in common.internal.CommonComponentRegistrar vision.common.internal.VisionCommonRegistrar vision.text.internal.TextRegistrar; do
+  if ! grep -Fxq "com.google.mlkit.$registrar: ${registrar##*.}()" "$SEEDS"; then
+    echo "error: missing ML Kit constructor for $registrar in the shrunk Scanner build" >&2
+    exit 1
+  fi
+done
+
 # The store flavor's versionName (the scanner adds "-scanner").
 VERSION="$(sed -n 's/.*"versionName": *"\([^"]*\)".*/\1/p' "$OUT/store/release/output-metadata.json")"
 [[ -n "$VERSION" ]] || { echo "error: could not read versionName" >&2; exit 1; }

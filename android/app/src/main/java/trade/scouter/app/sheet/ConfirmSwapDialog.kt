@@ -1,6 +1,8 @@
 package trade.scouter.app.sheet
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,34 +15,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import trade.scouter.app.swap.SwapTicket
 import trade.scouter.app.ui.components.FingerprintGlyph
-import trade.scouter.app.ui.components.GlassDivider
+import trade.scouter.app.ui.components.CoinGeckoAttribution
+import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.components.GlassSurface
 import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.TagBadge
-import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.tone
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.GlassTone
@@ -58,16 +59,17 @@ internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm:
     val tone = badge?.tone() ?: GlassTone.Neutral
     val accent = swapActionAccent(badge)
     val shape = RoundedCornerShape(26.dp)
-    Dialog(onDismissRequest = onCancel) {
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         GlassSurface(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().background(Surface, shape),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
+                .widthIn(max = 420.dp).fillMaxWidth().background(Surface, shape),
             shape = shape,
             tone = tone,
             outer = false,
         ) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 8.dp),
             ) {
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -78,30 +80,30 @@ internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm:
                     Text("Confirm swap", Modifier.padding(end = 8.dp).semantics { heading() }, style = HudType.Title, color = TextPrimary)
                     TagBadge("Mainnet", Amber)
                 }
-                Spacer(Modifier.height(16.dp))
-                Column(
-                    Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SwapAmount("You pay", orderAmountText(ticket.inAmount, ticket.input))
-                    GlassDivider()
-                    SwapAmount("You receive (estimated)", orderAmountText(ticket.outAmount, ticket.output))
+                MintDisclosure(ticket.token.mint)
+                if (token?.verificationFailed == true) {
+                    Text("Couldn’t verify this mint with Jupiter", Modifier.padding(bottom = 10.dp), style = HudType.Label, color = Amber)
+                } else if (badge != null && tone == GlassTone.Neutral) {
+                    Text("Scouter check · ${badge.label}", Modifier.padding(bottom = 10.dp), style = HudType.Label, color = TextSecondary)
                 }
-                Spacer(Modifier.height(14.dp))
-                OrderDetail("Minimum received", orderAmountText(ticket.minOutAmount, ticket.output))
-                Spacer(Modifier.height(8.dp))
-                OrderDetail("Route", ticket.order.router?.takeIf { it.isNotBlank() } ?: "—")
+                QuoteSummary(ticket)
+                Spacer(Modifier.height(16.dp))
+                QuoteDetail("Jupiter route", ticket.order.router?.takeIf { it.isNotBlank() } ?: "Unavailable")
+                ticket.preparedFor?.let {
+                    Spacer(Modifier.height(8.dp))
+                    QuoteDetail("Wallet", it.shortAddress())
+                }
                 if (tone == GlassTone.Danger || tone == GlassTone.Caution) {
                     Spacer(Modifier.height(12.dp))
-                    ReasonLine(listOfNotNull(badge?.label, token?.let(::reasonLine)).joinToString(" · "), accent)
+                    ReasonLine(listOfNotNull("Scouter check", badge?.label, token?.let(::reasonLine)).joinToString(" · "), accent)
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = TextPrimary, fontWeight = HudType.BodyStrong.fontWeight)) {
-                            append("This swap uses real funds. ")
+                            append("This swap uses real funds.\n")
                         }
-                        append("Your wallet will ask you to approve it.")
+                        append("Your wallet will ask for approval.")
                     },
                     style = HudType.Body,
                     color = TextSecondary,
@@ -114,40 +116,23 @@ internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm:
                     leading = { FingerprintGlyph(accent, Modifier.size(22.dp).clearAndSetSemantics {}) },
                 )
                 QuietAction("Cancel", onCancel, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp), color = TextSecondary)
+                CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
             }
         }
     }
 }
 
+/** Keep the exact, selectable address available without abbreviating the actual value. */
 @Composable
-private fun SwapAmount(label: String, amount: String) {
-    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = HudType.Label, color = TextSecondary)
-        BasicText(amount, style = HudType.Title.copy(color = TextPrimary, fontFeatureSettings = "tnum"), autoSize = OrderAmountSize)
-    }
-}
-
-/** Allow the symbol to wrap. Fit the number first, without ever clipping digits on very narrow screens. */
-private data object OrderAmountSize : TextAutoSize {
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
-        val digits = text.text.substringBefore(' ').length
-        for (size in HudType.Title.fontSize.value.toInt() downTo HudType.Body.fontSize.value.toInt()) {
-            if (performLayout(constraints, text, size.sp).getLineEnd(0) >= digits) return size.sp
-        }
-        return HudType.Body.fontSize
-    }
-}
-
-/** Move a long amount onto its own line before breaking the number. */
-@Composable
-private fun OrderDetail(label: String, value: String) {
-    FlowRow(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.padding(end = 12.dp), style = HudType.Value, color = TextSecondary)
-        Text(value, style = HudType.ValueStrong, color = TextPrimary)
+internal fun MintDisclosure(mint: String, modifier: Modifier = Modifier) {
+    var open by rememberSaveable(mint) { mutableStateOf(false) }
+    Column(modifier) {
+        Text(
+            if (open) "Hide full mint" else "Mint ${mint.shortAddress()}",
+            Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide full mint" else "Show full mint") { open = !open }
+                .heightIn(min = 48.dp).padding(vertical = 12.dp),
+            style = HudType.ValueStrong, color = TextPrimary,
+        )
+        if (open) SelectionContainer { Text(mint, Modifier.padding(bottom = 10.dp), style = HudType.Body, color = TextSecondary) }
     }
 }

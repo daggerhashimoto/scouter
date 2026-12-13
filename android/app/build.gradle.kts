@@ -30,8 +30,8 @@ android {
         applicationId = "trade.scouter.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.5.5"
+        versionCode = 13
+        versionName = "0.5.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
@@ -45,6 +45,7 @@ android {
             buildConfigField("boolean", "HAS_SCANNER", "false")
         }
         create("scanner") {
+            proguardFile("proguard-scanner.pro")
             dimension = "distribution"
             isDefault = true
             versionNameSuffix = "-scanner"

@@ -21,7 +21,7 @@ class WalletErrorsTest {
     private fun wallet(code: Code, cause: Throwable? = null) = SeekerConnectException(code, "msg for $code", cause)
 
     @Test
-    fun `quiet presenter hides the library dialog only for user cancels`() {
+    fun `cancels and connection failures show a single actionable inline message`() {
         val shown = mutableListOf<Code>()
         val inner = object : com.solanamobile.seekerconnect.SeekerConnectPresenter {
             override fun interactionStarted(cancel: () -> Unit): () -> Unit = {}
@@ -29,7 +29,8 @@ class WalletErrorsTest {
         }
         val quiet = QuietCancelPresenter(inner)
         Code.entries.forEach { quiet.interactionFailed(wallet(it)) }
-        assertEquals(Code.entries.filter { it !in USER_CANCEL_CODES }, shown)
+        assertEquals(Code.entries.filter { it !in USER_CANCEL_CODES && it != Code.ASSOCIATION_FAILED }, shown)
+        assertTrue(walletMessage(wallet(Code.ASSOCIATION_FAILED)).text.contains("try again"))
     }
 
     @Test

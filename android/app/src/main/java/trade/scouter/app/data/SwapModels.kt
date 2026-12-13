@@ -50,6 +50,7 @@ data class FairPrice(
     /** spreadBps > 300 (the Worker decides). */
     val warning: Boolean = false,
     val label: String = "Scouter fair-price check",
+    val stale: Boolean = false,
     val mode: String? = null,
     val attribution: String? = null,
 )

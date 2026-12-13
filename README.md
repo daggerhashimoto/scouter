@@ -10,7 +10,7 @@
 
 ## Install
 
-Choose one APK. Both support wallet signing, swaps and Sandbox.
+Choose one APK. Both support wallet signing, swaps and Sandbox. Scouter 0.5.6 has been submitted to the Solana Mobile dApp Store.
 
 | Download | How to try Scouter 0.5.5 |
 | --- | --- |
@@ -21,15 +21,17 @@ Choose one APK. Both support wallet signing, swaps and Sandbox.
 
 ## For judges
 
-No SOL or API keys needed. The first two checks work on either build without enabling the pill.
+The first two checks work on either APK. No SOL, API keys or scanner permissions needed.
 
-1. **Sign in.** On Home, tap **Connect with Seeker** (other phones show **Connect wallet**). Choose **Sign in with Solana** and approve the message. Home should show **Signed in**.
+1. **Spot a copycat.** In Sandbox, tap the imitation TSLAx. Swipe to review the warning and tap **Open real**. Pick an amount, wait for a quote and tap **Paper fill** to simulate a swap.
 
-2. **Spot a copycat.** In Sandbox, tap the imitation TSLAx. Swipe to review the warning and tap **Open real**. Pick an amount, wait for a quote and tap **Paper fill** to simulate a swap.
+2. **Sign in.** On Home, tap **Connect with Seeker** (other phones show **Connect wallet**). Choose **Sign in with Solana** and approve the message. Home should show **Signed in**.
 
-3. **Scan a post.** In the full build’s Settings, enable **Floating pill** and [Token detection](docs/INSTALL.md#turn-on-token-detection). Open [this reply in the X app](https://x.com/scoutertrade/status/2131752313320804684) and tap the pill to see TSLAx, NVDAx and AAPLx.
+3. **Scan a post.** In Full scanner, enable **Floating pill** and [Token detection](docs/INSTALL.md#turn-on-token-detection) in Settings. Find [this reply](https://x.com/scoutertrade/status/2131752313320804684) in the X feed. Tap the pill to see TSLAx, NVDAx and AAPLx.
 
-[0:08 Sign-in](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=8s) · [0:50 Swap](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=50s) · [2:06 Your bag](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=126s)
+**Building from source?** [Scouter 0.5.7](docs/INSTALL.md#try-the-057-source-build) adds a guided SKR comparison, open-post scanner fixes and a clearer view of each quote against CoinGecko spot.
+
+[0:08 Sign-in](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=8s) · [0:50 Swap](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=50s) · [1:20 Two WIF mints](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=80s) · [2:06 Your bag](https://www.youtube.com/watch?v=ymUD10fh3Tw&t=126s)
 
 ## On Solana Seeker
 
@@ -49,7 +51,7 @@ Telegram liquidity warning, TSLAx quote and a separate NVDAx swap receipt. [Full
 | --- | --- |
 | Token check | See holder concentration and pool liquidity. Scouter flags [Danger](worker/src/scouterCheck.ts) below **$10,000** in the top pool. |
 | Swap quote | Scouter [warns](worker/src/fairPrice.ts) when Jupiter’s quote falls more than **3%** below the value implied by fresh CoinGecko spot prices. |
-| Your bag | See how much you hold, your average entry and your profit or loss when available. |
+| Your bag | Compare exact mints against your holdings. Check your balance and unrealized P&L on the card and average entry in Details when available. |
 | Spotted | Batch prices show what changed since your first check, even if you never bought the token. |
 
 Scouter assigns the risk labels. Verification doesn’t guarantee safety. [Data sources and API reference](worker/API.md).
@@ -93,7 +95,9 @@ The Kotlin and Jetpack Compose app uses the hosted Worker by default. Provider k
 ```sh
 cd android
 ./gradlew \
+  testStoreDebugUnitTest \
   testScannerDebugUnitTest \
+  assembleStoreDebug \
   assembleScannerDebug
 
 cd ../worker

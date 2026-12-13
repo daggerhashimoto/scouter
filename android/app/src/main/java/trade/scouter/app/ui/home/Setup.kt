@@ -40,4 +40,8 @@ data class SetupState(
 
     /** On app start or resume: bring the pill back if the user left it on and the grant is still there. */
     val shouldRestorePill: Boolean get() = pillEnabled && grants.overlay && !pillRunning
+
+    /** A foreground notification first posted without permission needs posting again on grant. */
+    fun shouldRefreshNotification(previous: Grants): Boolean =
+        pillEnabled && pillRunning && grants.overlay && !previous.notifications && grants.notifications
 }

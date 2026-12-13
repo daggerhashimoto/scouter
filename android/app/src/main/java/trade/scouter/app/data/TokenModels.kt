@@ -71,6 +71,8 @@ data class TokenHud(
     val freezeAuthority: Boolean? = null,
     val holders: Holders? = null,
     val topPool: TopPool? = null,
+    /** A pool reference could not be read. A confirmed empty list is different. */
+    val poolUnavailable: Boolean = false,
     val timeframe: String? = null,
     /** tf codes worth offering for this token, in display order; null from a Worker before 1w/1mo. */
     val timeframes: List<String>? = null,

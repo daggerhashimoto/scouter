@@ -43,6 +43,7 @@ import trade.scouter.app.R
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
 import trade.scouter.app.data.Verdict
+import trade.scouter.app.data.Verification
 import trade.scouter.app.data.percentSince
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
@@ -74,7 +75,7 @@ import trade.scouter.app.ui.theme.TextSecondary
 
 /** Token history, with live price changes since the first check. */
 @Composable
-fun SpottedScreen(onOpen: (mint: String) -> Unit, modifier: Modifier = Modifier, onOpenSandbox: (() -> Unit)? = null) {
+fun SpottedScreen(onOpen: (SpottedEntry) -> Unit, modifier: Modifier = Modifier, onOpenSandbox: (() -> Unit)? = null) {
     val viewModel: SpottedViewModel = viewModel()
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
@@ -91,7 +92,7 @@ internal fun SpottedBody(
     prices: SpottedPrices,
     nowMillis: Long,
     onRefresh: () -> Unit,
-    onOpen: (String) -> Unit,
+    onOpen: (SpottedEntry) -> Unit,
     modifier: Modifier = Modifier,
     onOpenSandbox: (() -> Unit)? = null,
 ) {
@@ -191,18 +192,23 @@ private fun EmptyState(onOpenSandbox: (() -> Unit)?) {
 }
 
 @Composable
-private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, onOpen: (String) -> Unit, quiet: Boolean = false) {
+private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, onOpen: (SpottedEntry) -> Unit, quiet: Boolean = false) {
     val compact = compactLayout()
     val change = percentSince(entry.firstPriceUsd, nowPrice)
     val prices = buildAnnotatedString {
-        append(hudPriceText(entry.firstPriceUsd))
-        append(" → ")
-        append(hudPriceText(nowPrice))
+        if (entry.firstPriceUsd == null) {
+            append("No price at first check")
+        } else {
+            append(hudPriceText(entry.firstPriceUsd))
+            append(" → ")
+            if (nowPrice != null) append(hudPriceText(nowPrice)) else append("Unavailable")
+        }
     }
 
     @Composable
     fun Change() {
-        Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change))
+        if (change != null) Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change))
+        else if (nowPrice != null) Text(hudPriceText(nowPrice), style = HudType.ValueStrong, color = TextPrimary)
     }
 
     @Composable
@@ -220,7 +226,7 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
         Modifier
             .fillMaxWidth()
             .then(if (quiet) Modifier.glassInset(RowShape) else Modifier.appPanel(RowShape))
-            .clickable(role = Role.Button) { onOpen(entry.mint) }
+            .clickable(role = Role.Button) { onOpen(entry) }
             .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,18 +242,10 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    verdictTag(entry)?.let { (label, color) ->
-                        Spacer(Modifier.width(8.dp))
-                        TagBadge(label, color)
-                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!quiet) {
-                        SourceChip(sourceLabel(entry.source))
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(entry.mint.shortAddress(), style = HudType.Value, color = TextSecondary)
                 }
             }
             if (!compact) {
@@ -266,18 +264,23 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
                 Prices(Modifier.weight(1f))
             }
         }
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SourceChip(sourceLabel(entry.source))
+            Spacer(Modifier.width(8.dp))
+            Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted)
+        }
+        val (label, tint) = verdictTag(entry)
+        Text(label, Modifier.padding(top = 6.dp), style = HudType.Label, color = tint)
     }
 }
 
-/**
- * The stored Scouter check verdict from when the token was spotted. Safe stays neutral so mint is left
- * for the figures. No xStock tag: the log keeps no verification, and fakes copy the name.
- */
-private fun verdictTag(entry: SpottedEntry): Pair<String, Color>? = when (entry.verdict) {
-    Verdict.DANGER -> "Danger" to Crimson
-    Verdict.CAUTION -> "Caution" to Amber
-    Verdict.SAFE -> "Safe" to TextSecondary
-    null -> null
+/** This observation belongs to the first visit. Reopening always requests current data. */
+internal fun verdictTag(entry: SpottedEntry): Pair<String, Color> = when {
+    entry.firstIdentity == Verification.COPYCAT -> "At first check · Possible copycat" to Crimson
+    entry.verdict == Verdict.DANGER -> "At first check · Danger" to Crimson
+    entry.verdict == Verdict.CAUTION -> "At first check · Caution" to Amber
+    entry.firstChecksComplete && entry.verdict == Verdict.SAFE -> "No flags at first check" to TextSecondary
+    else -> "At first check · Checks incomplete" to TextMuted
 }
 
 private fun spottedLine(entry: SpottedEntry, nowMillis: Long): String {

@@ -7,6 +7,7 @@ import android.accessibilityservice.AccessibilityService
 internal fun readXPost(
     service: AccessibilityService,
     region: PostRegion,
+    cancelled: () -> Boolean,
     stillCurrent: () -> Boolean,
     done: (List<Detected.Cashtag>) -> Unit,
 ) = done(emptyList())

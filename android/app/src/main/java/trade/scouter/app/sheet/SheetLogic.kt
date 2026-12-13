@@ -29,7 +29,18 @@ import java.time.Instant
  */
 fun autoPick(resolve: ResolveResponse, token: Detected): Candidate? = when (token) {
     is Detected.Mint -> resolve.candidates.firstOrNull { it.mint == token.address }
-    is Detected.Cashtag -> resolve.best?.takeIf { it.scouterCheck == Verification.VERIFIED }
+    is Detected.Cashtag -> if (resolve.partial) null else resolve.best?.takeIf { best ->
+        best.scouterCheck == Verification.VERIFIED &&
+            resolve.verifiedFor(token.symbol).singleOrNull()?.mint == best.mint
+    }
+}
+
+internal fun normalizedSymbol(value: String) = value.trim().trimStart('$').uppercase()
+
+internal fun ResolveResponse.verifiedFor(symbol: String): List<Candidate> {
+    val key = normalizedSymbol(symbol)
+    if (partial || key.isEmpty()) return emptyList()
+    return candidates.filter { it.scouterCheck == Verification.VERIFIED && normalizedSymbol(it.symbol) == key }.distinctBy { it.mint }
 }
 
 /** Plain message for a failed resolve or token load. */
@@ -65,7 +76,10 @@ fun clipboardTokens(text: CharSequence?): List<Detected> {
  */
 fun rowCandidate(resolve: ResolveResponse, token: Detected): Candidate? = when (token) {
     is Detected.Mint -> resolve.candidates.firstOrNull { it.mint == token.address }
-    is Detected.Cashtag -> resolve.best ?: resolve.candidates.firstOrNull()
+    is Detected.Cashtag -> {
+        val exact = resolve.candidates.filter { normalizedSymbol(it.symbol) == normalizedSymbol(token.symbol) }
+        autoPick(resolve, token) ?: exact.singleOrNull()?.takeIf { it.scouterCheck != Verification.VERIFIED && !resolve.partial }
+    }
 }
 
 /**
@@ -112,7 +126,7 @@ fun <T> distinctByMint(items: List<T>, mintOf: (T) -> String?): List<T> {
 fun distinctRows(rows: List<TokenRow>): List<TokenRow> =
     distinctByMint(rows) { it.candidate?.mint }.map { row ->
         val candidate = row.candidate
-        if (row.token !is Detected.Cashtag || candidate == null || candidate.scouterCheck == Verification.VERIFIED) return@map row
+        if (row.token !is Detected.Cashtag || candidate == null) return@map row
         rows.firstOrNull { it.token is Detected.Mint && it.candidate?.mint == candidate.mint } ?: row
     }
 
@@ -149,6 +163,10 @@ fun needsRefresh(preparedAtMillis: Long?, nowMillis: Long): Boolean =
 fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: trade.scouter.app.swap.SwapTicket): Boolean {
     val before = confirmed.minOutAmount ?: return false
     val after = refreshed.minOutAmount ?: return false
+    val previous = spotCheck(confirmed.order.fairPrice)
+    val current = spotCheck(refreshed.order.fairPrice)
+    if ((previous.available && !current.available) || (!previous.warning && current.warning)) return false
+    if (confirmed.token != refreshed.token || confirmed.side != refreshed.side || confirmed.practice || refreshed.practice) return false
     return confirmed.input == refreshed.input && confirmed.output == refreshed.output &&
         confirmed.preparedFor == refreshed.preparedFor && confirmed.inAmount != null &&
         confirmed.inAmount == refreshed.inAmount && after >= before
@@ -159,16 +177,22 @@ fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: 
  * (re-opened from Spotted itself). The price is CoinGecko's ([TokenHud.priceUsd]) only, never
  * Jupiter's candidate price, so "% since spotted" compares like with like against `/v1/prices`.
  */
-fun spottedSighting(mint: String, source: String, hud: TokenHud, candidate: Candidate?, nowMillis: Long): SpottedEntry? {
-    if (source == SheetRequest.SOURCE_SPOTTED) return null
+fun spottedSighting(
+    mint: String, source: String, hud: TokenHud, candidate: Candidate?, nowMillis: Long, verificationFailed: Boolean = false,
+): SpottedEntry? {
+    if (source == SheetRequest.SOURCE_SPOTTED || source == SheetRequest.SOURCE_SANDBOX_HISTORY) return null
     return SpottedEntry(
         mint = mint,
         symbol = displaySymbol(hud.symbol ?: candidate?.symbol),
         name = hud.name ?: candidate?.name,
         imageUrl = hud.image ?: candidate?.icon,
         firstSeenMillis = nowMillis,
-        firstPriceUsd = hud.priceUsd?.takeIf { it.isFinite() && it > 0.0 },
+        firstPriceUsd = hud.priceUsd?.takeIf { !hud.stale && it.isFinite() && it > 0.0 },
         verdict = hud.scouterCheck?.verdict,
+        firstIdentity = candidate?.takeIf { it.mint == mint && !verificationFailed }?.scouterCheck,
+        firstChecksComplete = !verificationFailed && !hud.stale && !hud.poolUnavailable && hud.scouterCheck != null &&
+            hud.liquidityUsd != null && hud.holders?.top10Pct != null &&
+            (hud.isTrusted || (hud.mintAuthority != null && hud.freezeAuthority != null && hud.isVerified != null)),
         source = SpottedSource.fromRequestSource(source),
         lastSeenMillis = nowMillis,
     )

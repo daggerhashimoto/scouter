@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -230,7 +232,13 @@ fun SourceChip(label: String, modifier: Modifier = Modifier) {
 
 /** Compact outline button for in-row actions ("Allow", "App info"). */
 @Composable
-fun SmallGlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SmallGlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    spokenLabel: String? = null,
+) {
     Box(
         modifier
             .heightIn(min = 48.dp)
@@ -241,7 +249,8 @@ fun SmallGlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = HudType.ValueStrong, color = if (enabled) TextPrimary else TextFaint, maxLines = 1)
+        val label = if (spokenLabel == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = spokenLabel }
+        Text(text, label, style = HudType.ValueStrong, color = if (enabled) TextPrimary else TextFaint, maxLines = 1)
     }
 }
 
@@ -281,7 +290,8 @@ fun CoinLogo(url: String?, symbol: String?, size: Dp, modifier: Modifier = Modif
             .border(1.dp, tint.copy(alpha = 0.14f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol?.trimStart('$')?.take(1)?.uppercase().orEmpty(), style = AppType.Symbol, color = tint)
+        // The adjacent symbol already names the asset, even when its image is missing.
+        Text(symbol?.trimStart('$')?.take(1)?.uppercase().orEmpty(), Modifier.clearAndSetSemantics {}, style = AppType.Symbol, color = tint)
         if (url != null) AsyncImage(url, null, Modifier.size(size).clip(CircleShape))
     }
 }

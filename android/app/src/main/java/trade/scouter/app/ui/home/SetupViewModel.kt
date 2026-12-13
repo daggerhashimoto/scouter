@@ -42,9 +42,9 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Re-reads grants and restarts the pill if it was left on. Call while the activity is visible. */
     fun refresh() {
-        val hadScanner = grants.value.scanner
+        val previous = grants.value
         grants.value = readGrants()
-        if (!hadScanner && grants.value.scanner) app.scope.launch { settings.onScannerGranted() }
+        if (!previous.scanner && grants.value.scanner) app.scope.launch { settings.onScannerGranted() }
         viewModelScope.launch {
             val current = SetupState(
                 hasScanner = BuildConfig.HAS_SCANNER,
@@ -52,7 +52,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 pillEnabled = settings.pillEnabled.first(),
                 pillRunning = app.overlay.running.value,
             )
-            if (current.shouldRestorePill) PillService.start(app)
+            if (current.shouldRestorePill || current.shouldRefreshNotification(previous)) PillService.start(app)
         }
     }
 

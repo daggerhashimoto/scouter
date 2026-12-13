@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -71,6 +72,7 @@ data class IntelState(
     val loading: Boolean = false,
     val timeframe: String = DEFAULT_TIMEFRAME,
     val error: String? = null,
+    val verificationFailed: Boolean = false,
 ) {
     val isCopycat: Boolean get() = selected?.scouterCheck == Verification.COPYCAT
 
@@ -84,7 +86,7 @@ data class IntelState(
             return Asset(mint, symbol, decimals)
         }
 
-    val priceUsd: Double? get() = hud?.priceUsd ?: selected?.priceUsd
+    val priceUsd: Double? get() = if (hud != null) hud.priceUsd?.takeUnless { hud.stale } else selected?.priceUsd
 }
 
 data class SwapUiState(
@@ -144,6 +146,8 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var started = false
+    private var practice = false
+    private var accountGeneration = 0L
     private var lastToken: Detected? = null
     private var intelJob: Job? = null
     private var quoteJob: Job? = null
@@ -178,6 +182,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private val _list = MutableStateFlow(TokenListState())
     val list: StateFlow<TokenListState> = _list.asStateFlow()
     private var listJob: Job? = null
+    private var comparisonJob: Job? = null
+    private var previousList: SheetRequest? = null
+    private var comparisonAt = 0L
 
     /** Last bag loaded; the UI reads [bag], which drops it when it isn't this wallet's or this token's. */
     private val _bag = MutableStateFlow<WalletBag?>(null)
@@ -189,8 +196,46 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private val bagReload = MutableStateFlow(0)
 
     init {
+        // Ownership is a separate, optional decoration. Never wait on it for the generic pair.
+        viewModelScope.launch {
+            combine(walletAddress, _list.map { it.comparison }.distinctUntilChanged(), _request) { wallet, pair, req ->
+                wallet to pair.takeIf { req.listing }
+            }.distinctUntilChanged().collectLatest { (wallet, pair) ->
+                _list.update { it.copy(holding = null) }
+                if (wallet == null || pair == null) return@collectLatest
+                val snapshot = try {
+                    app.walletBags.bag(wallet, pair.verified.mint, listOf(pair.supplied.mint))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } ?: return@collectLatest
+                while (wallet == walletAddress.value && _list.value.comparison == pair &&
+                    _request.value.listing && app.resolves.isCurrent(pair) && !app.walletBags.needsRefresh(snapshot)
+                ) {
+                    val note = holdingNote(pair, wallet, snapshot, System.currentTimeMillis(), app.walletBags.swappedAtMillis) ?: break
+                    _list.update { it.copy(holding = note) }
+                    delay(1_000)
+                }
+                _list.update { it.copy(holding = null) }
+            }
+        }
         // Ask for the whole wallet as soon as the address is known, while the token still resolves.
         viewModelScope.launch { walletAddress.filterNotNull().first().let(app.walletBags::prefetch) }
+        viewModelScope.launch {
+            walletAddress.drop(1).collect {
+                accountGeneration++
+                if (!practice && _swap.value.receipt == null && _swap.value.problem != SwapProblem.UNKNOWN_RESULT) {
+                    quoteJob?.cancel()
+                    _swap.update { form ->
+                        form.copy(
+                            ticket = null, confirming = null, max = false, quoting = false,
+                            problem = if (form.ticket != null || form.confirming != null || form.quoting) SwapProblem.CHECK_WALLET else form.problem,
+                        )
+                    }
+                }
+            }
+        }
         // Beside the token load, never in front of it: keyed on (wallet, mint), so it also starts
         // when restore() brings the wallet back after the token is already showing.
         viewModelScope.launch {
@@ -226,6 +271,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     fun start(request: SheetRequest) {
         if (started) return
         started = true
+        practice = request.practice
         _request.value = request
         request.token?.let(::open)
         if (request.listing) loadList(request.tokens)
@@ -247,7 +293,27 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A row of the token list was tapped: show that token's details. */
     fun pickFromList(token: Detected) {
-        if (_swap.value.busy) return
+        if (_swap.value.busy || !_request.value.listing) return
+        val comparison = _list.value.comparison
+        if (comparison != null) {
+            if (expireComparisonIfNeeded()) return
+            val candidate = comparison.candidates.firstOrNull { it.mint == token.key } ?: return
+            _request.update { it.copy(token = token) }
+            lastToken = token
+            intelJob?.cancel()
+            quoteJob?.cancel()
+            _intel.value = IntelState()
+            _swap.update(::freshSwap)
+            val market = _list.value.markets[candidate.mint]
+            if (market != null && !market.stale && SystemClock.elapsedRealtime() - comparisonAt in 0 until PRICE_TTL_MS) {
+                hudLoadedAt = comparisonAt
+                _intel.value = IntelState(selected = candidate, mint = candidate.mint, hud = market, timeframe = market.timeframe ?: DEFAULT_TIMEFRAME)
+            } else {
+                intelJob = viewModelScope.launch { loadToken(candidate.mint, candidate) }
+            }
+            return
+        }
+        if (_list.value.rows.none { it.token == token && !it.resolving } || token !in _request.value.tokens) return
         _request.update { it.copy(token = token) }
         open(token)
     }
@@ -257,6 +323,15 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         if (_swap.value.busy || _request.value.tokens.size < 2) return
         intelJob?.cancel()
         quoteJob?.cancel()
+        if (_request.value.listing) {
+            val prior = previousList ?: return
+            comparisonJob?.cancel()
+            previousList = null
+            _request.value = prior
+            loadList(prior.tokens)
+            return
+        }
+        expireComparisonIfNeeded()
         _request.update { it.copy(token = null) }
         _intel.value = IntelState()
         _swap.update(::freshSwap)
@@ -272,7 +347,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         listJob?.cancel()
         val resolves = app.resolves
         fun row(token: Detected, resolve: ResolveResponse) =
-            TokenRow(token, rowCandidate(resolve, token), resolving = false, clonesFiltered = resolve.clonesFiltered)
+            TokenRow(token, rowCandidate(resolve, token), resolving = false, failed = resolve.partial, clonesFiltered = resolve.clonesFiltered)
         _list.value = TokenListState()
         showRows(tokens.map { t -> resolves.cached(t)?.let { row(t, it) } ?: TokenRow(t) })
         if (!_request.value.listing) return // merged down to one token, which opened directly
@@ -280,25 +355,75 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             val pending = _list.value.rows.filter { it.resolving }.map { it.token }
             if (pending.isNotEmpty()) {
                 val found = resolves.resolve(pending)
-                showRows(
-                    _list.value.rows.map { r -> if (!r.resolving) r else found[r.token.key]?.let { row(r.token, it) } ?: r.copy(resolving = false, failed = true) },
-                )
+                ensureActive()
+                showRows(_list.value.rows.map { r ->
+                    (resolves.cached(r.token) ?: found[r.token.key])?.let { row(r.token, it) }
+                        ?: r.copy(resolving = false, failed = true)
+                })
                 if (_request.value.tokens.size < 2) return@launch // one token left: no list to price
+            }
+            val pair = comparisonForRows(_list.value.rows)
+            if (pair != null && _request.value.listing) {
+                showComparison(pair)
+                return@launch
             }
             val mints = _list.value.rows.mapNotNull { it.mint }
             for (batch in priceBatches(mints)) {
                 try {
-                    val prices = api.prices(batch).prices
+                    val response = api.prices(batch)
+                    ensureActive()
+                    val prices = response.prices
                     _list.update { s ->
-                        s.copy(rows = s.rows.map { row -> prices[row.mint]?.let { row.copy(priceUsd = it.usd, change24h = it.change24h) } ?: row }, pricesLoaded = true)
+                        s.copy(rows = s.rows.map { row -> prices[row.mint]?.let { row.copy(priceUsd = it.usd, change24h = it.change24h) } ?: row }, pricesLoaded = true, delayed = s.delayed || response.stale)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     LabLog.error("List prices", e)
+                    _list.update { it.copy(delayed = true) }
                 }
             }
             _list.update { it.copy(pricesLoaded = true) }
+        }
+    }
+
+    private fun expireComparisonIfNeeded(): Boolean {
+        val pair = _list.value.comparison ?: return false
+        if (app.resolves.isCurrent(pair) && !_list.value.comparisonExpired) return false
+        _list.update { it.copy(comparisonExpired = true, holding = null) }
+        return true
+    }
+
+    private fun showComparison(pair: MintComparison) {
+        val request = _request.value
+        if (!request.listing && request.tokens.size > 1) previousList = request.copy(token = null)
+        comparisonJob?.cancel()
+        _expanded.value = false
+        _intel.value = IntelState()
+        _swap.update(::freshSwap)
+        _list.value = TokenListState(comparison = pair, nested = previousList != null)
+        _request.value = request.copy(token = null, tokens = pair.candidates.map { Detected.Mint(it.mint) })
+        comparisonAt = SystemClock.elapsedRealtime()
+        comparisonJob = viewModelScope.launch {
+            launch {
+                while (_list.value.comparison == pair) {
+                    delay(10_000)
+                    if (expireComparisonIfNeeded()) break
+                }
+            }
+            for (candidate in pair.candidates) launch {
+                val market = try {
+                    api.token(candidate.mint, DEFAULT_TIMEFRAME).takeIf { it.mint == candidate.mint }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                ensureActive()
+                if (_list.value.comparison != pair) return@launch
+                _list.update { it.copy(markets = it.markets + (candidate.mint to market)) }
+                if (market != null) recordSpotted(candidate.mint, market, candidate)
+            }
         }
     }
 
@@ -322,12 +447,15 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         if (_swap.value.busy) return
         val token = TokenExtractor.extract(searchQuery(input)).firstOrNull() ?: return
         listJob?.cancel()
-        _request.value = SheetRequest(token, SheetRequest.SOURCE_SEARCH)
+        comparisonJob?.cancel()
+        _list.value = TokenListState()
+        previousList = null
+        _request.value = _request.value.searching(token)
         open(token)
     }
 
     /** Resolves [token] from scratch, e.g. "See the verified token" from a copycat. */
-    fun open(token: Detected) {
+    private fun open(token: Detected) {
         if (_swap.value.busy) return
         lastToken = token
         intelJob?.cancel()
@@ -336,7 +464,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         _swap.update(::freshSwap)
         intelJob = viewModelScope.launch {
             val resolve = try {
-                app.resolves.cached(token) ?: api.resolve(token.query).also { app.resolves.put(token, it) }
+                app.resolves.resolve(listOf(token))[token.key] ?: error("Verification unavailable")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -344,6 +472,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                 LabLog.error("Sheet resolve", e)
                 // A mint can still be scouted without Jupiter's view of it.
                 if (token is Detected.Mint) {
+                    _intel.update { it.copy(resolving = false, verificationFailed = true) }
                     loadToken(token.address, candidate = null)
                 } else {
                     _intel.update { it.copy(resolving = false, error = loadErrorMessage(e)) }
@@ -351,8 +480,21 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             ensureActive()
-            val pick = autoPick(resolve, token)
-            _intel.update { it.copy(resolving = false, resolve = resolve, picking = pick == null && token !is Detected.Mint) }
+            var pick = autoPick(resolve, token)
+            var failed = resolve.partial
+            if (token is Detected.Mint && pick != null && pick.scouterCheck != Verification.VERIFIED) {
+                val matches = app.resolves.inspect(pick)
+                ensureActive()
+                failed = failed || matches == null
+                val pair = compareMints(pick, matches.orEmpty())
+                if (!failed && pair != null) {
+                    listJob?.cancel()
+                    showComparison(pair)
+                    return@launch
+                }
+                pick = app.resolves.cached(token)?.let { autoPick(it, token) } ?: pick
+            }
+            _intel.update { it.copy(resolving = false, resolve = resolve, verificationFailed = failed, picking = pick == null && token !is Detected.Mint) }
             when {
                 pick != null -> loadToken(pick.mint, pick)
                 token is Detected.Mint -> loadToken(token.address, candidate = null)
@@ -386,7 +528,27 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retry() {
+        if (_swap.value.busy) return
+        if (_request.value.listing) {
+            val pair = _list.value.comparison
+            when {
+                pair == null -> loadList(_request.value.tokens)
+                !expireComparisonIfNeeded() -> showComparison(pair)
+                else -> {
+                    comparisonJob?.cancel()
+                    _list.value = TokenListState()
+                    val supplied = Detected.Mint(pair.supplied.mint)
+                    _request.update { it.copy(token = supplied, tokens = listOf(supplied)) }
+                    open(supplied)
+                }
+            }
+            return
+        }
         val state = _intel.value
+        if (state.verificationFailed) {
+            lastToken?.let(::open)
+            return
+        }
         val mint = state.mint
         if (mint != null) {
             intelJob?.cancel()
@@ -423,7 +585,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             check(hud.mint == mint) { "Token response did not match requested mint" }
             hudLoadedAt = SystemClock.elapsedRealtime()
             _intel.update { it.copy(hud = hud, loading = false) }
-            recordSpotted(mint, hud, candidate)
+            recordSpotted(mint, hud, candidate, _intel.value.verificationFailed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -441,8 +603,8 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
      * same mint and must not count as another sighting. Runs in the app scope, so closing the
      * sheet doesn't cancel the write.
      */
-    private fun recordSpotted(mint: String, hud: TokenHud, candidate: Candidate?) {
-        val sighting = spottedSighting(mint, _request.value.source, hud, candidate, System.currentTimeMillis()) ?: return
+    private fun recordSpotted(mint: String, hud: TokenHud, candidate: Candidate?, verificationFailed: Boolean = false) {
+        val sighting = spottedSighting(mint, _request.value.source, hud, candidate, System.currentTimeMillis(), verificationFailed) ?: return
         if (!recordedMints.add(mint)) return
         app.scope.launch {
             try {
@@ -531,7 +693,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyDefaultPay() {
         val s = _swap.value
         if (userPay != null || s.busy || s.max || s.receipt != null || s.problem == SwapProblem.UNKNOWN_RESULT) return
-        val pick = defaultPayAsset(walletAddress.value != null, bag.value, _intel.value.mint, s.usd ?: DEFAULT_TRADE_USD, s.quotePrices) ?: return
+        val pick = defaultPayAsset(!practice && walletAddress.value != null, bag.value, _intel.value.mint, s.usd ?: DEFAULT_TRADE_USD, s.quotePrices) ?: return
         if (pick == s.quoteAsset) return
         LabLog.log("Default pay asset: ${pick.asset.symbol}")
         _swap.update { it.copy(quoteAsset = pick, ticket = null, problem = null, walletNote = null, unavailable = null) }
@@ -551,7 +713,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreset(usd: BigDecimal) = updateForm { it.copy(usd = usd, customText = "", max = false) }
 
     /** MAX: the whole balance of what this trade spends, in exact base units. Shown only when that balance is known. */
-    fun setMax() = updateForm { it.copy(max = true, usd = null, customText = "") }
+    fun setMax() {
+        if (!practice) updateForm { it.copy(max = true, usd = null, customText = "") }
+    }
 
     fun setCustomText(text: String) {
         if (_swap.value.busy) return
@@ -631,7 +795,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                 ensureActive()
                 // A MAX ticket has no typed amount: carry the input's estimated USD value instead.
                 val ticketUsd = usd ?: legUsdEstimate(leg, if (form.side == Side.BUY) quotePrice else tokenPrice)
-                val ticket = SwapTicket(form.side, token, leg.input, leg.output, ticketUsd, tokenPrice, order, maxWallet = maxBag?.wallet)
+                val ticket = SwapTicket(form.side, token, leg.input, leg.output, ticketUsd, tokenPrice, order, maxWallet = maxBag?.wallet, practice = practice)
                 val problem = if (ticket.matchesOrder(leg.amount)) null else SwapErrors.forOrderError(order)
                 _swap.update { it.copy(quoting = false, ticket = ticket.takeIf { problem == null }, problem = problem) }
             } catch (e: CancellationException) {
@@ -653,7 +817,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Step 1 of Seed Vault: fetch the order with the wallet as taker and show it for confirmation. */
     fun prepareSeedVault(host: ComponentActivity) {
+        if (!started || practice) return
         val ticket = _swap.value.actionableTicket ?: return
+        if (ticket.practice || ticket.token.mint != _intel.value.mint) return
         val executor = seedVaultExecutor(host) ?: return
         host.lifecycleScope.launch {
             _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
@@ -676,8 +842,11 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Step 2 of Seed Vault: the user confirmed the exact amounts; sign and submit. */
     fun confirmSeedVault(host: ComponentActivity) {
+        if (!started || practice) return
         val confirmed = _swap.value.confirming ?: return
-        if (confirmed.preparedFor == null || confirmed.preparedFor != walletAddress.value) {
+        if (confirmed.practice || confirmed.token.mint != _intel.value.mint ||
+            confirmed.preparedFor == null || confirmed.preparedFor != walletAddress.value
+        ) {
             _swap.update { it.copy(confirming = null, problem = SwapProblem.CHECK_WALLET) }
             return
         }
@@ -723,9 +892,14 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun seedVaultExecutor(host: ComponentActivity): SwapExecutor? {
+        if (practice) return null
         val taker = walletAddress.value ?: return null
+        val generation = accountGeneration
         val signer = TransactionSigner { unsigned -> seekerConnect.signTransactions(host, listOf(unsigned)).single() }
-        return SeedVaultExecutor(api, taker, signer, activeWallet = { walletAddress.value })
+        return SeedVaultExecutor(api, taker, signer, activeWallet = {
+            val current = seekerConnect.authorization.value?.accounts?.firstOrNull()?.address
+            current?.takeIf { it == walletAddress.value && generation == accountGeneration }
+        })
     }
 
     private fun invalidateBalances(atMillis: Long) {
@@ -735,11 +909,12 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun fill(executor: SwapExecutor, ticket: SwapTicket) {
+        if (ticket.token.mint != _intel.value.mint || ((practice || ticket.practice) && !executor.isPaper)) return
         _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
         try {
             val receipt = executor.execute(ticket)
             if (!receipt.paper) invalidateBalances(receipt.timeMillis)
-            LabLog.log("Fill ok: paper=${receipt.paper} in=${receipt.inAmount} out=${receipt.outAmount} sig=${receipt.signature}")
+            LabLog.log("Fill ok: paper=${receipt.paper}")
             // Snapshot at fill time, from what is on screen now: the share image must not depend on later loads.
             val snapshot = receiptSnapshot(_intel.value, receipt)
             _swap.update { it.copy(filling = false, receipt = receipt, receiptSnapshot = snapshot, ticket = null) }

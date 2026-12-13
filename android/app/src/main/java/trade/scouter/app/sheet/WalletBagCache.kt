@@ -43,10 +43,10 @@ class WalletBagCache(
      * The bag for [mint]: null in public mode. Throws what the fetch threw. A bag that isn't
      * current after a swap is returned as is; the caller polls with [refresh] between attempts.
      */
-    suspend fun bag(wallet: String, mint: String): WalletBag? {
+    suspend fun bag(wallet: String, mint: String, extraMints: List<String> = emptyList()): WalletBag? {
         val source = whole(wallet)
         val answer = source.answer.await()
-        val wanted = bagMints(mint)
+        val wanted = (bagMints(mint) + extraMints).distinct()
         val response = if (needsMintsFallback(answer, wanted)) fetch(wallet, wanted) else answer
         return walletBag(wallet, mint, response)?.copy(fetchedAtMillis = source.fetchedAt)
     }

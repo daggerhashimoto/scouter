@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,18 +20,27 @@ class SandboxViewModel(application: Application) : AndroidViewModel(application)
 
     private val _prices = MutableStateFlow<PricesResponse?>(null)
     val prices: StateFlow<PricesResponse?> = _prices.asStateFlow()
+    private val _failed = MutableStateFlow(false)
+    val failed = _failed.asStateFlow()
+    private var loading: Job? = null
 
     init {
         refresh()
     }
 
-    fun refresh() = viewModelScope.launch {
-        try {
-            _prices.value = api.prices(SANDBOX_MINTS.values.toSet())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            LabLog.error("Sandbox prices", e) // chips just stay hidden
+    fun refresh() {
+        if (loading?.isActive == true) return
+        loading = viewModelScope.launch {
+            _failed.value = false
+            try {
+                _prices.value = api.prices(SANDBOX_MINTS.values.toSet())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabLog.error("Sandbox prices", e)
+                _prices.value = PricesResponse()
+                _failed.value = true
+            }
         }
     }
 }

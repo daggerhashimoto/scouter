@@ -100,20 +100,24 @@ fun HomeScreen(
                 ScouterLogo(Modifier.height(32.dp))
                 Spacer(Modifier.weight(1f))
                 if (onOpenSandbox != null) {
-                    SmallGlassButton("Try Sandbox", onOpenSandbox)
+                    SmallGlassButton("Try the pill", onOpenSandbox)
                 }
             }
-            Spacer(Modifier.height(42.dp))
+            Spacer(Modifier.height(26.dp))
             SearchCard(onSearch)
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(22.dp))
         }
+        WalletCard(wallet, onConnect, onSignIn, onDisconnect)
+        Spacer(Modifier.height(16.dp))
         if (setup.showOnboarding) {
             SetupCard(setup, setupActions)
         } else {
             PillCard(setup, setupActions)
         }
-        Spacer(Modifier.height(16.dp))
-        WalletCard(wallet, onConnect, onSignIn, onDisconnect)
+        if (!setup.hasScanner) {
+            Text("In another app, select text and choose Share → Scouter. Quick install also works with a copied ticker or address.",
+                Modifier.padding(horizontal = 8.dp, vertical = 14.dp), style = HudType.Label, color = TextSecondary)
+        }
     }
 }
 

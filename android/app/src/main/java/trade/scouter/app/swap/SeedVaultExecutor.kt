@@ -40,11 +40,15 @@ class SeedVaultExecutor(
 
     /** Re-quotes with the wallet as taker, so the confirm step shows the amounts that get signed. */
     override suspend fun prepare(quote: SwapTicket): SwapTicket {
-        if (activeWallet() != taker || (quote.maxWallet != null && quote.maxWallet != taker)) {
+        if (quote.practice || activeWallet() != taker || (quote.maxWallet != null && quote.maxWallet != taker) ||
+            (quote.preparedFor != null && quote.preparedFor != taker)
+        ) {
             throw SwapFailure(SwapProblem.CHECK_WALLET, "Account changed")
         }
         val amount = quote.inAmount ?: throw SwapFailure(SwapProblem.RETRY, "Quote has no input amount")
         val order = api.swapOrder(quote.input.mint, quote.output.mint, amount, taker)
+        currentCoroutineContext().ensureActive()
+        if (activeWallet() != taker) throw SwapFailure(SwapProblem.CHECK_WALLET, "Account changed")
         val prepared = quote.copy(order = order, preparedAtMillis = clock(), preparedFor = taker)
         if (order.transaction.isNullOrBlank() || order.requestId.isNullOrBlank() || !prepared.matchesOrder(amount)) {
             throw SwapFailure(
@@ -58,7 +62,9 @@ class SeedVaultExecutor(
     override suspend fun execute(ticket: SwapTicket): SwapReceipt {
         val transaction = ticket.order.transaction?.takeIf { it.isNotBlank() }
         val requestId = ticket.order.requestId
-        if (transaction == null || requestId.isNullOrBlank() || ticket.preparedFor != taker || activeWallet() != taker) {
+        if (ticket.practice || transaction == null || requestId.isNullOrBlank() ||
+            ticket.preparedFor != taker || activeWallet() != taker
+        ) {
             throw SwapFailure(SwapProblem.CHECK_WALLET, "Order was not prepared for this account")
         }
 

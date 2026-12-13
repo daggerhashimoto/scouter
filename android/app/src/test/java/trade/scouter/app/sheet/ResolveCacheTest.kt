@@ -22,11 +22,72 @@ import trade.scouter.app.data.Verification
 import trade.scouter.app.scanner.Detected
 
 /** The shared resolve cache: only unseen tokens are sent, failures are never kept, and batches are spaced. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ResolveCacheTest {
 
     private val jup = Detected.Cashtag("JUP")
     private val wif = Detected.Cashtag("WIF")
     private val fake = Detected.Mint(FAKE_TSLAX)
+
+    private val skr = Detected.Cashtag("SKR")
+    private val supplied = Candidate("3a59bom116KYcvHZgRgNWfa67PhbeH1gr82YvUfX8gEZ", "\$skr", "SEEKER COIN")
+    private val seeker = Candidate("SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3", "SKR", "Seeker", isVerified = true, scouterCheck = Verification.VERIFIED)
+    private val posted = Detected.Mint(supplied.mint)
+    private val addressPage = ResolveResponse(ResolveQuery("mint", supplied.mint), listOf(supplied), supplied)
+    private val symbolPage = ResolveResponse(ResolveQuery("ticker", "SKR"), listOf(seeker, supplied), seeker)
+
+    @Test
+    fun `old Worker labels reconcile across sequential cached pages and both batch orders`() = runTest {
+        for (order in listOf(listOf(posted, skr), listOf(skr, posted))) {
+            val h = Harness(this) { qs -> qs.map { ResolveBatchItem(it, if (it == posted.key) addressPage else symbolPage) } }
+            val result = h.cache.resolve(order)
+            assertEquals(Verification.COPYCAT, result[posted.key]?.best?.scouterCheck)
+            assertEquals(Verification.COPYCAT, result[skr.key]?.candidates?.last()?.scouterCheck)
+            assertEquals(supplied.mint, result[posted.key]?.best?.mint)
+            assertEquals(listOf(seeker), h.cache.inspect(supplied))
+            repeat(50) { h.cache.resolve(order) }
+            assertEquals(1, h.calls.size)
+        }
+        val h = Harness(this)
+        h.cache.put(skr, symbolPage)
+        delay(200)
+        h.cache.put(posted, addressPage)
+        assertEquals(Verification.COPYCAT, h.cache.cached(posted)?.best?.scouterCheck)
+        val pair = requireNotNull(compareMints(supplied, listOf(seeker)))
+        assertTrue(h.cache.isCurrent(pair))
+        delay(ResolveCache.TTL_MILLIS - 200)
+        assertTrue(!h.cache.isCurrent(pair))
+        assertEquals(Verification.UNVERIFIED, h.cache.cached(posted)?.best?.scouterCheck)
+    }
+
+    @Test
+    fun `a new verified variant invalidates an open comparison without replacing either mint`() = runTest {
+        val h = Harness(this)
+        val pair = requireNotNull(compareMints(supplied, listOf(seeker)))
+        h.cache.put(posted, addressPage)
+        h.cache.put(skr, symbolPage)
+        assertTrue(h.cache.isCurrent(pair))
+        h.cache.put(skr, symbolPage.copy(candidates = listOf(seeker, seeker.copy(mint = "other"))))
+        assertTrue(!h.cache.isCurrent(pair))
+        assertNull(h.cache.cached(skr)?.best)
+        assertEquals(posted.address, h.cache.cached(posted)?.best?.mint)
+    }
+
+    @Test
+    fun `inspection deduplicates exact symbol checks and ignores partial verification`() = runTest {
+        val h = Harness(this) { listOf(ResolveBatchItem(skr.key, symbolPage)) }
+        h.cache.put(posted, addressPage)
+        repeat(3) { launch { assertEquals(listOf(seeker), h.cache.inspect(supplied)) } }
+        advanceUntilIdle()
+        assertEquals(listOf(skr.key), h.calls.single().second)
+        assertEquals(Verification.COPYCAT, h.cache.cached(posted)?.best?.scouterCheck)
+        val unavailable = Harness(this) { listOf(ResolveBatchItem(skr.key, symbolPage.copy(partial = true))) }
+        unavailable.cache.put(posted, addressPage)
+        assertNull(unavailable.cache.inspect(supplied))
+        assertEquals(Verification.UNVERIFIED, unavailable.cache.cached(posted)?.best?.scouterCheck)
+        assertNull(unavailable.cache.inspect(supplied.copy(symbol = "SKR,OTHER")))
+        assertEquals(1, unavailable.calls.size)
+    }
 
     private class Harness(test: TestScope, var answer: (List<String>) -> List<ResolveBatchItem> = { qs -> qs.map(::ok) }) {
         val calls = mutableListOf<Pair<Long, List<String>>>()
@@ -134,6 +195,19 @@ class ResolveCacheTest {
         assertNotNull(h.cache.cached(jup))
         h.cache.resolve(listOf(jup))
         assertEquals(1, h.calls.size)
+    }
+
+    @Test
+    fun `stopping the pill cancels its batch without blocking an explicit lookup`() = runTest {
+        val h = Harness(this)
+        val job = launch { h.cache.resolve(listOf(jup), keepInFlight = false) }
+        delay(50)
+        job.cancel()
+        advanceUntilIdle()
+        assertNull(h.cache.cached(jup))
+        h.cache.resolve(listOf(jup))
+        assertNotNull(h.cache.cached(jup))
+        assertEquals(2, h.calls.size)
     }
 
     @Test

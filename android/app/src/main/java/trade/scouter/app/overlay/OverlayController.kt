@@ -65,7 +65,14 @@ class OverlayController(private val app: ScouterApp) {
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
     private val tuck = Runnable { refreshLabel() }
-    private val reattach = Runnable { if (_running.value && openSheets == 0 && walletHolds == 0) attach() }
+    private val reattach = Runnable {
+        if (_running.value && openSheets == 0 && walletHolds == 0) {
+            // Explicit checks in the sheet can also have resolved a previously unknown mint.
+            applyVerdicts()
+            refreshLabel()
+            attach()
+        }
+    }
     private var launching = false
     private val launchWatchdog = Runnable {
         launching = false
@@ -94,14 +101,17 @@ class OverlayController(private val app: ScouterApp) {
             }
         }
         if (openSheets == 0 && walletHolds == 0) attach()
+        if (_running.value) app.accessibilityService.value?.updateScanning()
         return _running.value
     }
 
     fun stop() {
+        if (!_running.value) return
         _running.value = false
         clearLaunch()
         tokensJob?.cancel()
         lookupJob?.cancel()
+        app.accessibilityService.value?.updateScanning()
         handler.removeCallbacks(tuck)
         handler.removeCallbacks(reattach)
         detach()
@@ -178,7 +188,7 @@ class OverlayController(private val app: ScouterApp) {
         if (app.resolves.unseen(tokens).isEmpty()) return
         lookupJob = scope.launch {
             delay(SETTLE_MS)
-            app.resolves.resolve(tokens)
+            app.resolves.resolve(tokens, keepInFlight = false)
             applyVerdicts()
             refreshLabel()
         }

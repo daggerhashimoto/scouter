@@ -68,11 +68,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
-import java.math.BigInteger
 import java.util.Locale
 import trade.scouter.app.data.Candidate
-import trade.scouter.app.data.FairPrice
 import trade.scouter.app.data.TokenHud
+import trade.scouter.app.data.Verdict
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PRESETS_USD
@@ -104,7 +103,6 @@ import trade.scouter.app.ui.components.TextTabs
 import trade.scouter.app.ui.components.ageHours
 import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.components.formatAge
-import trade.scouter.app.ui.components.formatAmount
 import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
@@ -131,7 +129,6 @@ class IntelActions(
     val onShowPicker: () -> Unit = {},
     val onTimeframe: (String) -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onOpen: (Detected) -> Unit = {},
     val onSearch: (String) -> Unit = {},
     val onBack: () -> Unit = {},
     val onPickRow: (Detected) -> Unit = {},
@@ -186,9 +183,9 @@ fun TradeSheetContent(
         Column(dragHandle.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape))
             Spacer(Modifier.height(10.dp))
-            ScouterLogo(Modifier.height(19.dp))
+            if (request.practice) PracticeLabel() else ScouterLogo(Modifier.height(19.dp))
         }
-        TradeSheetBody(request, intel, list, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
+        TradeSheetBody(request, intel, list, swap, walletAddress.takeUnless { request.practice }, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
     }
 }
 
@@ -245,12 +242,17 @@ private fun TradeSheetBody(
                     // Not ready to trade: the same states the HUD shows, at sheet width.
                     SheetPhase.STATES -> Column(Modifier.padding(bottom = 16.dp)) { HudStates(request, intel, list, hudActions) }
                     SheetPhase.SKELETON -> TradeSkeleton(queryLabel(request.token))
-                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails) }
+                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails, list.comparison != null) }
                 }
             }
         }
     }
-    swap.confirming?.let { ConfirmSwapDialog(it, intel, swapActions.onConfirm, swapActions.onCancelConfirm) }
+    if (!request.practice) swap.confirming?.let { ConfirmSwapDialog(it, intel, swapActions.onConfirm, swapActions.onCancelConfirm) }
+}
+
+@Composable
+internal fun PracticeLabel() {
+    Text("Sandbox · Simulation only", Modifier.padding(bottom = 10.dp), style = HudType.ValueStrong, color = VioletText)
 }
 
 @Composable
@@ -266,6 +268,7 @@ private fun ColumnScope.Trade(
     bag: WalletBag?,
     exit: ReceiptExit,
     initialDetails: Boolean,
+    comparing: Boolean,
 ) {
     val token = intel.asset
     val badge = statusBadge(intel)
@@ -282,14 +285,21 @@ private fun ColumnScope.Trade(
         pairQuote = pay.asset.symbol,
     )
     Spacer(Modifier.height(10.dp))
-    SubLine(hud, swap.ticket?.order?.fairPrice)
+    SubLine(hud)
+    IdentityNote(intel, intelActions.onRetry, intelActions.onSearch, intelActions.onBack.takeIf { comparing })
     Spacer(Modifier.height(14.dp))
 
     // Chart card
-    ChartWell {
+    if (hud.topPool == null || hud.candleList.isEmpty()) {
+        Text(if (hud.topPool == null) poolLabel(hud) else "No chart data for this interval", style = HudType.BodyStrong, color = TextSecondary)
+        if (hud.stale) Text("Delayed market data", style = HudType.Label, color = Amber)
+        if (hud.topPool != null) TextTabs(Timeframes.tabs(hud.timeframes), intel.timeframe, intelActions.onTimeframe, label = Timeframes::label)
+        QuietAction("Retry market data", intelActions.onRetry, color = Mint)
+    } else ChartWell {
         TextTabs(Timeframes.tabs(hud.timeframes), intel.timeframe, intelActions.onTimeframe, label = Timeframes::label)
         if (hud.stale) {
-            Text("Cached prices", Modifier.padding(start = 6.dp), style = HudType.Caption, color = TextSecondary)
+            Text("Delayed market data", Modifier.padding(start = 6.dp), style = HudType.Caption, color = Amber)
+            QuietAction("Retry market data", intelActions.onRetry, color = Mint)
         }
         Box(Modifier.fillMaxWidth().height(3.dp).padding(start = 6.dp)) {
             if (intel.loading) Skeleton(Modifier.fillMaxWidth().height(3.dp), CircleShape)
@@ -336,7 +346,7 @@ private fun ColumnScope.Trade(
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, token, pay, badge, symbol, initialDetails)
+                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, token, pay, badge, initialDetails)
             }
         }
     }
@@ -357,7 +367,6 @@ private fun TradeForm(
     token: Asset,
     pay: QuoteAsset,
     badge: BadgeKind?,
-    symbol: String?,
     initialDetails: Boolean,
 ) {
     // Side and pay-with
@@ -428,7 +437,7 @@ private fun TradeForm(
 
     reasonLine(intel)?.let { reason ->
         Spacer(Modifier.height(10.dp))
-        RiskBanner(badge, reason, intel, symbol, intelActions.onOpen)
+        RiskBanner(badge, reason)
     }
     Spacer(Modifier.height(12.dp))
 
@@ -442,7 +451,14 @@ private fun TradeForm(
         requiresHold(badge) -> "Hold to swap anyway"
         else -> ctaText(swap, token, pay, walletKind)
     }
-    if (requiresHold(badge) && shortfall == null && !swap.filling) {
+    if (request.practice) {
+        PrimaryCta(
+            text = if (swap.filling) "Simulating…" else "Simulate swap",
+            onClick = swapActions.onPaperFill,
+            enabled = ready,
+            accent = VioletText,
+        )
+    } else if (requiresHold(badge) && shortfall == null && !swap.filling) {
         // A real swap of a DANGER or COPYCAT token takes a deliberate hold, not a tap.
         HoldToConfirm(
             text = ctaLabel,
@@ -463,20 +479,26 @@ private fun TradeForm(
     var details by rememberSaveable { mutableStateOf(initialDetails) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // Paper fill stays available whatever the wallet holds.
-        QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
-        if (walletAddress == null && !compactLayout()) {
+        if (request.practice) {
+            Text("No funds move", style = HudType.Label, color = TextSecondary, modifier = Modifier.weight(1f))
+        } else {
+            QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
+        }
+        if (!request.practice && walletAddress == null && !compactLayout()) {
             Text("· no wallet connected", style = HudType.Caption, color = TextMuted, maxLines = 1)
         }
-        Spacer(Modifier.weight(1f))
+        if (!request.practice) Spacer(Modifier.weight(1f))
         QuietAction("Details", { details = !details }, color = TextSecondary) {
             DisclosureGlyph(TextSecondary, up = details, modifier = Modifier.size(width = 10.dp, height = 8.dp))
         }
     }
-    if (walletAddress == null && compactLayout()) {
+    if (!request.practice && walletAddress == null && compactLayout()) {
         Text("No wallet connected", Modifier.padding(start = 12.dp), style = HudType.Label, color = TextSecondary)
     }
-    AnimatedVisibility(details, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        Details(request, intel, hud, walletAddress, walletSkrDomain, intelActions)
+    val reduced = rememberReducedMotion()
+    AnimatedVisibility(details, enter = if (reduced) EnterTransition.None else expandVertically() + fadeIn(),
+        exit = if (reduced) ExitTransition.None else shrinkVertically() + fadeOut()) {
+        Details(request, intel, hud, walletAddress, walletSkrDomain, intelActions, bag)
     }
     Spacer(Modifier.height(6.dp))
 }
@@ -558,12 +580,12 @@ private fun ColumnScope.Footer(request: SheetRequest) {
     )
 }
 
-/** Price and 24-hour change opposite the spread once a quote exists. */
+/** Price and change describe the token. The comparison belongs with the actual quote. */
 @Composable
-private fun SubLine(hud: TokenHud, fair: FairPrice?) {
+private fun SubLine(hud: TokenHud) {
     val change = hud.change.h24
-    val spread = fair?.spreadBps
-    val price = hudPriceText(hud.priceUsd)
+    val price = if (hud.priceUsd == null) AnnotatedString("Price unavailable") else hudPriceText(hud.priceUsd)
+    val compact = compactLayout()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             BasicText(
@@ -583,19 +605,9 @@ private fun SubLine(hud: TokenHud, fair: FairPrice?) {
                 color = TextSecondary,
             )
         }
-        if (spread != null) {
-            Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text("CoinGecko spread", style = HudType.Label, color = TextSecondary)
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    String.format(Locale.US, "%+.2f%%", spread / 100).replace('-', '−'),
-                    style = HudType.ValueStrong,
-                    color = if (fair.warning) Amber else IrisMint,
-                )
-            }
-        }
+        if (!compact) MintDisclosure(hud.mint, Modifier.weight(0.92f))
     }
+    if (compact) MintDisclosure(hud.mint)
 }
 
 @Composable
@@ -659,46 +671,28 @@ private fun AmountChips(
 /** Keep the estimated output, exact MAX input and price impact visible as text scales. */
 @Composable
 private fun QuoteStrip(swap: SwapUiState, pay: QuoteAsset) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).glassInset(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
-        val ticket = swap.ticket
+    if (swap.quoting || swap.ticket != null) {
+        QuoteSummary(if (swap.quoting) null else swap.ticket, max = swap.max)
+        return
+    }
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).glassInset(RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
         when {
-            swap.quoting -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Getting a quote", style = HudType.Label, color = TextMuted)
-                Spacer(Modifier.width(10.dp))
-                Skeleton(Modifier.weight(1f).height(8.dp), CircleShape)
-            }
-            ticket != null -> Column {
-                if (swap.max) {
-                    Text("MAX · " + amountText(ticket.inAmount, ticket.input), style = HudType.ValueStrong, color = TextPrimary)
-                    Spacer(Modifier.height(8.dp))
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (ticket.side == Side.BUY) "Receive" else "Get", style = HudType.Label, color = TextSecondary)
-                        Spacer(Modifier.height(4.dp))
-                        Text("~" + shortAmountText(ticket.outAmount, ticket.output), style = HudType.Change, color = TextPrimary)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Price impact", style = HudType.Label, color = TextSecondary)
-                        Spacer(Modifier.height(4.dp))
-                        Text(impactText(ticket.order.priceImpact), style = HudType.Change, color = TextPrimary)
-                    }
-                }
-            }
             swap.unavailable != null -> Text(swap.unavailable, style = HudType.Label, color = TextSecondary)
-            swap.usd == null && !swap.max -> Text("Pick an amount to quote it in ${pay.asset.symbol} on Jupiter", style = HudType.Label, color = TextSecondary)
+            swap.usd == null && !swap.max -> Text("Choose an amount for a Jupiter quote in ${pay.asset.symbol}", style = HudType.Value, color = TextSecondary)
             else -> Text("No quote yet", style = HudType.Label, color = TextMuted)
         }
     }
 }
 
-/** Fair-price warning, quote problems and wallet outcomes, under the strip. */
+/** Quote problems and wallet outcomes, under the summary. */
 @Composable
 private fun Notes(swap: SwapUiState, actions: SwapActions) {
-    val fair = swap.ticket?.order?.fairPrice
-    if (fair?.warning == true) {
-        Note("Quote is well below the CoinGecko price: thin liquidity or a bad route.", Amber)
+    if (swap.unavailable != null && swap.usd != null && !swap.quoting) {
+        QuietAction("Retry quote", actions.onRequote, color = Mint)
     }
     swap.problem?.let { problem ->
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -719,7 +713,7 @@ private fun Note(text: String, color: Color) {
 
 /** DANGER / COPYCAT / CAUTION, directly above the CTA. */
 @Composable
-private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, symbol: String?, onOpen: (Detected) -> Unit) {
+private fun RiskBanner(badge: BadgeKind?, reason: String) {
     val color = if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Coral
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -740,9 +734,6 @@ private fun RiskBanner(badge: BadgeKind?, reason: String, intel: IntelState, sym
             Modifier.weight(1f),
             style = HudType.Value.copy(color = TextPrimary),
         )
-        if (intel.isCopycat && symbol != null) {
-            QuietAction("Open real", { onOpen(Detected.Cashtag(symbol)) }, color = Mint)
-        }
     }
 }
 
@@ -762,14 +753,21 @@ private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset, wallet: Wa
 
 /** Collapsed by default: the Scouter check, safety, market, other matches, mint and fine print. */
 @Composable
-private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, walletAddress: String?, walletSkrDomain: String?, actions: IntelActions) {
+private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, walletAddress: String?, walletSkrDomain: String?, actions: IntelActions, bag: WalletBag?) {
     val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp).glassInset(RoundedCornerShape(16.dp)).padding(14.dp)) {
         hud.scouterCheck?.let { check ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Always "Scouter check": it is Scouter's own read, not an audit.
                 DetailLabel("Scouter check", Modifier.weight(1f))
-                Text(check.verdict.name, style = HudType.Badge, color = verdictColor(check.verdict))
+                val label = when {
+                    check.verdict == Verdict.DANGER -> "Danger"
+                    intel.isCopycat -> "Possible copycat"
+                    check.verdict == Verdict.CAUTION -> "Caution"
+                    hud.stale || hud.poolUnavailable || intel.verificationFailed -> "Incomplete"
+                    else -> "No flags"
+                }
+                Text(label, style = HudType.Badge, color = if (label == "Incomplete" || intel.isCopycat) Amber else verdictColor(check.verdict))
             }
             check.reasons.forEach { reason ->
                 Row(Modifier.padding(top = 6.dp)) {
@@ -781,6 +779,11 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
             Text("Scouter's read of CoinGecko and Jupiter data. Do your own research.", Modifier.padding(top = 6.dp), style = HudType.Caption, color = TextFaint)
             Spacer(Modifier.height(12.dp))
             GlassDivider()
+            Spacer(Modifier.height(12.dp))
+        }
+        bag?.token?.avgBuyPriceUsd?.takeIf { !bag.stale && it.isFinite() && it > 0 }?.let { entry ->
+            DetailLabel("Your average entry")
+            Text(hudPriceText(entry), style = HudType.ValueStrong, color = TextPrimary)
             Spacer(Modifier.height(12.dp))
         }
         DetailLabel("Safety")
@@ -819,7 +822,9 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
             }
         }
         Text(
-            if (walletAddress == null) {
+            if (request.practice) {
+                "Sandbox uses a live quote. The simulation stays on this phone."
+            } else if (walletAddress == null) {
                 "Paper fill records a simulated trade. Connect a wallet on Home to sign real swaps."
             } else {
                 "Paper fill records a simulated trade. ${LocalWalletKind.current.subject} swaps real funds from ${walletDisplayName(walletAddress, walletSkrDomain)}."
@@ -842,8 +847,12 @@ fun TopHoldersBar(bar: HolderBar) {
         Concentration.MEDIUM -> Amber
         Concentration.HIGH -> Crimson
     }
-    val described = "Top ${bar.shares.size} holders own ${percent1(bar.top)} of the supply. Largest holder ${percent1(bar.largest)}" +
-        (bar.largestLabel?.let { ", $it" } ?: "") + "."
+    val described = buildString {
+        if (bar.shares.size > 1) append("Top ${bar.shares.size} holders own ${percent1(bar.top)} of the supply. ")
+        append("Largest holder ${percent1(bar.largest)}")
+        bar.largestLabel?.let { append(", $it") }
+        append(".")
+    }
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = described }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DetailLabel("Top holders", Modifier.weight(1f))
@@ -908,8 +917,12 @@ private fun safetyCells(hud: TokenHud): List<DetailCell> = buildList {
     add(DetailCell("Top pool liquidity", formatCompactUsd(liq), when { liq == null -> TextMuted; liq < 10_000 -> Crimson; liq < 100_000 -> Amber; else -> Mint }))
     val pool = hud.topPool
     val hours = ageHours(pool?.createdAt)
-    add(DetailCell("Pool age", formatAge(pool?.createdAt) ?: if (pool == null) "No pool" else "—", when { pool == null -> Crimson; hours == null -> TextMuted; hours < 24 -> Amber; else -> Mint }))
-    hud.holders?.top10Pct?.let { add(DetailCell("Top 10 holders", trade.scouter.app.ui.components.formatPercent(it, signed = false), if (it > 50) Amber else Mint)) }
+    add(DetailCell("Pool age", formatAge(pool?.createdAt) ?: if (pool == null && !hud.poolUnavailable) "No pool" else "Unknown",
+        when { hud.poolUnavailable -> TextMuted; pool == null -> Crimson; hours == null -> TextMuted; hours < 24 -> Amber; else -> Mint }))
+    hud.holders?.top10Pct?.takeIf { it in 0.0..100.0 && hud.holders.count != 0L }?.let {
+        val n = hud.holders.count?.takeIf { count -> count > 0 }?.coerceAtMost(10) ?: 10
+        add(DetailCell(if (n == 1L) "Largest holder" else "Top $n holders", trade.scouter.app.ui.components.formatPercent(it, signed = false), if (it > 50) Amber else Mint))
+    }
 }
 
 /** Active authority is a red flag only on untrusted tokens; stablecoins and xStocks keep theirs. */
@@ -918,6 +931,3 @@ private fun authorityCell(label: String, active: Boolean?, trusted: Boolean) = w
     false -> DetailCell(label, "Revoked", Mint)
     true -> if (trusted) DetailCell(label, "Active (issuer)") else DetailCell(label, "Active", Crimson)
 }
-
-private fun amountText(amount: BigInteger?, asset: Asset): String =
-    if (amount == null) "—" else "${formatAmount(amount.toUiAmount(asset.decimals))} ${asset.symbol}"

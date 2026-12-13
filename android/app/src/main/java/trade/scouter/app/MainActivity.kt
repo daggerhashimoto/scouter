@@ -93,12 +93,15 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier,
                         )
                         Tab.Spotted -> SpottedScreen(
-                            onOpen = { openSheet(it, SheetRequest.SOURCE_SPOTTED) },
+                            onOpen = { entry ->
+                                openSheet(entry.mint, if (entry.isSandbox) SheetRequest.SOURCE_SANDBOX_HISTORY else SheetRequest.SOURCE_SPOTTED)
+                            },
                             modifier = modifier,
                             onOpenSandbox = { tab = Tab.Sandbox },
                         )
                         Tab.Sandbox -> SandboxScreen(
                             onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
+                            onSample = { queries -> startActivity(SheetActivity.tokensIntent(this, queries, SheetRequest.SOURCE_SANDBOX)) },
                             modifier = modifier,
                         )
                         Tab.Settings -> SettingsScreen(
@@ -125,7 +128,6 @@ class MainActivity : ComponentActivity() {
             onAllowOverlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
             onAllowNotifications = ::requestNotifications,
             onOpenAccessibility = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) },
             onPillChange = setup::setPill,
             onScanChange = setup::setScanEnabled,
             onReadXPostsChange = setup::setReadXPosts,

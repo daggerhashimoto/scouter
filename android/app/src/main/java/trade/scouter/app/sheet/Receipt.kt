@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -129,34 +129,29 @@ fun SuccessReceipt(receipt: SwapReceipt, exit: ReceiptExit, actions: SwapActions
             CheckMark(accent, check.value, Modifier.size(34.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (receipt.paper) "Paper fill" else "Swapped", style = HudType.Title, color = TextPrimary)
+                Text(if (receipt.paper) "Swap simulated" else "Swapped", style = HudType.Title, color = TextPrimary)
                 Text(
-                    if (receipt.paper) "Simulated · no funds moved" else "Landed on Solana",
+                    if (receipt.paper) "No funds moved." else "Landed on Solana",
                     style = HudType.Caption,
                     color = if (receipt.paper) VioletText else Mint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            QuietAction("New trade", actions.onDismissReceipt, color = TextSecondary)
+            QuietAction(if (receipt.paper) "Try again" else "New trade", actions.onDismissReceipt, color = TextSecondary)
         }
         Spacer(Modifier.height(16.dp))
-        Text(if (receipt.side == trade.scouter.app.swap.Side.BUY) "You got" else "You received", style = HudType.Caption, color = TextMuted)
-        Row(
+        Text(if (receipt.paper) "Simulated output" else "You received", style = HudType.Caption, color = TextMuted)
+        FlowRow(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
                 contentDescription = "Got ${got?.let(::formatAmount) ?: "unknown"} ${receipt.output.symbol}"
             },
-            verticalAlignment = Alignment.Bottom,
+            itemVerticalAlignment = Alignment.Bottom,
         ) {
             Text(
-                got?.let { countUpText(it, count.value) } ?: "—",
-                Modifier.weight(1f, fill = false),
+                got?.let { countUpText(it, count.value) } ?: "Unavailable",
                 style = HudType.Price.copy(fontSize = 30.sp, lineHeight = 36.sp),
                 color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            Text(" ${receipt.output.symbol}", Modifier.padding(bottom = 4.dp), style = HudType.Symbol, color = TextSecondary, maxLines = 1)
+            Text(" ${receipt.output.symbol}", Modifier.padding(bottom = 4.dp), style = HudType.Symbol, color = TextSecondary)
         }
         Column(
             Modifier
@@ -167,7 +162,7 @@ fun SuccessReceipt(receipt: SwapReceipt, exit: ReceiptExit, actions: SwapActions
                 },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ReceiptLine("Paid", receiptAmount(receipt.inAmount, receipt.input.decimals, receipt.input.symbol))
+            ReceiptLine(if (receipt.paper) "Simulated input" else "Paid", receiptAmount(receipt.inAmount, receipt.input.decimals, receipt.input.symbol))
             ReceiptLine("Price", formatUsd(receipt.fillPriceUsd) + " / ${receipt.token.symbol}")
             ReceiptLine("Time", DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(receipt.timeMillis)))
             receipt.signature?.let { sig -> SolscanRow(sig) { actions.onSolscan(sig) } }
@@ -186,9 +181,9 @@ private fun receiptAmount(baseUnits: String, decimals: Int, symbol: String): Str
 
 @Composable
 private fun ReceiptLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = HudType.Body, color = TextMuted)
-        Text(value, style = HudType.Value.copy(fontSize = HudType.Body.fontSize), color = TextPrimary, maxLines = 1)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, Modifier.padding(end = 8.dp), style = HudType.Body, color = TextMuted)
+        Text(value, style = HudType.Value.copy(fontSize = HudType.Body.fontSize), color = TextPrimary)
     }
 }
 

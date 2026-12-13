@@ -64,6 +64,7 @@ class ScreenTokenTracker(
     var current: ScreenTokens = ScreenTokens.EMPTY
         private set
     private var showingXPost = false
+    private var missingWindow = false
 
     fun classify(activePackage: String?): ActiveWindow = when {
         activePackage == null -> ActiveWindow.HOLD
@@ -83,6 +84,7 @@ class ScreenTokenTracker(
         atMillis: Long,
         inXPost: Boolean = false,
     ): ScreenTokens? {
+        missingWindow = false
         val tokens = order(found)
         if (tokens.isEmpty()) return clear()
         val enteringPost = inXPost && !showingXPost
@@ -95,6 +97,7 @@ class ScreenTokenTracker(
     /** [ScreenTokens.EMPTY] when there was something to clear, else null. */
     fun clear(): ScreenTokens? {
         showingXPost = false
+        missingWindow = false
         if (current == ScreenTokens.EMPTY) return null
         current = ScreenTokens.EMPTY
         return ScreenTokens.EMPTY
@@ -104,8 +107,21 @@ class ScreenTokenTracker(
      * What to publish after checking the active window without scanning it: [ScreenTokens.EMPTY]
      * when another app is in front and there was something to clear, else null.
      */
-    fun onActiveWindow(activePackage: String?): ScreenTokens? =
-        if (classify(activePackage) == ActiveWindow.ELSEWHERE) clear() else null
+    fun onActiveWindow(activePackage: String?): ScreenTokens? {
+        // Android can hide the root when the foreground app is outside the allowlist.
+        // Tolerate a brief transition, but do not hold a previous app's matches indefinitely.
+        if (activePackage == null) {
+            if (missingWindow) return clear()
+            missingWindow = true
+            return null
+        }
+        missingWindow = false
+        return when (classify(activePackage)) {
+            ActiveWindow.ELSEWHERE -> clear()
+            ActiveWindow.WATCHED -> if (activePackage != current.sourcePackage) clear() else null
+            ActiveWindow.HOLD -> null
+        }
+    }
 
     companion object {
         const val SYSTEM_UI = "com.android.systemui"

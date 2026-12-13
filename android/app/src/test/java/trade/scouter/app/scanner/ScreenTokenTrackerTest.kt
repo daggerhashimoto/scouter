@@ -174,6 +174,25 @@ class ScreenTokenTrackerTest {
     }
 
     @Test
+    fun `a permanently hidden active root expires matches and a new scan resets the grace period`() {
+        tracker.onScan(TELEGRAM, at(10, JUP), 1L)
+        assertNull(tracker.onActiveWindow(null))
+        assertNull(tracker.onScan(TELEGRAM, at(10, JUP), 2L))
+        assertNull(tracker.onActiveWindow(null))
+        assertNull(tracker.onActiveWindow(TELEGRAM))
+        assertNull(tracker.onActiveWindow(null))
+        assertSame(ScreenTokens.EMPTY, tracker.onActiveWindow(null))
+        assertSame(ScreenTokens.EMPTY, tracker.current)
+    }
+
+    @Test
+    fun `a different watched app cannot reuse the previous app's tokens`() {
+        tracker.onScan(TELEGRAM, at(10, JUP), 1L)
+        assertSame(ScreenTokens.EMPTY, tracker.onActiveWindow(X))
+        assertNull(tracker.onActiveWindow(X))
+    }
+
+    @Test
     fun `another app in front clears once`() {
         tracker.onScan(TELEGRAM, at(10, JUP), 1L)
         assertSame(ScreenTokens.EMPTY, tracker.onActiveWindow(LAUNCHER))

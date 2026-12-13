@@ -271,6 +271,17 @@ data class Metric(val label: String, val value: String, val color: Color = TextP
 /** Label above value so that a long price never crowds the next safety metric. */
 @Composable
 fun MetricStrip(metrics: List<Metric>, modifier: Modifier = Modifier) {
+    if (compactLayout()) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            metrics.forEach { metric ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(metric.label, Modifier.weight(1f), style = HudType.Label, color = TextSecondary)
+                    Text(metric.value, style = HudType.ValueStrong, color = metric.color)
+                }
+            }
+        }
+        return
+    }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         metrics.forEachIndexed { i, m ->
             if (i > 0) {
@@ -351,6 +362,10 @@ fun QuietAction(
 /** Loading placeholder with a slow sheen. */
 @Composable
 fun Skeleton(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
+    if (rememberReducedMotion()) {
+        Box(modifier.background(Color.White.copy(alpha = 0.07f), shape))
+        return
+    }
     val shift by rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = -1f,
         targetValue = 2f,

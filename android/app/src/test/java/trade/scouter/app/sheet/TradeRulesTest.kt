@@ -18,6 +18,23 @@ import java.math.BigInteger
 
 /** Default pay asset, the insufficient-balance state, the hold requirement, the receipt exit and the holders bar. */
 class TradeRulesTest {
+    @Test
+    fun `practice stays locked through picking searching and history while live routes stay independent`() {
+        val tokens = trade.scouter.app.scanner.TokenExtractor.extract(trade.scouter.app.ui.sandbox.SAMPLE_MESSAGE)
+        assertEquals(2, tokens.size)
+        for (source in listOf(SheetRequest.SOURCE_SANDBOX, SheetRequest.SOURCE_SANDBOX_HISTORY)) {
+            val request = SheetRequest.of(tokens, source)
+            assertTrue(request.practice && request.listing)
+            assertTrue(request.copy(token = tokens.first()).practice)
+            assertTrue(narrowedRequest(request, listOf(tokens.last())).practice)
+            assertTrue(request.searching(tokens.first()).practice)
+            assertEquals(ReceiptExit.DONE, receiptExit(source, false))
+        }
+        assertNull(spottedSighting(BONK, SheetRequest.SOURCE_SANDBOX_HISTORY, trade.scouter.app.data.TokenHud(BONK), null, 0))
+        listOf("search", "share", "clipboard", "spotted", "com.twitter.android", "org.telegram.messenger").forEach {
+            assertTrue(!SheetRequest.of(tokens, it).practice)
+        }
+    }
 
     private val bonk = Asset(BONK, "BONK", 5)
     private val prices = mapOf(SOL_MINT to 140.0, USDC_MINT to 1.0)

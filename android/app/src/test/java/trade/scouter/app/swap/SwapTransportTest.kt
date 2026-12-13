@@ -20,6 +20,8 @@ class SwapTransportTest {
     private val client = createHttpClient()
     private val api = ScouterApi(client, "http://127.0.0.1:${server.address.port}")
     private val calls = AtomicInteger()
+    private val publicQuotes = AtomicInteger()
+    private val preparations = AtomicInteger()
     @Volatile private var status = 200
     @Volatile private var orderError: String? = null
     @Volatile private var result = """{"status":"Success","code":0,"signature":"fixture"}"""
@@ -35,7 +37,11 @@ class SwapTransportTest {
         server.createContext("/v1/swap/") { call ->
             call.requestBody.use { it.readBytes() }
             val order = call.requestURI.path.endsWith("/order")
-            val response = if (order) {
+            val response = if (order && !call.requestURI.rawQuery.contains("taker=")) {
+                publicQuotes.incrementAndGet()
+                """{"inputMint":"${sol.mint}","outputMint":"${usdc.mint}","inAmount":"100","outAmount":"80"}"""
+            } else if (order) {
+                preparations.incrementAndGet()
                 orderError ?: """{"inputMint":"${sol.mint}","outputMint":"${usdc.mint}","inAmount":"100","outAmount":"80","transaction":"AQID","requestId":"test"}"""
             } else {
                 calls.incrementAndGet()
@@ -59,6 +65,46 @@ class SwapTransportTest {
         val receipt = executor.execute(executor.prepare(quote))
         assertEquals("fixture", receipt.signature)
         assertEquals(1, calls.get())
+    }
+
+    @Test fun `practice quotes and receipts never invoke a wallet even if callbacks are replayed`() = runBlocking {
+        val signCalls = AtomicInteger()
+        val directory = kotlin.io.path.createTempDirectory("scouter-practice").toFile()
+        try {
+            val store = PaperFillStore(directory.resolve("paper.json"))
+            val paper = PaperExecutor(store)
+            val tokens = trade.scouter.app.scanner.TokenExtractor.extract("\$USDC ${usdc.mint}")
+            for (source in listOf("sandbox", "sandbox-history")) {
+                val request = trade.scouter.app.sheet.SheetRequest.of(tokens, source).copy(token = tokens.last())
+                val order = api.swapOrder(sol.mint, usdc.mint, 100.toBigInteger())
+                val ticket = quote.copy(order = order, practice = request.practice)
+                assertTrue(ticket.matchesOrder(100.toBigInteger()))
+                assertTrue(paper.execute(paper.prepare(ticket)).paper)
+                val live = SeedVaultExecutor(api, "A", TransactionSigner { signCalls.incrementAndGet(); it })
+                assertTrue(runCatching { live.prepare(ticket) }.exceptionOrNull() is SwapFailure)
+                val replay = ticket.copy(preparedFor = "A", order = order.copy(transaction = "AQID", requestId = "fixture"))
+                assertTrue(runCatching { live.execute(replay) }.exceptionOrNull() is SwapFailure)
+            }
+            assertEquals(2, store.all().count { it.paper && it.signature == null })
+            assertEquals(2, publicQuotes.get())
+            assertEquals(0, preparations.get())
+            assertEquals(0, signCalls.get())
+            assertEquals(0, calls.get())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun `an account change before signing or a different prepared mint aborts the order`() = runBlocking {
+        var active = "A"
+        val live = SeedVaultExecutor(api, active, TransactionSigner { error("no signing") }, activeWallet = { active })
+        val prepared = live.prepare(quote)
+        active = "B"
+        assertTrue(runCatching { live.execute(prepared) }.exceptionOrNull() is SwapFailure)
+        active = "A"
+        orderError = """{"inputMint":"${sol.mint}","outputMint":"wrong","inAmount":"100","outAmount":"80","transaction":"AQID","requestId":"test"}"""
+        assertTrue(runCatching { live.prepare(quote) }.exceptionOrNull() is SwapFailure)
+        assertEquals(0, calls.get())
     }
 
     @Test fun `wallet-specific order failures distinguish fees from route problems before any approval`() = runBlocking {

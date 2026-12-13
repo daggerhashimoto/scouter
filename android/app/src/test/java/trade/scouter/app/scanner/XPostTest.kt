@@ -109,4 +109,50 @@ class XPostTest {
         assertFalse(reads.complete(second, listOf(Cashtag("OLD"))))
         assertNull(reads.observe(target)?.tags)
     }
+
+    @Test fun `a window update during capture retries the same region once without trusting the discarded frame`() {
+        val reads = XPostReads()
+        val first = checkNotNull(reads.observe(target))
+        assertTrue(reads.start(first))
+        assertTrue(reads.complete(first, emptyList(), frameInvalidated = true))
+        val retry = checkNotNull(reads.observe(target))
+        assertFalse(first === retry)
+        assertNull(retry.tags)
+        assertFalse(reads.complete(first, listOf(Cashtag("OLD"))))
+        assertTrue(reads.start(retry))
+        assertTrue(reads.complete(retry, listOf(Cashtag("SKR"))))
+        assertEquals(listOf(Cashtag("SKR")), reads.observe(target)?.tags)
+        assertFalse(reads.start(retry))
+    }
+
+    @Test fun `continuous updates have a fixed capture budget and legitimate empty results never retry`() {
+        val reads = XPostReads()
+        repeat(2) {
+            val read = checkNotNull(reads.observe(target))
+            assertTrue(reads.start(read))
+            assertTrue(reads.complete(read, emptyList(), frameInvalidated = true))
+        }
+        val last = checkNotNull(reads.observe(target))
+        assertEquals(emptyList<Cashtag>(), last.tags)
+        assertFalse(reads.start(last))
+        reads.observe(null)
+        val fresh = checkNotNull(reads.observe(target))
+        assertTrue(reads.start(fresh))
+        assertTrue(reads.complete(fresh, emptyList()))
+        assertFalse(reads.start(checkNotNull(reads.observe(target))))
+    }
+
+    @Test fun `leaving the post invalidates a retry even when the next post shares its bounds`() {
+        val reads = XPostReads()
+        val first = checkNotNull(reads.observe(target))
+        assertTrue(reads.start(first))
+        assertTrue(reads.complete(first, emptyList(), frameInvalidated = true))
+        val retry = checkNotNull(reads.observe(target))
+        assertTrue(reads.start(retry))
+        reads.observe(null)
+        val next = checkNotNull(reads.observe(target))
+        assertFalse(reads.complete(retry, listOf(Cashtag("OLD")), frameInvalidated = true))
+        assertTrue(next === reads.current)
+        assertNull(next.tags)
+    }
 }

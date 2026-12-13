@@ -13,6 +13,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class XPostReaderTest {
+    @Test fun stoppedScannerDiscardsPendingCropWithoutReturningMatches() {
+        val crop = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        var result: List<Detected.Cashtag>? = null
+        recognizePost(crop, cancelled = { true }) { result = it }
+        assertTrue(crop.isRecycled)
+        assertEquals(emptyList<Detected.Cashtag>(), result)
+    }
+
     @Test fun onlyRecognizesSymbolsInsideThePost() {
         val frame = Bitmap.createBitmap(1200, 1200, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

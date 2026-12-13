@@ -22,6 +22,12 @@ data class SheetRequest(
     val readClipboard: Boolean = false,
     val tokens: List<Detected> = listOfNotNull(token),
 ) {
+    /** Bound to the original launch, including after process death. A new search may only
+     * narrow privileges. A Sandbox history row must never count as a new sighting. */
+    val practice: Boolean get() = source == SOURCE_SANDBOX || source == SOURCE_SANDBOX_HISTORY
+
+    fun searching(next: Detected) = SheetRequest(next, if (practice) SOURCE_SANDBOX else SOURCE_SEARCH)
+
     /** Several tokens and none picked yet: the token list is showing. */
     val listing: Boolean get() = token == null && tokens.size > 1
 
@@ -30,6 +36,7 @@ data class SheetRequest(
         const val EXTRA_QUERIES = "queries"
         const val EXTRA_SOURCE = "source"
         const val SOURCE_SANDBOX = "sandbox"
+        const val SOURCE_SANDBOX_HISTORY = "sandbox-history"
         const val SOURCE_SHARE = "share"
         const val SOURCE_SEARCH = "search"
         const val SOURCE_CLIPBOARD = "clipboard"

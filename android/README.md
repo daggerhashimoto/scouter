@@ -115,11 +115,14 @@ Android may restrict Accessibility for apps installed from a browser or file man
 - **Label:** the pill follows `ScreenTokensHub.state`, the tokens on screen now (up to 8). New tokens extend the label (`$JUP`, or `$JUP +2` for several) for 8 s, then it tucks to an edge handle with a count. It hides while the HUD or sheet is open.
 - **Tap:** with tokens on screen, opens the HUD for that set; with none, opens the HUD in **clipboard mode**.
 - **Detections:** in `scanner`, the accessibility service publishes into `ScreenTokensHub`. It never hosts a window. In `store` nothing publishes.
-- **HUD:** the pill, the share sheet and the Sandbox open the compact HUD next to the pill. Several tokens show a picker first. **Swipe to Trade** expands the same activity and view model into the trade sheet, so nothing reloads. Search and Spotted open the sheet directly. Swipe to Trade never signs.
+- **HUD:** the pill and Android sharing open a picker or token card. A same-symbol mismatch shows both mints where the verified counterpart is unambiguous. The user explicitly selects the mint to inspect. The trade sheet asks for confirmation before wallet approval.
+- **Sandbox:** **Try the pill** opens a sample conversation using the same extraction, identity and market paths. **Practice swap** only requests a public quote. The Sandbox flag follows the request and ticket through navigation and reopening a Sandbox entry from Spotted. The wallet executor rejects these tickets before requesting an order or signature.
 
 Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged`, because Android only lets the focused app read it. Clips marked sensitive are skipped. The text goes to `clipboardTokens` (every mint and `$TICKER` in it, up to 8) and is then dropped; it is never logged. Only a pill tap arms the read, so another app can't use the exported sheet to trigger one. If nothing is found, the sheet shows a search box.
 
-The accessibility service reads Telegram and X. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
+The accessibility service checks Telegram and X only while the screen is on, the pill is running and token detection is enabled. Stopping the pill clears current matches, cancels automatic lookups and discards pending recognition results. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
+
+Both builds show the full privacy policy and terms offline in Settings. Keep the [bundled HTML](app/src/main/res/raw/) in sync with the website’s privacy and terms fragments. Use one block per line and absolute HTTPS links.
 
 ## Design harness (debug)
 

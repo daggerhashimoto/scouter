@@ -27,6 +27,8 @@ data class SwapTicket(
     val preparedFor: String? = null,
     /** MAX comes from a specific wallet balance, even before requesting an executable order. */
     val maxWallet: String? = null,
+    /** Stays attached even if a stale callback hands a Sandbox quote to a live executor. */
+    val practice: Boolean = false,
 ) {
     val inAmount: BigInteger? get() = order.inAmount?.toBigIntegerOrNull()
     val outAmount: BigInteger? get() = order.outAmount?.toBigIntegerOrNull()

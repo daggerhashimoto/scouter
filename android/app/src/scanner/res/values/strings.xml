@@ -1,4 +1,4 @@
 <resources>
     <string name="accessibility_service_label">Scouter token scanner</string>
-    <string name="accessibility_service_description">Scouter sends matched tickers and Solana addresses from Telegram and X to its server for lookup. It skips text fields. On Android 14 and later, token detection includes temporary X window captures by default. Scouter reads posts on this phone and discards the images. Turn off Read open X posts in Settings to stop captures. Google ML Kit sends usage and performance metrics.</string>
+    <string name="accessibility_service_description">Scouter scans X and Telegram only while the floating pill and token detection are on. Matched tickers and Solana addresses go to its server for lookup. It skips editable and password fields. On Android 14 and later, token detection includes temporary X window captures by default. Scouter reads posts on this phone and discards the images. Turn off Read open X posts in Settings to stop captures. Google ML Kit sends usage and performance metrics.</string>
 </resources>

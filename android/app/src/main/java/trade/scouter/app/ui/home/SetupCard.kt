@@ -40,7 +40,6 @@ import trade.scouter.app.ui.components.ControlIcon
 import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassSwitch
 import trade.scouter.app.ui.components.QuietAction
-import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.compactLayout
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.theme.AppType
@@ -57,18 +56,14 @@ class SetupActions(
     val onAllowOverlay: () -> Unit = {},
     val onAllowNotifications: () -> Unit = {},
     val onOpenAccessibility: () -> Unit = {},
-    val onOpenAppInfo: () -> Unit = {},
     val onPillChange: (Boolean) -> Unit = {},
     val onScanChange: (Boolean) -> Unit = {},
     val onReadXPostsChange: (Boolean) -> Unit = {},
     val onDismiss: () -> Unit = {},
 )
 
-/** Android blocks these grants for apps installed from a download until the user unlocks them in App info. */
-const val RESTRICTED_HELP = "Says \"App was denied access\"? Open App info, tap ⋮ (top right), choose Allow restricted settings, then tap Allow again."
-
 val SCANNER_PRIVACY_NOTE = buildString {
-    append("Scouter sends matched tickers and Solana addresses from X and Telegram to its server. It skips text fields.")
+    append("While the pill and detection are on, Scouter sends matched tickers and Solana addresses from X and Telegram to its server. It skips editable and password fields.")
     if (Build.VERSION.SDK_INT >= 34) {
         append(" By default, it reads open X posts using temporary screenshots on this phone. You can turn this off in Settings.")
     }
@@ -97,7 +92,7 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
             Column(Modifier.weight(1f)) {
                 Text(
                     when {
-                        needsOverlay -> "Set up the pill"
+                        needsOverlay -> "Floating pill · Optional"
                         needsScanner -> "Detect tokens"
                         else -> "Start the pill"
                     },
@@ -107,7 +102,7 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
                 Spacer(Modifier.height(7.dp))
                 Text(
                     when {
-                        needsOverlay -> "Tap the pill to check tokens in your X feed or Telegram chats."
+                        needsOverlay -> "Allow display over other apps to keep the pill beside your feed. Tap it to check a copied ticker or address."
                         needsScanner -> "Enable Scouter token scanner in Accessibility."
                         state.scanOn -> "Tap the pill when it lights up beside a token in X or Telegram."
                         else -> "Copy a ticker or address, then tap the pill to check it."
@@ -119,7 +114,7 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
                 Image(
                     painterResource(R.drawable.pill_detail),
                     contentDescription = null,
-                    modifier = Modifier.size(width = 106.dp, height = 111.dp),
+                    modifier = Modifier.size(width = 78.dp, height = 88.dp),
                 )
             }
         }
@@ -170,9 +165,11 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
         }
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (rememberReducedMotion()) 0 else 190))) {
             if (help) {
-                Text(RESTRICTED_HELP, style = AppType.Body, color = TextSecondary)
-                Spacer(Modifier.height(10.dp))
-                SmallGlassButton("App info", actions.onOpenAppInfo)
+                Text(
+                    "If Android blocks access, you can still search on Home or share text to Scouter from another app.",
+                    style = AppType.Body,
+                    color = TextSecondary,
+                )
                 Spacer(Modifier.height(8.dp))
             }
         }

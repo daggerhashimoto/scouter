@@ -40,6 +40,7 @@ class PillService : Service() {
         }
         val app = scouterApp
         if (intent?.action == ACTION_STOP) {
+            app.overlay.stop()
             app.scope.launch { app.settings.setPillEnabled(false) }
             LabLog.log("PillService: stopped from the notification")
             stopSelf()
@@ -108,6 +109,7 @@ class PillService : Service() {
         }
 
         fun stop(context: Context) {
+            context.scouterApp.overlay.stop()
             context.stopService(Intent(context, PillService::class.java))
         }
     }

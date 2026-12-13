@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -46,7 +48,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import trade.scouter.app.data.PricesResponse
 import trade.scouter.app.data.TokenPrice
+import trade.scouter.app.overlay.EdgeHandle
+import trade.scouter.app.overlay.pillLabel
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.TokenExtractor
 import trade.scouter.app.scanner.query
 import trade.scouter.app.ui.components.BadgeKind
 import trade.scouter.app.ui.components.CoinGeckoAttribution
@@ -55,6 +60,7 @@ import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GroupLabel
+import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.ScreenHeader
 import trade.scouter.app.ui.components.ScreenTabs
 import trade.scouter.app.ui.components.SkeletonBar
@@ -66,6 +72,8 @@ import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.components.signedPercent
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.theme.AppType
+import trade.scouter.app.ui.theme.Amber
+import trade.scouter.app.ui.theme.VioletText
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.IrisMint
@@ -76,10 +84,11 @@ import trade.scouter.app.ui.theme.TextSecondary
 
 /** Real tokens, a planted fake and a mock chat, so the whole flow works without any grant or wallet. */
 @Composable
-fun SandboxScreen(onScout: (query: String) -> Unit, modifier: Modifier = Modifier) {
+fun SandboxScreen(onScout: (query: String) -> Unit, onSample: (List<String>) -> Unit, modifier: Modifier = Modifier) {
     val viewModel: SandboxViewModel = viewModel()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
-    SandboxBody(prices, onScout, modifier)
+    val failed by viewModel.failed.collectAsStateWithLifecycle()
+    SandboxBody(prices, onScout, modifier, onSample, failed, viewModel::refresh)
 }
 
 private enum class Practice(val title: String) { Tokens("Tokens"), Chat("Group chat"), Feed("X feed") }
@@ -93,14 +102,25 @@ private val GROUPS = listOf(
 )
 
 @Composable
-private fun SandboxBody(prices: PricesResponse?, onScout: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun SandboxBody(
+    prices: PricesResponse?, onScout: (String) -> Unit, modifier: Modifier = Modifier,
+    onSample: (List<String>) -> Unit = {}, failed: Boolean = false, retry: () -> Unit = {},
+) {
     var mode by rememberSaveable { mutableStateOf(Practice.Tokens) }
     GlassScreen(modifier) {
         ScreenHeader(
             "Sandbox",
-            "Practice swaps without a wallet.",
+            "Live quotes. Simulated swaps. No funds move.",
             below = { CoinGeckoAttribution() },
         )
+        SampleChat(onSample)
+        Spacer(Modifier.height(20.dp))
+        if (failed || prices?.stale == true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (failed) "Prices unavailable" else "Delayed prices", Modifier.weight(1f), style = HudType.Label, color = Amber)
+                QuietAction("Retry", retry, color = IrisMint)
+            }
+        }
         ScreenTabs(Practice.entries, mode, { it.title }) { mode = it }
         Spacer(Modifier.height(22.dp))
         if (mode != Practice.Tokens) {
@@ -122,6 +142,28 @@ private fun SandboxBody(prices: PricesResponse?, onScout: (String) -> Unit, modi
                     TokenRow(token, prices, onScout)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SampleChat(onSample: (List<String>) -> Unit) {
+    val tokens = remember { TokenExtractor.extract(SAMPLE_MESSAGE) }
+    val queries = remember(tokens) { tokens.map { it.query } }
+    GlassPanel(padding = PaddingValues(vertical = 16.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            Text("Sample message", style = HudType.ValueStrong, color = VioletText)
+            Spacer(Modifier.height(10.dp))
+            Text(SAMPLE_MESSAGE.substringBefore('\n'), style = AppType.BodyStrong, color = TextPrimary)
+            Spacer(Modifier.height(5.dp))
+            Text(SAMPLE_ADDRESS, style = HudType.Value, color = TextSecondary)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Compare SKR mints") { onSample(queries) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Tap the pill to compare mints", Modifier.weight(1f).padding(horizontal = 18.dp), style = HudType.Label, color = TextSecondary)
+            EdgeHandle(pillLabel(tokens), tokens.size, flash = 0, danger = true, alarm = 1,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = "Sample SKR pill" })
         }
     }
 }
@@ -174,11 +216,15 @@ private fun PriceColumn(price: TokenPrice?, loading: Boolean) {
             SkeletonBar(58.dp, height = 13.dp)
             Spacer(Modifier.height(6.dp))
             SkeletonBar(40.dp, height = 10.dp)
-        } else {
-            val priceText = hudPriceText(price?.usd)
+        } else if (price?.usd?.isFinite() == true) {
+            val priceText = hudPriceText(price.usd)
             Text(priceText, Modifier.spokenPrices(priceText), style = HudType.ValueStrong.copy(fontSize = AppType.Body.fontSize), color = TextPrimary, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(signedPercent(price?.change24h), style = HudType.Label, color = changeTint(price?.change24h), maxLines = 1)
+            if (price.change24h?.isFinite() == true) {
+                Spacer(Modifier.height(4.dp))
+                Text(signedPercent(price.change24h), style = HudType.Label, color = changeTint(price.change24h), maxLines = 1)
+            }
+        } else {
+            Text("No price", style = HudType.Label, color = TextMuted)
         }
     }
 }
@@ -214,7 +260,7 @@ private fun MessageRow(message: MockMessage, prices: PricesResponse?, onScout: (
                 .border(1.dp, accent.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(message.author.take(1), style = AppType.BodyStrong, color = accent)
+            Text(message.author.take(1), Modifier.clearAndSetSemantics {}, style = AppType.BodyStrong, color = accent)
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -262,10 +308,12 @@ private fun PriceChip(detected: Detected, prices: PricesResponse?, onScout: (Str
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = HudType.ValueStrong.copy(fontSize = HudType.Label.fontSize), color = TextPrimary)
-        if (price?.usd != null) {
+        if (price?.usd?.isFinite() == true) {
             val priceText = hudPriceText(price.usd)
             Text(priceText, Modifier.spokenPrices(priceText), style = HudType.Label, color = TextSecondary)
-            Text(signedPercent(price.change24h), style = HudType.Label, color = changeTint(price.change24h))
+            if (price.change24h?.isFinite() == true) {
+                Text(signedPercent(price.change24h), style = HudType.Label, color = changeTint(price.change24h))
+            }
         }
     }
 }

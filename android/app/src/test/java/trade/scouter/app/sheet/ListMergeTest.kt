@@ -7,6 +7,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.Holders
+import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.ResolveQuery
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.Verification
@@ -14,6 +16,15 @@ import trade.scouter.app.scanner.Detected
 
 /** The token list merges rows for the same mint, and the request follows what is left. */
 class ListMergeTest {
+    @Test
+    fun `ownership copy uses the actual number of holders in the group`() {
+        fun label(count: Long?, percent: Double?) = holderSummary(TokenHud("mint", holders = Holders(count, percent)))
+        assertEquals("Holders unavailable", label(null, null))
+        assertEquals("0 holders", label(0, 0.0))
+        assertEquals("1 holder · Largest holds 59.3%", label(1, 59.3))
+        assertEquals("2 holders · Top 2 hold 100.0%", label(2, 100.0))
+        assertEquals("46,251 holders · Top 10 hold 61.6%", label(46_251, 61.6))
+    }
 
     private val jupTag = Detected.Cashtag("JUP")
     private val jupMint = Detected.Mint(JUP_MINT)
@@ -29,9 +40,21 @@ class ListMergeTest {
     private fun resolved(token: Detected, candidate: Candidate) = TokenRow(token, candidate, resolving = false)
 
     @Test
-    fun `a cashtag and the same mint merge into the first row`() {
+    fun `a cashtag and the same mint keep their position and preserve the exact address`() {
         val rows = listOf(resolved(jupTag, jup), resolved(wifTag, wif), resolved(jupMint, jup))
-        assertEquals(listOf(jupTag, wifTag), distinctRows(rows).map { it.token })
+        assertEquals(listOf(jupMint, wifTag), distinctRows(rows).map { it.token })
+    }
+
+    @Test
+    fun `a legacy best cannot auto-select a related symbol or one of two verified mints`() {
+        val related = jup.copy(symbol = "JupSOL")
+        val response = ResolveResponse(ResolveQuery("ticker", "JUP"), listOf(related), best = related)
+        assertNull(autoPick(response, jupTag))
+        assertNull(rowCandidate(response, jupTag))
+        val mixed = response.copy(candidates = listOf(jup, jup.copy(mint = "other")), best = jup)
+        assertNull(autoPick(mixed, jupTag))
+        assertNull(rowCandidate(mixed, jupTag))
+        assertNull(autoPick(mixed.copy(candidates = listOf(jup), partial = true), jupTag))
     }
 
     @Test

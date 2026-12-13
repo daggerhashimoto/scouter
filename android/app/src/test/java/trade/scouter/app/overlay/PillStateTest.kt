@@ -13,6 +13,21 @@ class PillStateTest {
     private val wif = Detected.Cashtag("WIF")
     private val mint = Detected.Mint(BONK_MINT)
 
+    @Test
+    fun `a mismatch only changes the warning and never replaces the supplied mint`() {
+        val address = Detected.Mint("3a59bom116KYcvHZgRgNWfa67PhbeH1gr82YvUfX8gEZ")
+        val symbol = Detected.Cashtag("SKR")
+        val state = PillState()
+        state.onSnapshot(snap(listOf(address, symbol)), 0)
+        state.onMints(mapOf(address.key to address.key, symbol.key to "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"))
+        assertTrue(state.onCopycats(mapOf(address.key to "SKR")))
+        assertEquals("\$SKR +1", state.label(90_000))
+        assertEquals(listOf(address, symbol), (state.target() as PillTarget.Tokens).tokens)
+        state.clear()
+        assertFalse(state.danger)
+        assertEquals(PillTarget.Clipboard, state.target())
+    }
+
     private fun snap(tokens: List<Detected>, new: List<Detected> = tokens) =
         ScreenTokens("org.telegram.messenger", tokens, new, atMillis = 0)
 
