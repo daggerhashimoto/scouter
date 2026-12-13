@@ -49,9 +49,11 @@ import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
 import trade.scouter.app.ui.components.GroupLabel
 import trade.scouter.app.ui.components.PrimaryCta
+import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.RowShape
 import trade.scouter.app.ui.components.ScreenHeader
 import trade.scouter.app.ui.components.ScreenTabs
+import trade.scouter.app.ui.components.Skeleton
 import trade.scouter.app.ui.components.SourceChip
 import trade.scouter.app.ui.components.TagBadge
 import trade.scouter.app.ui.components.appPanel
@@ -79,10 +81,22 @@ fun SpottedScreen(onOpen: (SpottedEntry) -> Unit, modifier: Modifier = Modifier,
     val viewModel: SpottedViewModel = viewModel()
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
+    val watched by viewModel.watchedMints.collectAsStateWithLifecycle()
     // Fires when the tab opens and when Scouter comes back from a sheet; no polling.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onShown() }
     val now = remember(entries, prices) { System.currentTimeMillis() }
-    SpottedBody(entries, prices, now, viewModel::pull, onOpen, modifier, onOpenSandbox)
+    SpottedBody(
+        entries = entries,
+        prices = prices,
+        nowMillis = now,
+        onRefresh = viewModel::pull,
+        onOpen = onOpen,
+        modifier = modifier,
+        onOpenSandbox = onOpenSandbox,
+        watchedMints = watched,
+        onToggleAlert = viewModel::toggleAlert,
+        onRemove = viewModel::remove,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,20 +109,24 @@ internal fun SpottedBody(
     onOpen: (SpottedEntry) -> Unit,
     modifier: Modifier = Modifier,
     onOpenSandbox: (() -> Unit)? = null,
+    watchedMints: Set<String> = emptySet(),
+    onToggleAlert: ((SpottedEntry, Double?) -> Unit)? = null,
+    onRemove: ((String) -> Unit)? = null,
 ) {
     var byMove by rememberSaveable { mutableStateOf(false) }
     val (sandbox, real) = remember(entries, prices.usd, byMove) {
         val ordered = if (byMove) byLargestMove(entries, prices.usd) else entries
         ordered.partition { it.isSandbox }
     }
+    val initialLoading = prices.fetchedAtMillis == 0L && prices.refreshing && prices.usd.isEmpty()
     PullToRefreshBox(isRefreshing = prices.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "header") { Header(prices) }
-            if (entries.size > 1) {
+            item(key = "header") { Header(prices, watchedMints.size) }
+            if (real.size > 1 || sandbox.size > 1) {
                 item(key = "sort") {
                     ScreenTabs(listOf(false, true), byMove, { if (it) "Biggest moves" else "Recent" }) { byMove = it }
                 }
@@ -117,7 +135,16 @@ internal fun SpottedBody(
                 item(key = "empty") { EmptyState(onOpenSandbox) }
             }
             items(real, key = { it.mint }) { entry ->
-                SpottedRow(entry, prices.usd[entry.mint], nowMillis, onOpen)
+                SpottedRow(
+                    entry = entry,
+                    nowPrice = prices.usd[entry.mint],
+                    nowMillis = nowMillis,
+                    onOpen = onOpen,
+                    loadingPrices = initialLoading,
+                    watching = entry.mint in watchedMints,
+                    onToggleAlert = onToggleAlert?.let { cb -> { cb(entry, prices.usd[entry.mint]) } },
+                    onRemove = onRemove?.let { cb -> { cb(entry.mint) } },
+                )
             }
             if (sandbox.isNotEmpty()) {
                 item(key = "sandbox-label") {
@@ -127,7 +154,7 @@ internal fun SpottedBody(
                     )
                 }
                 items(sandbox, key = { "sandbox-" + it.mint }) { entry ->
-                    SpottedRow(entry, prices.usd[entry.mint], nowMillis, onOpen, quiet = true)
+                    SpottedRow(entry, prices.usd[entry.mint], nowMillis, onOpen, quiet = true, loadingPrices = initialLoading)
                 }
             }
         }
@@ -139,7 +166,7 @@ internal fun byLargestMove(entries: List<SpottedEntry>, usd: Map<String, Double?
     entries.sortedByDescending { percentSince(it.firstPriceUsd, usd[it.mint])?.let { change -> abs(change) } }
 
 @Composable
-private fun Header(prices: SpottedPrices) {
+private fun Header(prices: SpottedPrices, watchedCount: Int = 0) {
     ScreenHeader(
         "Spotted",
         "Track prices from your first check.",
@@ -147,6 +174,7 @@ private fun Header(prices: SpottedPrices) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CoinGeckoAttribution()
+                    if (watchedCount > 0) TagBadge("$watchedCount ${if (watchedCount == 1) "alert" else "alerts"}", IrisMint)
                     if (prices.stale) TagBadge("Delayed", TextMuted)
                 }
                 if (prices.failed) {
@@ -192,7 +220,17 @@ private fun EmptyState(onOpenSandbox: (() -> Unit)?) {
 }
 
 @Composable
-private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, onOpen: (SpottedEntry) -> Unit, quiet: Boolean = false) {
+private fun SpottedRow(
+    entry: SpottedEntry,
+    nowPrice: Double?,
+    nowMillis: Long,
+    onOpen: (SpottedEntry) -> Unit,
+    quiet: Boolean = false,
+    loadingPrices: Boolean = false,
+    watching: Boolean = false,
+    onToggleAlert: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+) {
     val compact = compactLayout()
     val change = percentSince(entry.firstPriceUsd, nowPrice)
     val prices = buildAnnotatedString {
@@ -207,19 +245,29 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
 
     @Composable
     fun Change() {
-        if (change != null) Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change))
-        else if (nowPrice != null) Text(hudPriceText(nowPrice), style = HudType.ValueStrong, color = TextPrimary)
+        if (loadingPrices && nowPrice == null) {
+            Skeleton(Modifier.size(width = 64.dp, height = 18.dp))
+        } else if (change != null) {
+            Text(signedPercent(change), style = AppType.BigChange, color = changeTint(change))
+        } else if (nowPrice != null) {
+            val formatted = hudPriceText(nowPrice)
+            Text(formatted, Modifier.spokenPrices(formatted), style = HudType.ValueStrong, color = TextPrimary)
+        }
     }
 
     @Composable
     fun Prices(modifier: Modifier = Modifier) {
-        Text(
-            prices,
-            modifier.spokenPrices(prices),
-            style = HudType.Label,
-            color = TextSecondary,
-            textAlign = TextAlign.End,
-        )
+        if (loadingPrices && nowPrice == null && entry.firstPriceUsd != null) {
+            Skeleton(Modifier.size(width = 92.dp, height = 12.dp))
+        } else {
+            Text(
+                prices,
+                modifier.spokenPrices(prices),
+                style = HudType.Label,
+                color = TextSecondary,
+                textAlign = TextAlign.End,
+            )
+        }
     }
 
     Column(
@@ -267,7 +315,17 @@ private fun SpottedRow(entry: SpottedEntry, nowPrice: Double?, nowMillis: Long, 
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             SourceChip(sourceLabel(entry.source))
             Spacer(Modifier.width(8.dp))
-            Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextMuted)
+            Text(spottedLine(entry, nowMillis), Modifier.weight(1f), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (onToggleAlert != null && (nowPrice != null || entry.firstPriceUsd != null)) {
+                QuietAction(
+                    if (watching) "Alert on (±10%)" else "Alert ±10%",
+                    onToggleAlert,
+                    color = if (watching) IrisMint else TextSecondary,
+                )
+            }
+            if (onRemove != null) {
+                QuietAction("Remove", onRemove, color = TextMuted)
+            }
         }
         val (label, tint) = verdictTag(entry)
         Text(label, Modifier.padding(top = 6.dp), style = HudType.Label, color = tint)

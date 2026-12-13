@@ -101,7 +101,18 @@ class TokenExtractorTest {
 
     @Test
     fun `cashtag must not be glued to a word`() {
-        assertEquals(emptyList<Detected>(), extract("US\$BONK \$\$JUP \$JUP_X"))
+        assertEquals(emptyList<Detected>(), extract("US\$BONK \$\$JUP \$JUP_X \$BONK\$"))
+    }
+
+    @Test
+    fun `ignores non-token fiat and shell cashtags`() {
+        assertEquals(listOf(Cashtag("JUP")), extract("paid in \$USD and \$EUR, check \$HOME and \$PATH then buy \$JUP"))
+    }
+
+    @Test
+    fun `finds mints in telegram bot deep links`() {
+        val text = "https://t.me/trojan_bot?start=r_ca_$BONK and https://t.me/maestro?start=c_$JUP"
+        assertEquals(listOf(Mint(BONK), Mint(JUP)), extract(text))
     }
 
     // --- mixed ---

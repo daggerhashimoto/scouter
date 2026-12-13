@@ -10,11 +10,15 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
+import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.data.PricesResponse
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.priceBatches
@@ -42,11 +46,40 @@ class SpottedViewModel(application: Application) : AndroidViewModel(application)
     private val store = app.spotted
 
     val entries: StateFlow<List<SpottedEntry>> = store.entries
+    val watchedMints: StateFlow<Set<String>> = app.alerts.alerts
+        .map { list -> list.mapTo(HashSet()) { it.mint } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _prices = MutableStateFlow(SpottedPrices())
     val prices: StateFlow<SpottedPrices> = _prices.asStateFlow()
 
     private var refreshJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val loaded = app.alerts.load()
+            PriceAlertJobService.syncSchedule(app, loaded.size)
+        }
+    }
+
+    /** Toggles a ±10% CoinGecko price-move push alert for this Spotted token. */
+    fun toggleAlert(entry: SpottedEntry, currentPriceUsd: Double?) {
+        val anchor = currentPriceUsd?.takeIf { it.isFinite() && it > 0.0 }
+            ?: entry.firstPriceUsd?.takeIf { it.isFinite() && it > 0.0 }
+            ?: return
+        viewModelScope.launch {
+            app.alerts.toggle(entry.mint, entry.symbol, anchor)
+            PriceAlertJobService.syncSchedule(app, app.alerts.alerts.value.size)
+        }
+    }
+
+    fun remove(mint: String) {
+        viewModelScope.launch {
+            store.remove(mint)
+            app.alerts.remove(mint)
+            PriceAlertJobService.syncSchedule(app, app.alerts.alerts.value.size)
+        }
+    }
 
     /** The tab came on screen: load the log, and refresh prices unless they are fresh and complete. */
     fun onShown() = refresh()

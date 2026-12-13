@@ -30,8 +30,8 @@ android {
         applicationId = "trade.scouter.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.5.7"
+        versionCode = 14
+        versionName = "0.5.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")

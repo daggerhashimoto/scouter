@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,8 +57,10 @@ import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import trade.scouter.app.R
 import trade.scouter.app.WalletUiState
 import trade.scouter.app.ui.components.ArrowGlyph
+import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.ControlGlyph
 import trade.scouter.app.ui.components.ControlIcon
+import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GlassSwitch
@@ -65,9 +69,13 @@ import trade.scouter.app.ui.components.ScouterLogo
 import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.TagBadge
 import trade.scouter.app.ui.components.compactLayout
+import trade.scouter.app.ui.components.formatCompactUsd
+import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.horizon
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.sheet.formatBagAmount
+import trade.scouter.app.sheet.formatBagUsd
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.IrisMint
@@ -115,8 +123,12 @@ fun HomeScreen(
             PillCard(setup, setupActions)
         }
         if (!setup.hasScanner) {
-            Text("In another app, select text and choose Share → Scouter. Quick install also works with a copied ticker or address.",
-                Modifier.padding(horizontal = 8.dp, vertical = 14.dp), style = HudType.Label, color = TextSecondary)
+            Text(
+                "In another app, select text and choose Share → Scouter, or copy a ticker or address and tap the floating pill.",
+                Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                style = HudType.Label,
+                color = TextSecondary,
+            )
         }
     }
 }
@@ -253,6 +265,40 @@ fun WalletCard(
             if (compact) {
                 Spacer(Modifier.height(12.dp))
                 SmallGlassButton("Disconnect", onDisconnect, enabled = !state.isLoading)
+            }
+            state.portfolio?.let { port ->
+                if (port.totalValueUsd != null || port.solBalance != null || port.usdcBalance != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Solana portfolio", style = HudType.Caption, color = TextMuted)
+                            Spacer(Modifier.weight(1f))
+                            port.totalHoldings?.let { n ->
+                                Text("$n ${if (n == 1) "token" else "tokens"}", style = HudType.Caption, color = TextMuted)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            port.totalValueUsd?.let { total ->
+                                Text(
+                                    if (total >= 10_000.0) formatCompactUsd(total) else formatBagUsd(total),
+                                    style = AppType.Symbol,
+                                    color = TextPrimary,
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            val parts = buildList {
+                                port.solBalance?.let { add("${formatBagAmount(it)} SOL") }
+                                port.usdcBalance?.let { add("${formatBagAmount(it)} USDC") }
+                            }
+                            if (parts.isNotEmpty()) {
+                                Text(parts.joinToString(" · "), style = HudType.Label, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        CoinGeckoAttribution(suffix = if (port.stale) "Delayed" else null)
+                    }
+                }
             }
             if (!state.signedIn) {
                 Spacer(Modifier.height(16.dp))

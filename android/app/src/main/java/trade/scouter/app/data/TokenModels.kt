@@ -69,6 +69,9 @@ data class TokenHud(
     /** true = still active, false = revoked, null = unknown. */
     val mintAuthority: Boolean? = null,
     val freezeAuthority: Boolean? = null,
+    val isToken2022: Boolean? = null,
+    val extensions: MintExtensions? = null,
+    val txns24h: TopPoolTxns? = null,
     val holders: Holders? = null,
     val topPool: TopPool? = null,
     /** A pool reference could not be read. A confirmed empty list is different. */
@@ -80,6 +83,8 @@ data class TokenHud(
     val candles: List<List<Double>> = emptyList(),
     /** Analyst mode only. */
     val topHolders: List<TopHolder>? = null,
+    /** Analyst mode only. */
+    val topTraders: List<TopTrader>? = null,
     val isCanonical: Boolean = false,
     /** null = Jupiter unavailable. */
     val isVerified: Boolean? = null,
@@ -92,10 +97,15 @@ data class TokenHud(
     /** Trusted tokens (canonical or Jupiter-verified) legitimately keep mint/freeze authority. */
     val isTrusted: Boolean get() = isCanonical || isVerified == true
 
-    /** Well-formed candles only; malformed rows are dropped. */
+    /** Well-formed, finite candles only; malformed or NaN rows are dropped. */
     val candleList: List<Candle> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         candles.mapNotNull { row ->
-            if (row.size < 5) null else Candle(row[0].toLong(), row[1], row[2], row[3], row[4], row.getOrElse(5) { 0.0 })
+            if (row.size < 5) return@mapNotNull null
+            val v = row.getOrElse(5) { 0.0 }
+            if (!row[0].isFinite() || !row[1].isFinite() || !row[2].isFinite() || !row[3].isFinite() || !row[4].isFinite() || !v.isFinite()) {
+                return@mapNotNull null
+            }
+            Candle(row[0].toLong(), row[1], row[2], row[3], row[4], v.coerceAtLeast(0.0))
         }
     }
 }
@@ -144,10 +154,39 @@ data class TopHolder(
     val valueUsd: Double? = null,
 )
 
+@Serializable
+data class TopTrader(
+    val address: String,
+    val label: String? = null,
+    val realizedPnlUsd: Double? = null,
+    val unrealizedPnlUsd: Double? = null,
+    val totalBuyUsd: Double? = null,
+    val totalSellUsd: Double? = null,
+    val buyCount: Int? = null,
+    val sellCount: Int? = null,
+)
+
+@Serializable
+data class TopPoolTxns(
+    val buys: Int = 0,
+    val sells: Int = 0,
+    val buyers: Int? = null,
+    val sellers: Int? = null,
+    val uniqueTraders: Int? = null,
+)
+
+@Serializable
+data class MintExtensions(
+    val transferFeeBps: Int? = null,
+    val permanentDelegate: Boolean = false,
+    val transferHook: Boolean = false,
+    val defaultFrozen: Boolean = false,
+)
+
 /** Scouter's own verdict, built from CoinGecko and Jupiter inputs. Always shown as "Scouter check". */
 @Serializable
 data class ScouterCheck(
-    val verdict: Verdict,
+    val verdict: Verdict = Verdict.CAUTION,
     val reasons: List<String> = emptyList(),
     val label: String = "Scouter check",
 )

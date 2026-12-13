@@ -14,4 +14,4 @@
     android:canTakeScreenshot="@bool/supports_x_window_capture"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="300"
-    android:packageNames="org.telegram.messenger,org.telegram.messenger.web,com.twitter.android" />
+    android:packageNames="org.telegram.messenger,org.telegram.messenger.web,org.telegram.messenger.beta,org.thunderdog.challegram,org.forkgram.messenger,tw.nekomimi.nekogram,app.nicegram,com.iMe.android,com.twitter.android,com.twitter.android.lite" />

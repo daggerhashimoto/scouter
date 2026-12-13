@@ -88,7 +88,8 @@ fun SandboxScreen(onScout: (query: String) -> Unit, onSample: (List<String>) -> 
     val viewModel: SandboxViewModel = viewModel()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
-    SandboxBody(prices, onScout, modifier, onSample, failed, viewModel::refresh)
+    val retrying by viewModel.retrying.collectAsStateWithLifecycle()
+    SandboxBody(prices, onScout, modifier, onSample, failed, retrying, viewModel::refresh)
 }
 
 private enum class Practice(val title: String) { Tokens("Tokens"), Chat("Group chat"), Feed("X feed") }
@@ -104,7 +105,7 @@ private val GROUPS = listOf(
 @Composable
 private fun SandboxBody(
     prices: PricesResponse?, onScout: (String) -> Unit, modifier: Modifier = Modifier,
-    onSample: (List<String>) -> Unit = {}, failed: Boolean = false, retry: () -> Unit = {},
+    onSample: (List<String>) -> Unit = {}, failed: Boolean = false, retrying: Boolean = false, retry: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableStateOf(Practice.Tokens) }
     GlassScreen(modifier) {
@@ -118,7 +119,7 @@ private fun SandboxBody(
         if (failed || prices?.stale == true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (failed) "Prices unavailable" else "Delayed prices", Modifier.weight(1f), style = HudType.Label, color = Amber)
-                QuietAction("Retry", retry, color = IrisMint)
+                QuietAction(if (retrying) "Retrying…" else "Retry", retry, enabled = !retrying, color = IrisMint)
             }
         }
         ScreenTabs(Practice.entries, mode, { it.title }) { mode = it }
@@ -234,7 +235,7 @@ private fun PriceColumn(price: TokenPrice?, loading: Boolean) {
 private fun InContext(feed: Boolean, prices: PricesResponse?, onScout: (String) -> Unit) {
     GroupLabel(
         if (feed) "Sample posts" else "Sample messages",
-        note = "Tap a highlighted token to try a paper trade.",
+        note = "Tap a highlighted token to try a simulated swap.",
     )
     GlassPanel(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
         val messages = if (feed) MOCK_FEED else MOCK_CHAT

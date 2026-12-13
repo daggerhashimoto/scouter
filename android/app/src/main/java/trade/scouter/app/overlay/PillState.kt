@@ -47,7 +47,8 @@ class PillState(private val labelMs: Long = LABEL_MS) {
      */
     fun onCopycats(next: Map<String, String>): Boolean {
         copycats = next
-        return snapshot.tokens.filter { it.key in next }.map { alarmed.add(it.key) }.any { it }
+        if (alarmed.size > MAX_ALARMED) alarmed.clear()
+        return distinct.filter { it.key in next }.map { alarmed.add(it.key) }.any { it }
     }
 
     /** Takes the mints known for the tokens on screen ([Detected.key] to mint, see `knownMints`). */
@@ -70,7 +71,13 @@ class PillState(private val labelMs: Long = LABEL_MS) {
     val count: Int get() = distinct.size
 
     /** A copycat is on screen: the pill is red and leads with it. */
-    val danger: Boolean get() = snapshot.tokens.any { it.key in copycats }
+    val danger: Boolean get() = distinct.any { it.key in copycats }
+
+    /** Remaining ms before the current label tucks, or 0 when tucked/held by danger. */
+    fun remainingLabelMs(now: Long): Long {
+        if (snapshot.tokens.isEmpty() || danger || labelAt == Long.MIN_VALUE) return 0L
+        return (labelMs - (now - labelAt)).coerceAtLeast(0L)
+    }
 
     /** The label to show, or null when the pill is tucked. A copycat on screen keeps it shown. */
     fun label(now: Long): String? {
@@ -85,6 +92,7 @@ class PillState(private val labelMs: Long = LABEL_MS) {
 
     companion object {
         const val LABEL_MS = 8_000L
+        private const val MAX_ALARMED = 200
     }
 }
 

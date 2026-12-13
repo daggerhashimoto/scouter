@@ -5,11 +5,30 @@ import android.graphics.Bitmap
 import androidx.annotation.RequiresApi
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 
 private val worker = Dispatchers.Default.asExecutor()
+private val readerLock = Any()
+private var cachedReader: TextRecognizer? = null
+
+private fun acquireReader(): TextRecognizer? = synchronized(readerLock) {
+    cachedReader ?: try {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { cachedReader = it }
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+/** Releases the shared ML Kit native recognizer when scanning stops or the service destroys. */
+internal fun closeXPostReader() {
+    val old = synchronized(readerLock) {
+        cachedReader.also { cachedReader = null }
+    }
+    runCatching { old?.close() }
+}
 
 /** Called on the service thread. Never fall back to capturing the entire display. */
 @RequiresApi(34)
@@ -42,7 +61,7 @@ internal fun readXPost(
                             source.recycle()
                         }
                     }
-                } catch (_: RuntimeException) {
+                } catch (_: Throwable) {
                     null
                 }
                 if (crop == null) {
@@ -61,9 +80,15 @@ internal fun readXPost(
     }
 }
 
+/** ML Kit requires at least 32x32 pixels for reliable text recognition. */
+private const val MIN_CROP_PX = 32
+
 internal fun cropPost(source: Bitmap, area: PostRegion): Bitmap? {
     if (source.width != area.width || source.height != area.height) return null
-    val crop = Bitmap.createBitmap(source, area.left, area.top, area.right - area.left, area.bottom - area.top)
+    val w = area.right - area.left
+    val h = area.bottom - area.top
+    if (w < MIN_CROP_PX || h < MIN_CROP_PX) return null
+    val crop = Bitmap.createBitmap(source, area.left, area.top, w, h)
     return try {
         crop.copy(Bitmap.Config.ARGB_8888, false)
     } finally {
@@ -77,22 +102,23 @@ internal fun recognizePost(crop: Bitmap, cancelled: () -> Boolean = { false }, d
         crop.recycle()
         return done(emptyList())
     }
-    val reader = try {
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    } catch (_: RuntimeException) {
+    val reader = acquireReader() ?: run {
         crop.recycle()
         return done(emptyList())
     }
-    fun finish(tags: List<Detected.Cashtag>) {
-        crop.recycle()
-        reader.close()
-        done(tags)
-    }
     try {
         reader.process(InputImage.fromBitmap(crop, 0)).addOnCompleteListener(worker) { task ->
-            finish(if (task.isSuccessful && !cancelled()) postCashtags(task.result.text) else emptyList())
+            val tags = try {
+                if (task.isSuccessful && !cancelled()) postCashtags(task.result.text) else emptyList()
+            } catch (_: Throwable) {
+                emptyList()
+            } finally {
+                crop.recycle()
+            }
+            done(tags)
         }
-    } catch (_: RuntimeException) {
-        finish(emptyList())
+    } catch (_: Throwable) {
+        crop.recycle()
+        done(emptyList())
     }
 }

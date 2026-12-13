@@ -3,6 +3,8 @@ package trade.scouter.app.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -51,10 +53,36 @@ internal class PillWindow(
         setContent(content)
         setOnClickListener { onTap() }
         setOnTouchListener(DragToMove())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                if (v.width > 0 && v.height > 0) {
+                    v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+                }
+            }
+        }
+    }
+
+    private fun maxY(): Int {
+        val displayH = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds.height()
+        } else {
+            host.resources.displayMetrics.heightPixels
+        }
+        val pillH = view.height.takeIf { it > 0 } ?: (56 * host.resources.displayMetrics.density).toInt()
+        return (displayH - pillH).coerceAtLeast(0)
+    }
+
+    fun clampToDisplay() {
+        val clamped = params.y.coerceIn(0, maxY())
+        if (clamped == params.y || !view.isAttachedToWindow) return
+        params.y = clamped
+        runCatching { windowManager.updateViewLayout(view, params) }
+        onMoved(clamped)
     }
 
     /** Throws if the window can't be added (no permission, dead host token). */
     fun show() {
+        params.y = params.y.coerceIn(0, maxY())
         owner.resume()
         windowManager.addView(view, params)
     }
@@ -88,7 +116,7 @@ internal class PillWindow(
                     val dy = event.rawY - downRawY
                     if (!dragging && abs(dy) > touchSlop) dragging = true
                     if (dragging) {
-                        params.y = (downY + dy).toInt().coerceAtLeast(0)
+                        params.y = (downY + dy).toInt().coerceIn(0, maxY())
                         if (!view.isAttachedToWindow) return true
                         try {
                             windowManager.updateViewLayout(view, params)
@@ -99,6 +127,7 @@ internal class PillWindow(
                     }
                 }
                 MotionEvent.ACTION_UP -> if (dragging) onMoved(params.y) else v.performClick()
+                MotionEvent.ACTION_CANCEL -> if (dragging) onMoved(params.y)
             }
             return true
         }

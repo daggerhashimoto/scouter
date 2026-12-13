@@ -11,3 +11,5 @@ internal fun readXPost(
     stillCurrent: () -> Boolean,
     done: (List<Detected.Cashtag>) -> Unit,
 ) = done(emptyList())
+
+internal fun closeXPostReader() = Unit

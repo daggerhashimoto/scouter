@@ -91,14 +91,17 @@ fun EdgeHandle(
     val reducedMotion = rememberReducedMotion()
     val glow = remember { Animatable(0f) }
     val red = remember { Animatable(0f) }
+    // Track initial values so reattaching the pill after a sheet closes never replays an old pulse.
+    val initialFlash = remember { flash }
+    val initialAlarm = remember { alarm }
     LaunchedEffect(flash, reducedMotion) {
-        if (flash == 0 || reducedMotion) return@LaunchedEffect
+        if (flash == 0 || flash == initialFlash || reducedMotion) return@LaunchedEffect
         glow.snapTo(0f)
         glow.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
         glow.animateTo(0f, tween(1_100, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(alarm, reducedMotion) {
-        if (alarm == 0 || reducedMotion) return@LaunchedEffect
+        if (alarm == 0 || alarm == initialAlarm || reducedMotion) return@LaunchedEffect
         red.snapTo(0f)
         red.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
         red.animateTo(0f, tween(1_300, easing = FastOutSlowInEasing))

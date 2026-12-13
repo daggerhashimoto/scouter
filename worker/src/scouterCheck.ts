@@ -27,6 +27,9 @@
  * Informational notes (e.g. "issuer keeps mint authority") are appended after risk reasons.
  */
 
+import type { MintExtensions } from "./extensions";
+import type { TopPoolTxns } from "./hud";
+
 export type Verdict = "SAFE" | "CAUTION" | "DANGER";
 
 export interface CheckInput {
@@ -43,6 +46,10 @@ export interface CheckInput {
   poolAgeHours: number | null;
   /** false when the CoinGecko token-info call failed (authorities/holders/GT score unknown) */
   infoAvailable: boolean;
+  /** Solana Token-2022 mint extensions when checked via Solana RPC. */
+  extensions?: MintExtensions | null;
+  /** 24h buy/sell activity in the top pool (when this token is the pool's base token). */
+  txns24h?: TopPoolTxns | null;
 }
 
 export interface ScouterCheck {
@@ -56,6 +63,8 @@ export const LIQ_CAUTION_USD = 100_000;
 export const TOP10_CAUTION_PCT = 50;
 export const GT_SCORE_CAUTION = 40;
 export const POOL_AGE_CAUTION_H = 24;
+export const TRANSFER_FEE_DANGER_BPS = 500; // 5%+ hidden transfer tax
+export const MIN_FLOW_TXNS = 20;
 
 export function fmtUsd(n: number): string {
   if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
@@ -75,6 +84,25 @@ export function scouterCheck(i: CheckInput): ScouterCheck {
   }
   if (!trusted && i.freezeAuthority === true) {
     danger.push("Freeze authority is active on an unverified token: your tokens could be frozen");
+  }
+  const ext = i.extensions;
+  if (ext) {
+    if (ext.permanentDelegate) {
+      if (trusted) info.push("Token-2022 permanent delegate active (issuer custody feature)");
+      else danger.push("Token-2022 permanent delegate active: issuer can burn or transfer tokens from your wallet");
+    }
+    if (ext.defaultFrozen && !trusted) {
+      danger.push("Token-2022 default account state is frozen");
+    }
+    if (ext.transferFeeBps !== null && ext.transferFeeBps > 0) {
+      const pct = (ext.transferFeeBps / 100).toFixed(ext.transferFeeBps % 100 === 0 ? 0 : 1);
+      if (trusted) info.push(`Token-2022 transfer fee: ${pct}%`);
+      else if (ext.transferFeeBps >= TRANSFER_FEE_DANGER_BPS) danger.push(`High Token-2022 transfer fee: ${pct}% per transfer`);
+      else caution.push(`Token-2022 transfer fee: ${pct}% per transfer`);
+    }
+    if (ext.transferHook && !trusted) {
+      caution.push("Token-2022 transfer hook active: custom program runs on transfers");
+    }
   }
   if (i.poolUnavailable) {
     caution.push("Couldn’t load pool data");
@@ -100,12 +128,29 @@ export function scouterCheck(i: CheckInput): ScouterCheck {
   if (i.poolAgeHours !== null && i.poolAgeHours < POOL_AGE_CAUTION_H) {
     caution.push(`Top pool is new: created ${Math.max(0, Math.floor(i.poolAgeHours))}h ago`);
   }
+  if (!trusted && i.txns24h) {
+    const { buys, sells } = i.txns24h;
+    if (buys >= MIN_FLOW_TXNS && sells === 0) {
+      caution.push(`No sells recorded in top pool over 24h (${buys} buys, 0 sells)`);
+    } else if (sells >= MIN_FLOW_TXNS && sells > buys * 4) {
+      caution.push(`Heavy sell pressure in top pool (${sells} sells vs ${buys} buys in 24h)`);
+    }
+  }
+  if (!trusted && i.isVerified === false) {
+    caution.push("Not verified on Jupiter: confirm the mint address before trading");
+  }
 
   if (i.isCanonical) info.push("On Scouter's canonical token list");
   else if (i.isVerified === true) info.push("Verified on Jupiter");
-  else info.push("Not verified on Jupiter");
+  else if (i.isVerified === null) info.push("Not verified on Jupiter");
   if (trusted && (i.mintAuthority === true || i.freezeAuthority === true)) {
-    info.push("Issuer keeps mint/freeze authority (normal for stablecoins and tokenized stocks)");
+    if (i.mintAuthority === true && i.freezeAuthority === true) {
+      info.push("Issuer keeps mint/freeze authority (normal for stablecoins and tokenized stocks)");
+    } else if (i.mintAuthority === true) {
+      info.push("Issuer keeps mint authority");
+    } else {
+      info.push("Issuer keeps freeze authority");
+    }
   }
   if (i.mintAuthority === false && i.freezeAuthority === false) {
     info.push("Mint and freeze authority are revoked");

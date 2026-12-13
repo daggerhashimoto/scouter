@@ -77,7 +77,7 @@ warn_if "resolve/batch" '[.results[].result.partial]|any'
 sleep "$PAUSE"
 
 req GET "/v1/token/$TSLAX?tf=1h"
-check "token TSLAx 1h" 200 '.symbol == "TSLAx" and (.priceUsd|type) == "number" and .scouterCheck.label == "Scouter check" and .attribution == "Data by CoinGecko API"' '{priceUsd, liq: .liquidityUsd, gtScore, candles: (.candles|length), verdict: .scouterCheck.verdict, topHolders: (.topHolders|type), stale}'
+check "token TSLAx 1h" 200 '.symbol == "TSLAx" and (.priceUsd|type) == "number" and .scouterCheck.label == "Scouter check" and .attribution == "Data by CoinGecko API" and (.txns24h|type) == "object"' '{priceUsd, liq: .liquidityUsd, gtScore, candles: (.candles|length), verdict: .scouterCheck.verdict, topHolders: (.topHolders|type), topTraders: (.topTraders|type), txns24h, stale}'
 warn_if "token TSLAx 1h" '(.candles|length) == 0 or .stale == true or .gtScore == null'
 sleep "$PAUSE"
 
@@ -106,6 +106,15 @@ sleep "$PAUSE"
 req GET "/v1/identity/$LITTERBOX"
 check "identity <plain wallet>" 200 '(.hasSgt == false or .hasSgt == true) and (.skrDomain == null or (.skrDomain|type) == "string") and .partial == false' '{hasSgt, skrDomain, partial, stale}'
 warn_if "identity" '.stale == true'
+sleep "$PAUSE"
+
+req GET "/v1/wallet/$LITTERBOX?mints=$SOL"
+check "wallet <litterbox>" 200 '(.available == true or .available == false) and .attribution == "Data by CoinGecko API"' '{available, totalHoldings, pnlAvailable, stale}'
+warn_if "wallet" '.stale == true'
+sleep "$PAUSE"
+
+req GET "/v1/resolve?q=3a59bom116KYcvHZgRgNWfa67PhbeH1gr82YvUfX8gEZ"
+check "resolve fake SKR mint -> COPYCAT" 200 '.best.scouterCheck == "COPYCAT"' '{symbol: .best.symbol, scouterCheck: .best.scouterCheck, partial}'
 sleep "$PAUSE"
 
 req GET "/v1/swap/order?inputMint=$SOL&outputMint=$USDC&amount=12000000"

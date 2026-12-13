@@ -104,6 +104,7 @@ export const defaultUpstream: Handler = (url) => {
     if (rest === `/networks/solana/tokens/${USDC}/info`) return json({ data: { attributes: { gt_score: 90, mint_authority: "yes", freeze_authority: "yes" } } });
     if (rest.startsWith("/networks/solana/pools/") && rest.includes("/ohlcv/")) return json(fx.gtOhlcvTslax);
     if (rest.startsWith("/simple/networks/solana/token_price/")) return json(fx.gtPrice);
+    if (rest.endsWith("/top_traders")) return json({ data: { attributes: { traders: [] } } });
   }
   return undefined;
 };

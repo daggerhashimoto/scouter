@@ -69,7 +69,12 @@ class SeedVaultExecutor(
         }
 
         currentCoroutineContext().ensureActive()
-        val signed = signer.signTransaction(Base64.decode(transaction))
+        val unsignedBytes = runCatching { Base64.decode(transaction) }.getOrNull()
+            ?: throw SwapFailure(SwapProblem.RETRY, "Order transaction was not valid base64")
+        if (!TxInspector.verifyUnsignedSwap(unsignedBytes, taker, gasless = ticket.order.gasless == true)) {
+            throw SwapFailure(SwapProblem.CHECK_WALLET, "Transaction header failed client-side verification")
+        }
+        val signed = signer.signTransaction(unsignedBytes)
         currentCoroutineContext().ensureActive()
         if (activeWallet() != taker || signed.isEmpty()) {
             throw SwapFailure(SwapProblem.CHECK_WALLET, "Account changed or signature missing")

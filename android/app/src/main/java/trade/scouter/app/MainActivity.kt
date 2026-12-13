@@ -27,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
+import kotlinx.coroutines.launch
+import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
@@ -109,6 +112,8 @@ class MainActivity : ComponentActivity() {
                             actions = setupActions,
                             onOpenLab = if (BuildConfig.DEBUG) ::openLab else null,
                             modifier = modifier,
+                            onClearSpotted = { app.scope.launch { app.spotted.clear() } },
+                            onCheckAlertsNow = { lifecycleScope.launch { PriceAlertJobService.checkAlerts(this@MainActivity) } },
                         )
                     }
                 }

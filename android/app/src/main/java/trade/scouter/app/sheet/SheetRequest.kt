@@ -52,7 +52,8 @@ data class SheetRequest(
          */
         fun from(intent: Intent, consumeClipboardArm: () -> Boolean = { false }): SheetRequest =
             if (intent.action == Intent.ACTION_SEND) {
-                of(allTokens(intent.getStringExtra(Intent.EXTRA_TEXT)), SOURCE_SHARE)
+                val shared = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }.getOrNull()
+                of(allTokens(shared), SOURCE_SHARE)
             } else {
                 val source = intent.getStringExtra(EXTRA_SOURCE)?.takeIf(SAFE_SOURCE::matches) ?: "unknown"
                 val queries = intent.getStringArrayExtra(EXTRA_QUERIES)?.take(ScreenTokens.MAX_TOKENS)

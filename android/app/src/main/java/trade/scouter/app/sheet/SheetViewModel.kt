@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
+import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.TokenHud
@@ -145,6 +146,12 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
             if (live != null && live == saved) skr else null
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Whether a ±10% CoinGecko price alert is active for the currently displayed token. */
+    val watchingAlert: StateFlow<Boolean> =
+        combine(app.alerts.alerts, _intel.map { it.mint }.distinctUntilChanged()) { alerts, mint ->
+            mint != null && alerts.any { it.mint == mint }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private var started = false
     private var practice = false
     private var accountGeneration = 0L
@@ -167,6 +174,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // The sheet can open from the share sheet without MainActivity ever running.
         viewModelScope.launch { runCatching { seekerConnect.restore() } }
+        viewModelScope.launch { runCatching { app.alerts.load() } }
     }
 
     /** What the sheet shows; starts from the intent and changes after a clipboard read or a search. */
@@ -813,6 +821,47 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         val ticket = _swap.value.actionableTicket ?: return
         val executor = PaperExecutor(app.paperFills)
         viewModelScope.launch { fill(executor, ticket) }
+    }
+
+    /** Toggles a periodic ±10% CoinGecko price alert for the current token. */
+    fun toggleAlert() {
+        if (practice) return
+        val intel = _intel.value
+        val mint = intel.mint ?: return
+        val hud = intel.hud
+        val price = hud?.priceUsd?.takeIf { it.isFinite() && it > 0.0 }
+            ?: intel.priceUsd?.takeIf { it.isFinite() && it > 0.0 }
+            ?: return
+        val symbol = displaySymbol(hud?.symbol ?: intel.selected?.symbol)
+        viewModelScope.launch {
+            runCatching {
+                app.alerts.toggle(mint, symbol, price)
+                PriceAlertJobService.syncSchedule(app, app.alerts.alerts.value.size)
+            }.onFailure { LabLog.error("Sheet toggle alert", it) }
+        }
+    }
+
+    /** Connect a Seeker / MWA wallet directly inside the sheet without leaving X or Telegram. */
+    fun connectWallet(host: ComponentActivity) {
+        if (!started || practice || _swap.value.busy) return
+        host.lifecycleScope.launch {
+            _swap.update { it.copy(filling = true, walletNote = null) }
+            try {
+                val auth = seekerConnect.connect(host)
+                val address = auth.accounts.firstOrNull()?.address
+                if (address != null) {
+                    runCatching { app.settings.setWallet(address) }
+                    app.walletBags.prefetch(address)
+                }
+                _swap.update { it.copy(filling = false) }
+            } catch (e: CancellationException) {
+                _swap.update { it.copy(filling = false) }
+                throw e
+            } catch (e: Exception) {
+                logWalletFailure("Sheet connect", e)
+                _swap.update { it.copy(filling = false, walletNote = walletMessage(e, app.walletKind())) }
+            }
+        }
     }
 
     /** Step 1 of Seed Vault: fetch the order with the wallet as taker and show it for confirmation. */

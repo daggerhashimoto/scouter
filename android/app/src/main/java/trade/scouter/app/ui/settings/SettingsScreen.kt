@@ -64,6 +64,8 @@ fun SettingsScreen(
     actions: SetupActions,
     onOpenLab: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onClearSpotted: (() -> Unit)? = null,
+    onCheckAlertsNow: (() -> Unit)? = null,
 ) {
     GlassScreen(modifier) {
         ScreenHeader("Settings", null)
@@ -135,9 +137,10 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         GroupLabel("About Scouter")
         GlassPanel(padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
-            KeyValueRow("Version", BuildConfig.VERSION_NAME.removeSuffix("-scanner"))
+            val edition = if (BuildConfig.HAS_SCANNER) "Full scanner" else "Standard"
+            KeyValueRow("Version", "${BuildConfig.VERSION_NAME.removeSuffix("-scanner")} · $edition")
             GlassDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("API", Modifier.padding(end = 16.dp), style = AppType.Body, color = TextMuted)
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -159,6 +162,22 @@ fun SettingsScreen(
                 style = HudType.Label,
                 color = TextMuted,
             )
+            if (onClearSpotted != null || onCheckAlertsNow != null) {
+                GlassDivider()
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onCheckAlertsNow != null) {
+                        SmallGlassButton("Check alerts", onCheckAlertsNow)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    if (onClearSpotted != null) {
+                        var cleared by rememberSaveable { mutableStateOf(false) }
+                        SmallGlassButton(if (cleared) "Spotted cleared" else "Clear Spotted", {
+                            onClearSpotted()
+                            cleared = true
+                        })
+                    }
+                }
+            }
         }
         LegalLinks(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp))
         CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally))

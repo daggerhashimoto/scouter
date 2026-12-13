@@ -1,5 +1,7 @@
 package trade.scouter.app.sheet
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -15,10 +17,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +50,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -69,7 +79,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
 import java.util.Locale
+import kotlinx.coroutines.delay
 import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.HolderDistribution
+import trade.scouter.app.data.MintExtensions
+import trade.scouter.app.data.TopHolder
+import trade.scouter.app.data.TopPoolTxns
+import trade.scouter.app.data.TopTrader
 import trade.scouter.app.data.TokenHud
 import trade.scouter.app.data.Verdict
 import trade.scouter.app.scanner.Detected
@@ -107,6 +123,7 @@ import trade.scouter.app.ui.components.formatCompactUsd
 import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.hudPriceText
 import trade.scouter.app.ui.components.rememberReducedMotion
+import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.ui.components.spokenPrices
 import trade.scouter.app.ui.home.walletDisplayName
 import trade.scouter.app.ui.theme.Amber
@@ -132,6 +149,8 @@ class IntelActions(
     val onSearch: (String) -> Unit = {},
     val onBack: () -> Unit = {},
     val onPickRow: (Detected) -> Unit = {},
+    val onToggleAlert: () -> Unit = {},
+    val onOpenUrl: (String) -> Unit = {},
 )
 
 /** Callbacks from the swap form. Seed Vault ones need the host activity, so the activity supplies them. */
@@ -143,6 +162,7 @@ class SwapActions(
     val onSubmitCustom: () -> Unit = {},
     val onRequote: () -> Unit = {},
     val onPaperFill: () -> Unit = {},
+    val onConnectWallet: () -> Unit = {},
     val onSeedVault: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onCancelConfirm: () -> Unit = {},
@@ -175,6 +195,7 @@ fun TradeSheetContent(
     exit: ReceiptExit = ReceiptExit.DONE,
     initialDetails: Boolean = false,
     walletSkrDomain: String? = null,
+    watchingAlert: Boolean = false,
 ) {
     val reducedMotion = rememberReducedMotion()
     // The sheet is bottom-anchored: animating its height moves its top edge smoothly instead of jumping.
@@ -185,7 +206,7 @@ fun TradeSheetContent(
             Spacer(Modifier.height(10.dp))
             if (request.practice) PracticeLabel() else ScouterLogo(Modifier.height(19.dp))
         }
-        TradeSheetBody(request, intel, list, swap, walletAddress.takeUnless { request.practice }, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails)
+        TradeSheetBody(request, intel, list, swap, walletAddress.takeUnless { request.practice }, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, exit, initialDetails)
     }
 }
 
@@ -197,6 +218,7 @@ private fun TradeSheetBody(
     swap: SwapUiState,
     walletAddress: String?,
     walletSkrDomain: String?,
+    watchingAlert: Boolean,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -242,12 +264,14 @@ private fun TradeSheetBody(
                     // Not ready to trade: the same states the HUD shows, at sheet width.
                     SheetPhase.STATES -> Column(Modifier.padding(bottom = 16.dp)) { HudStates(request, intel, list, hudActions) }
                     SheetPhase.SKELETON -> TradeSkeleton(queryLabel(request.token))
-                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, exit, initialDetails, list.comparison != null) }
+                    SheetPhase.TRADE -> intel.hud?.let { Trade(request, intel, it, swap, walletAddress, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, exit, initialDetails, list.comparison != null) }
                 }
             }
         }
     }
-    if (!request.practice) swap.confirming?.let { ConfirmSwapDialog(it, intel, swapActions.onConfirm, swapActions.onCancelConfirm) }
+    if (!request.practice) swap.confirming?.let {
+        ConfirmSwapDialog(it, intel, swapActions.onConfirm, swapActions.onCancelConfirm, walletSkrDomain = walletSkrDomain)
+    }
 }
 
 @Composable
@@ -263,6 +287,7 @@ private fun ColumnScope.Trade(
     swap: SwapUiState,
     walletAddress: String?,
     walletSkrDomain: String?,
+    watchingAlert: Boolean,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -286,6 +311,10 @@ private fun ColumnScope.Trade(
     )
     Spacer(Modifier.height(10.dp))
     SubLine(hud)
+    bagLine(visibleBag(walletAddress, hud.mint, bag), symbol)?.let { line ->
+        Spacer(Modifier.height(6.dp))
+        BagRow(line)
+    }
     IdentityNote(intel, intelActions.onRetry, intelActions.onSearch, intelActions.onBack.takeIf { comparing })
     Spacer(Modifier.height(14.dp))
 
@@ -346,7 +375,7 @@ private fun ColumnScope.Trade(
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, intelActions, swapActions, bag, token, pay, badge, initialDetails)
+                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, token, pay, badge, initialDetails)
             }
         }
     }
@@ -361,6 +390,7 @@ private fun TradeForm(
     swap: SwapUiState,
     walletAddress: String?,
     walletSkrDomain: String?,
+    watchingAlert: Boolean,
     intelActions: IntelActions,
     swapActions: SwapActions,
     bag: WalletBag?,
@@ -430,7 +460,7 @@ private fun TradeForm(
     val currentBag = visibleBag(walletAddress, token.mint, bag)
     val shortfall = swapShortfall(walletAddress != null, currentBag, swap.side, token, pay, spendUnits, swap.usd, swap.quotePrices, intel.priceUsd)
     if (shortfall != null) {
-        ShortfallLine(shortfall, swapActions)
+        ShortfallLine(shortfall, swapActions, onClearCustom = { customOpen = false })
     } else if (swap.problem == null) {
         solFeeNote(currentBag, spendAsset(swap.side, token, pay), spendUnits)?.let { Note(it, Amber) }
     }
@@ -458,6 +488,14 @@ private fun TradeForm(
             enabled = ready,
             accent = VioletText,
         )
+    } else if (walletAddress == null) {
+        PrimaryCta(
+            text = if (swap.filling) "Connecting…" else if (walletKind == WalletKind.SEED_VAULT) "Connect Seed Vault" else "Connect wallet",
+            onClick = swapActions.onConnectWallet,
+            enabled = !swap.filling,
+            accent = IrisMint,
+            leading = { FingerprintGlyph(IrisMint, Modifier.size(22.dp).clearAndSetSemantics {}) },
+        )
     } else if (requiresHold(badge) && shortfall == null && !swap.filling) {
         // A real swap of a DANGER or COPYCAT token takes a deliberate hold, not a tap.
         HoldToConfirm(
@@ -465,7 +503,7 @@ private fun TradeForm(
             onConfirmed = swapActions.onSeedVault,
             enabled = canSign,
             accent = ctaAccent,
-            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp)) },
+            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp).clearAndSetSemantics {}) },
         )
     } else {
         PrimaryCta(
@@ -473,7 +511,7 @@ private fun TradeForm(
             onClick = swapActions.onSeedVault,
             enabled = canSign,
             accent = ctaAccent,
-            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp)) },
+            leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp).clearAndSetSemantics {}) },
         )
     }
     var details by rememberSaveable { mutableStateOf(initialDetails) }
@@ -484,28 +522,22 @@ private fun TradeForm(
         } else {
             QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
         }
-        if (!request.practice && walletAddress == null && !compactLayout()) {
-            Text("· no wallet connected", style = HudType.Caption, color = TextMuted, maxLines = 1)
-        }
         if (!request.practice) Spacer(Modifier.weight(1f))
         QuietAction("Details", { details = !details }, color = TextSecondary) {
             DisclosureGlyph(TextSecondary, up = details, modifier = Modifier.size(width = 10.dp, height = 8.dp))
         }
     }
-    if (!request.practice && walletAddress == null && compactLayout()) {
-        Text("No wallet connected", Modifier.padding(start = 12.dp), style = HudType.Label, color = TextSecondary)
-    }
     val reduced = rememberReducedMotion()
     AnimatedVisibility(details, enter = if (reduced) EnterTransition.None else expandVertically() + fadeIn(),
         exit = if (reduced) ExitTransition.None else shrinkVertically() + fadeOut()) {
-        Details(request, intel, hud, walletAddress, walletSkrDomain, intelActions, bag)
+        Details(request, intel, hud, walletAddress, walletSkrDomain, watchingAlert, intelActions, bag)
     }
     Spacer(Modifier.height(6.dp))
 }
 
 /** "Not enough SOL" with its one-tap fix: pay with the other asset, or spend the max. */
 @Composable
-private fun ShortfallLine(shortfall: Shortfall, actions: SwapActions) {
+private fun ShortfallLine(shortfall: Shortfall, actions: SwapActions, onClearCustom: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             Note(shortfallText(shortfall), Amber)
@@ -515,6 +547,7 @@ private fun ShortfallLine(shortfall: Shortfall, actions: SwapActions) {
             is ShortfallFix.UseMax -> QuietAction(
                 listOfNotNull("Use max", fix.usd?.let { "$" + it.toPlainString() }, fix.payWith?.asset?.symbol).joinToString(" "),
                 {
+                    onClearCustom()
                     fix.payWith?.let(actions.onQuoteAsset)
                     actions.onMax()
                 },
@@ -586,6 +619,11 @@ private fun SubLine(hud: TokenHud) {
     val change = hud.change.h24
     val price = if (hud.priceUsd == null) AnnotatedString("Price unavailable") else hudPriceText(hud.priceUsd)
     val compact = compactLayout()
+    val extras = listOfNotNull(
+        hud.change.m5?.takeIf { it.isFinite() }?.let { "5m" to it },
+        hud.change.h1?.takeIf { it.isFinite() }?.let { "1h" to it },
+        hud.change.h6?.takeIf { it.isFinite() }?.let { "6h" to it },
+    )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             BasicText(
@@ -606,6 +644,22 @@ private fun SubLine(hud: TokenHud) {
             )
         }
         if (!compact) MintDisclosure(hud.mint, Modifier.weight(0.92f))
+    }
+    if (extras.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            buildAnnotatedString {
+                extras.forEachIndexed { i, (label, pct) ->
+                    if (i > 0) withStyle(SpanStyle(color = TextFaint)) { append("  ·  ") }
+                    withStyle(SpanStyle(color = TextMuted)) { append("$label ") }
+                    withStyle(SpanStyle(color = changeColor(pct))) { append(signedPercent(pct)) }
+                }
+            },
+            style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+            color = TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
     if (compact) MintDisclosure(hud.mint)
 }
@@ -751,10 +805,28 @@ private fun ctaText(swap: SwapUiState, token: Asset, pay: QuoteAsset, wallet: Wa
     }
 }
 
-/** Collapsed by default: the Scouter check, safety, market, other matches, mint and fine print. */
+/** Collapsed by default: the Scouter check, safety, on-chain flow, holders, smart money, market, links and fine print. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, walletAddress: String?, walletSkrDomain: String?, actions: IntelActions, bag: WalletBag?) {
-    val clipboard = LocalClipboardManager.current
+private fun Details(
+    request: SheetRequest,
+    intel: IntelState,
+    hud: TokenHud,
+    walletAddress: String?,
+    walletSkrDomain: String?,
+    watchingAlert: Boolean,
+    actions: IntelActions,
+    bag: WalletBag?,
+) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    var copiedMint by remember(intel.mint) { mutableStateOf(false) }
+    LaunchedEffect(copiedMint) {
+        if (copiedMint) {
+            delay(2_000)
+            copiedMint = false
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp).glassInset(RoundedCornerShape(16.dp)).padding(14.dp)) {
         hud.scouterCheck?.let { check ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -767,7 +839,11 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
                     hud.stale || hud.poolUnavailable || intel.verificationFailed -> "Incomplete"
                     else -> "No flags"
                 }
-                Text(label, style = HudType.Badge, color = if (label == "Incomplete" || intel.isCopycat) Amber else verdictColor(check.verdict))
+                Text(
+                    label,
+                    style = HudType.Badge,
+                    color = if (label == "Incomplete" || label == "Possible copycat") Amber else verdictColor(check.verdict),
+                )
             }
             check.reasons.forEach { reason ->
                 Row(Modifier.padding(top = 6.dp)) {
@@ -776,21 +852,51 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
                     Text(reason, style = HudType.Label, color = TextSecondary)
                 }
             }
-            Text("Scouter's read of CoinGecko and Jupiter data. Do your own research.", Modifier.padding(top = 6.dp), style = HudType.Caption, color = TextFaint)
+            Text("Scouter's read of CoinGecko, Jupiter, and Solana mint data. Do your own research.", Modifier.padding(top = 6.dp), style = HudType.Caption, color = TextFaint)
             Spacer(Modifier.height(12.dp))
             GlassDivider()
             Spacer(Modifier.height(12.dp))
         }
-        bag?.token?.avgBuyPriceUsd?.takeIf { !bag.stale && it.isFinite() && it > 0 }?.let { entry ->
-            DetailLabel("Your average entry")
-            Text(hudPriceText(entry), style = HudType.ValueStrong, color = TextPrimary)
+        val avgEntry = bag?.token?.avgBuyPriceUsd?.takeIf { !bag.stale && it.isFinite() && it > 0 }
+        val realized = bag?.token?.realizedPnlUsd?.takeIf { !bag.stale && it.isFinite() && it != 0.0 }
+        if (avgEntry != null || realized != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                avgEntry?.let { entry ->
+                    Column(Modifier.weight(1f)) {
+                        DetailLabel("Your average entry")
+                        val entryText = hudPriceText(entry)
+                        Text(entryText, Modifier.spokenPrices(entryText), style = HudType.ValueStrong, color = TextPrimary)
+                    }
+                }
+                realized?.let { pnl ->
+                    Column(Modifier.weight(1f)) {
+                        DetailLabel("Realized P&L")
+                        Text(signedBagUsd(pnl), style = HudType.ValueStrong, color = changeColor(pnl))
+                    }
+                }
+            }
             Spacer(Modifier.height(12.dp))
         }
         DetailLabel("Safety")
         DetailGrid(safetyCells(hud))
+        hud.txns24h?.takeIf { it.buys + it.sells > 0 }?.let { txns ->
+            Spacer(Modifier.height(14.dp))
+            TxnsFlowBar(txns)
+        }
         holderBar(hud.topHolders)?.let { bar ->
             Spacer(Modifier.height(14.dp))
-            TopHoldersBar(bar)
+            TopHoldersBar(bar, trusted = hud.isTrusted)
+        }
+        hud.holders?.distribution?.let { dist ->
+            HolderDistributionRow(dist)
+        }
+        hud.topHolders?.take(5)?.takeIf { it.isNotEmpty() }?.let { holders ->
+            Spacer(Modifier.height(10.dp))
+            TopHoldersList(holders, actions.onOpenUrl)
+        }
+        hud.topTraders?.take(5)?.takeIf { it.isNotEmpty() }?.let { traders ->
+            Spacer(Modifier.height(14.dp))
+            TopTradersList(traders, actions.onOpenUrl)
         }
         Spacer(Modifier.height(12.dp))
         DetailLabel("Market")
@@ -805,6 +911,34 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
         hud.topPool?.let { pool ->
             Text(listOfNotNull(pool.name, pool.dex).joinToString(" · "), Modifier.padding(top = 8.dp), style = HudType.Caption, color = TextMuted)
         }
+        val canAlert = !request.practice && hud.priceUsd?.isFinite() == true && hud.priceUsd > 0.0
+        val cgUrl = hud.coingeckoCoinId?.takeIf { it.isNotBlank() }?.let { "https://www.coingecko.com/en/coins/$it" }
+        val gtUrl = hud.topPool?.address?.takeIf { it.isNotBlank() }?.let { "https://www.geckoterminal.com/solana/pools/$it" }
+        if (canAlert || cgUrl != null || gtUrl != null) {
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                if (canAlert) {
+                    QuietAction(
+                        if (watchingAlert) "Watching ±10%" else "Watch ±10%",
+                        {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            actions.onToggleAlert()
+                        },
+                        color = if (watchingAlert) IrisMint else Mint,
+                    )
+                }
+                if (cgUrl != null) {
+                    QuietAction("CoinGecko ↗", { actions.onOpenUrl(cgUrl) }, color = TextSecondary)
+                }
+                if (gtUrl != null) {
+                    QuietAction("GeckoTerminal ↗", { actions.onOpenUrl(gtUrl) }, color = TextSecondary)
+                }
+            }
+        }
         val resolve = intel.resolve
         if (resolve != null && (resolve.clonesFiltered > 0 || (resolve.candidates.size > 1 && request.token is Detected.Cashtag))) {
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -818,14 +952,23 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
             GlassDivider()
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(mint, Modifier.weight(1f), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextMuted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                QuietAction("Copy", { clipboard.setText(AnnotatedString(mint)) }, color = Mint)
+                QuietAction(
+                    if (copiedMint) "Copied" else "Copy",
+                    {
+                        context.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("Solana mint", mint))
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        copiedMint = true
+                    },
+                    color = Mint,
+                )
             }
         }
         Text(
             if (request.practice) {
                 "Sandbox uses a live quote. The simulation stays on this phone."
             } else if (walletAddress == null) {
-                "Paper fill records a simulated trade. Connect a wallet on Home to sign real swaps."
+                "Paper fill records a simulated trade. Connect a wallet to sign real swaps."
             } else {
                 "Paper fill records a simulated trade. ${LocalWalletKind.current.subject} swaps real funds from ${walletDisplayName(walletAddress, walletSkrDomain)}."
             },
@@ -836,16 +979,146 @@ private fun Details(request: SheetRequest, intel: IntelState, hud: TokenHud, wal
     }
 }
 
+/** 24h on-chain buy vs sell order flow from CoinGecko's top-pool transactions. */
+@Composable
+private fun TxnsFlowBar(txns: TopPoolTxns) {
+    val total = (txns.buys + txns.sells).coerceAtLeast(1)
+    val buyPct = txns.buys * 100.0 / total
+    val described = buildString {
+        append("24 hour flow: ${txns.buys} buys and ${txns.sells} sells.")
+        txns.uniqueTraders?.let { append(" $it unique traders.") }
+    }
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = described }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DetailLabel("24h flow", Modifier.weight(1f))
+            Text("${String.format(Locale.US, "%.0f%%", buyPct)} buys", style = HudType.Label, color = if (buyPct >= 50.0) Mint else Coral)
+        }
+        Spacer(Modifier.height(7.dp))
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (txns.buys > 0) Box(Modifier.weight(txns.buys.toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(Mint.copy(alpha = 0.85f)))
+            if (txns.sells > 0) Box(Modifier.weight(txns.sells.toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(Coral.copy(alpha = 0.85f)))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${String.format(Locale.US, "%,d", txns.buys)} buys · ${String.format(Locale.US, "%,d", txns.sells)} sells",
+                Modifier.weight(1f),
+                style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                color = TextSecondary,
+            )
+            txns.uniqueTraders?.let { traders ->
+                Text("${String.format(Locale.US, "%,d", traders)} traders", style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextMuted)
+            }
+        }
+    }
+}
+
+/** Compact CoinGecko holder-tier breakdown (`top_10`, `11_20`, `21_40`, `rest`). */
+@Composable
+private fun HolderDistributionRow(dist: HolderDistribution) {
+    val buckets = listOfNotNull(
+        dist.top10?.takeIf { it.isFinite() }?.let { "Top 10" to it },
+        dist.from11To20?.takeIf { it.isFinite() }?.let { "11–20" to it },
+        dist.from21To40?.takeIf { it.isFinite() }?.let { "21–40" to it },
+        dist.rest?.takeIf { it.isFinite() }?.let { "Rest" to it },
+    )
+    if (buckets.isEmpty()) return
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        buckets.forEach { (label, pct) ->
+            Column(Modifier.weight(1f)) {
+                Text(label, style = HudType.Caption, color = TextFaint)
+                Text(percent1(pct), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextSecondary)
+            }
+        }
+    }
+}
+
+/** Top 5 on-chain holders from CoinGecko Analyst, clickable to Solscan. */
+@Composable
+private fun TopHoldersList(holders: List<TopHolder>, onOpenUrl: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        holders.forEachIndexed { index, holder ->
+            val rank = holder.rank ?: (index + 1)
+            val name = holder.label?.trim()?.takeIf { it.isNotEmpty() } ?: holder.address.shortAddress()
+            val pct = holder.percentage?.takeIf { it.isFinite() }?.let(::percent1)
+            val usd = holder.valueUsd?.takeIf { it.isFinite() && it > 0 }?.let(::formatCompactUsd)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Open holder on Solscan") {
+                        onOpenUrl("https://solscan.io/account/${holder.address}")
+                    }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("#$rank", Modifier.width(24.dp), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextFaint)
+                Text(name, Modifier.weight(1f), style = HudType.Caption, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    listOfNotNull(pct, usd).joinToString(" · "),
+                    style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                    color = TextPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Top traders (Smart Money) from CoinGecko Analyst `/top_traders`, clickable to Solscan. */
+@Composable
+private fun TopTradersList(traders: List<TopTrader>, onOpenUrl: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        DetailLabel("Top traders · Smart money")
+        Spacer(Modifier.height(6.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            traders.forEach { trader ->
+                val name = trader.label?.trim()?.takeIf { it.isNotEmpty() } ?: trader.address.shortAddress()
+                val pnl = trader.realizedPnlUsd?.takeIf { it.isFinite() }
+                val trades = if (trader.buyCount != null || trader.sellCount != null) {
+                    "${compactCount(trader.buyCount ?: 0)}B / ${compactCount(trader.sellCount ?: 0)}S"
+                } else null
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Open trader on Solscan") {
+                            onOpenUrl("https://solscan.io/account/${trader.address}")
+                        }
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(name, Modifier.weight(1f), style = HudType.Caption, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    trades?.let {
+                        Spacer(Modifier.width(8.dp))
+                        Text(it, style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextMuted)
+                    }
+                    pnl?.let {
+                        Spacer(Modifier.width(10.dp))
+                        Text(signedBagUsd(it), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = changeColor(it))
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * The top ten holders as one bar, largest first, then the rest of the supply muted. Coloured by
  * concentration; "Largest holder 10.6%" (with the payload's label for it, if any) under it.
  */
 @Composable
-fun TopHoldersBar(bar: HolderBar) {
-    val color = when (bar.concentration) {
-        Concentration.LOW -> Mint
-        Concentration.MEDIUM -> Amber
-        Concentration.HIGH -> Crimson
+fun TopHoldersBar(bar: HolderBar, trusted: Boolean = false) {
+    val color = if (trusted) {
+        IrisMint
+    } else {
+        when (bar.concentration) {
+            Concentration.LOW -> Mint
+            Concentration.MEDIUM -> Amber
+            Concentration.HIGH -> Crimson
+        }
     }
     val described = buildString {
         if (bar.shares.size > 1) append("Top ${bar.shares.size} holders own ${percent1(bar.top)} of the supply. ")
@@ -864,9 +1137,9 @@ fun TopHoldersBar(bar: HolderBar) {
             bar.shares.forEachIndexed { i, share ->
                 // Largest boldest; each next holder a step fainter, so the ranking reads left to right.
                 val alpha = (0.95f - i * 0.065f).coerceAtLeast(0.3f)
-                Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(color.copy(alpha = alpha)))
+                Box(Modifier.weight(share.toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(color.copy(alpha = alpha)))
             }
-            if (bar.rest > 0.0) Box(Modifier.weight(bar.rest.toFloat()).fillMaxHeight().background(Color.White.copy(alpha = 0.07f)))
+            if (bar.rest > 0.0) Box(Modifier.weight(bar.rest.toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(Color.White.copy(alpha = 0.07f)))
         }
         Spacer(Modifier.height(7.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -887,6 +1160,13 @@ fun TopHoldersBar(bar: HolderBar) {
 }
 
 private fun percent1(value: Double): String = String.format(Locale.US, "%.1f%%", value)
+
+private fun compactCount(count: Int): String = when {
+    count >= 1_000_000 -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
+    count >= 10_000 -> String.format(Locale.US, "%.1fK", count / 1_000.0)
+    count >= 1_000 -> String.format(Locale.US, "%,d", count)
+    else -> count.toString()
+}
 
 @Composable
 private fun DetailLabel(text: String, modifier: Modifier = Modifier) {
@@ -921,8 +1201,46 @@ private fun safetyCells(hud: TokenHud): List<DetailCell> = buildList {
         when { hud.poolUnavailable -> TextMuted; pool == null -> Crimson; hours == null -> TextMuted; hours < 24 -> Amber; else -> Mint }))
     hud.holders?.top10Pct?.takeIf { it in 0.0..100.0 && hud.holders.count != 0L }?.let {
         val n = hud.holders.count?.takeIf { count -> count > 0 }?.coerceAtMost(10) ?: 10
-        add(DetailCell(if (n == 1L) "Largest holder" else "Top $n holders", trade.scouter.app.ui.components.formatPercent(it, signed = false), if (it > 50) Amber else Mint))
+        add(DetailCell(if (n == 1L) "Largest holder" else "Top $n holders", trade.scouter.app.ui.components.formatPercent(it, signed = false), if (it > 50 && !hud.isTrusted) Amber else Mint))
     }
+    hud.gtScore?.takeIf { it.isFinite() }?.let { score ->
+        add(
+            DetailCell(
+                "GT Score",
+                String.format(Locale.US, "%.0f / 100", score.coerceIn(0.0, 100.0)),
+                when { score >= 70.0 -> Mint; score >= 40.0 -> Amber; else -> Crimson },
+            ),
+        )
+    }
+    addAll(extensionCells(hud.extensions, hud.isToken2022 == true, hud.isTrusted))
+}
+
+private fun extensionCells(ext: MintExtensions?, isToken2022: Boolean, trusted: Boolean): List<DetailCell> {
+    if (!isToken2022 && ext == null) return emptyList()
+    if (ext == null) return listOf(DetailCell("Token standard", "Token-2022", TextSecondary))
+    val cells = mutableListOf<DetailCell>()
+    ext.transferFeeBps?.takeIf { it > 0 }?.let { bps ->
+        val pct = String.format(Locale.US, "%.2f%%", bps / 100.0)
+        val color = when {
+            trusted -> TextPrimary
+            bps >= 500 -> Crimson
+            else -> Amber
+        }
+        cells += DetailCell("Transfer fee", pct, color)
+    }
+    if (ext.permanentDelegate) {
+        cells += DetailCell("Permanent delegate", if (trusted) "Issuer" else "Active", if (trusted) TextPrimary else Crimson)
+    }
+    if (ext.transferHook) {
+        cells += DetailCell("Transfer hook", if (trusted) "Issuer" else "Active", if (trusted) TextPrimary else Amber)
+    }
+    if (ext.defaultFrozen) {
+        cells += DetailCell("Default frozen", if (trusted) "Issuer" else "Yes", if (trusted) TextPrimary else Crimson)
+    }
+    if (cells.isEmpty() && isToken2022) {
+        cells += DetailCell("Token standard", "Token-2022 (clean)", Mint)
+    }
+    return cells
 }
 
 /** Active authority is a red flag only on untrusted tokens; stablecoins and xStocks keep theirs. */

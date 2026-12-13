@@ -17,10 +17,12 @@ export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
 export const CANONICAL: readonly CanonicalToken[] = [
   { ticker: "sol", mint: SOL_MINT, symbol: "SOL", name: "Wrapped SOL", decimals: 9, tokenProgram: TOKEN_PROGRAM },
   { ticker: "usdc", mint: USDC_MINT, symbol: "USDC", name: "USD Coin", decimals: 6, tokenProgram: TOKEN_PROGRAM },
+  { ticker: "usdt", mint: USDT_MINT, symbol: "USDT", name: "Tether USD", decimals: 6, tokenProgram: TOKEN_PROGRAM },
   { ticker: "jup", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", symbol: "JUP", name: "Jupiter", decimals: 6, tokenProgram: TOKEN_PROGRAM },
   { ticker: "bonk", mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", symbol: "Bonk", name: "Bonk", decimals: 5, tokenProgram: TOKEN_PROGRAM },
   { ticker: "wif", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", symbol: "$WIF", name: "dogwifhat", decimals: 6, tokenProgram: TOKEN_PROGRAM },

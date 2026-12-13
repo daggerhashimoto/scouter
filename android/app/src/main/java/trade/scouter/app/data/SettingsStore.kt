@@ -1,6 +1,7 @@
 package trade.scouter.app.data
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -15,7 +16,10 @@ import kotlinx.coroutines.flow.retryWhen
 import trade.scouter.app.lab.LabLog
 import java.io.IOException
 
-private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+private val Context.settingsDataStore by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { preferencesOf(SCAN_ENABLED to false, READ_X_POSTS to false) },
+)
 private val SCAN_ENABLED = booleanPreferencesKey("scan_enabled")
 private val READ_X_POSTS = booleanPreferencesKey("read_x_posts")
 

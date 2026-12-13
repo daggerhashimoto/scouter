@@ -134,17 +134,87 @@ describe("GET /v1/token/:mint", () => {
     }
   });
 
-  it("analyst mode adds top holders from pro-api", async () => {
+  it("analyst mode adds top holders and top traders from pro-api", async () => {
     const calls = stubFetch((u) => {
       if (u.pathname.endsWith("/top_holders")) {
         return json({ data: { attributes: { holders: [{ rank: 1, address: "AHzD1qr4c1EUppf55kxLTXf5zPdRLE9RpRwYxwwQMpnU", label: null, amount: "1000", percentage: "12.5", value: "350000" }] } } });
+      }
+      if (u.pathname.endsWith("/top_traders")) {
+        return json({
+          data: {
+            attributes: {
+              traders: [
+                {
+                  address: "9PHm2cYU8DhwBrbRsqqAjhW9uXVrNR1RaLsvo9oGVeaq",
+                  label: "Smart Money",
+                  realized_pnl_usd: "42500.5",
+                  unrealized_pnl_usd: "1200",
+                  total_buy_usd: "100000",
+                  total_sell_usd: "142500.5",
+                  total_buy_count: 14,
+                  total_sell_count: 19,
+                },
+              ],
+            },
+          },
+        });
       }
       return undefined;
     }, defaultUpstream);
     const b: any = await (await call(`/v1/token/${TSLAX}`, {}, analystEnv())).json();
     expect(b.mode).toBe("analyst");
     expect(b.topHolders).toEqual([{ rank: 1, address: "AHzD1qr4c1EUppf55kxLTXf5zPdRLE9RpRwYxwwQMpnU", label: null, amount: 1000, percentage: 12.5, valueUsd: 350000 }]);
+    expect(b.topTraders).toEqual([
+      {
+        address: "9PHm2cYU8DhwBrbRsqqAjhW9uXVrNR1RaLsvo9oGVeaq",
+        label: "Smart Money",
+        realizedPnlUsd: 42500.5,
+        unrealizedPnlUsd: 1200,
+        totalBuyUsd: 100000,
+        totalSellUsd: 142500.5,
+        buyCount: 14,
+        sellCount: 19,
+      },
+    ]);
+    expect(b.txns24h).toEqual({ buys: 4374, sells: 4727, buyers: 475, sellers: 563, uniqueTraders: 714 });
     expect(calls.every((c) => c.url.host !== "api.geckoterminal.com")).toBe(true);
+  });
+
+  it("inspects Token-2022 extensions via Solana RPC when SOLANA_RPC_URL is configured", async () => {
+    const rpcEnv = makeEnv({ SOLANA_RPC_URL: "https://rpc.example.test" });
+    stubFetch((u) => {
+      if (u.host === "rpc.example.test") {
+        return json({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            value: {
+              owner: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+              data: {
+                parsed: {
+                  info: {
+                    extensions: [
+                      { extension: "permanentDelegate", state: { delegate: "Issuer1111111111111111111111111111111111111" } },
+                      { extension: "transferFeeConfig", state: { newerTransferFee: { transferFeeBasisPoints: 25 } } },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+      return undefined;
+    }, defaultUpstream);
+    const b: any = await (await call(`/v1/token/${TSLAX}`, {}, rpcEnv)).json();
+    expect(b.isToken2022).toBe(true);
+    expect(b.extensions).toEqual({
+      transferFeeBps: 25,
+      permanentDelegate: true,
+      transferHook: false,
+      defaultFrozen: false,
+    });
+    expect(b.scouterCheck.verdict).toBe("SAFE");
   });
 
   it("USDC (quote side of its pools): h24 change from token_price, others null", async () => {

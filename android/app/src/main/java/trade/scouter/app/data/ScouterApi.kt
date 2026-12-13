@@ -18,6 +18,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import okhttp3.RequestBody
 import okio.BufferedSink
@@ -55,6 +56,7 @@ fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
     install(ContentNegotiation) { json(ScouterJson) }
     install(HttpTimeout) {
         connectTimeoutMillis = 10_000
+        socketTimeoutMillis = 30_000
         requestTimeoutMillis = 30_000
     }
     defaultRequest { header(HttpHeaders.UserAgent, "Scouter-Android/${BuildConfig.VERSION_NAME}") }
@@ -71,7 +73,7 @@ class WorkerException(val status: Int, val code: String, message: String) : Exce
 class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
 
     /** Raw `/v1/health` body, for connectivity checks. */
-    suspend fun health(): String = client.get("$baseUrl/v1/health").bodyAsText()
+    suspend fun health(): String = call { client.get("$baseUrl/v1/health").bodyAsText() }
 
     /** Ranks candidates for a `$TICKER` (the `$` is optional and dropped here) or a mint. */
     suspend fun resolve(query: String): ResolveResponse = call {
@@ -84,6 +86,7 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
      */
     suspend fun resolveBatch(queries: List<String>): ResolveBatchResponse = call {
         require(queries.size in 1..MAX_RESOLVE_BATCH) { "1..$MAX_RESOLVE_BATCH queries" }
+        require(queries.none { ',' in it }) { "queries must not contain commas" }
         client.get("$baseUrl/v1/resolve/batch") { parameter("q", queries.joinToString(",") { it.removePrefix("$") }) }.body()
     }
 
@@ -98,7 +101,9 @@ class ScouterApi(private val client: HttpClient, private val baseUrl: String) {
 
     /** USD spot prices for 1–[MAX_PRICE_MINTS] mints. Split longer lists with [priceBatches]. */
     suspend fun prices(mints: Collection<String>): PricesResponse = call {
-        client.get("$baseUrl/v1/prices") { parameter("mints", mints.distinct().joinToString(",")) }.body()
+        val distinct = mints.distinct()
+        require(distinct.size in 1..MAX_PRICE_MINTS) { "1..$MAX_PRICE_MINTS mints" }
+        client.get("$baseUrl/v1/prices") { parameter("mints", distinct.joinToString(",")) }.body()
     }
 
     /**
@@ -162,7 +167,13 @@ fun priceBatches(mints: Collection<String>, size: Int = MAX_PRICE_MINTS): List<L
 
 private suspend fun ResponseException.toWorkerException(): WorkerException {
     val status = response.status.value
-    val text = runCatching { response.bodyAsText() }.getOrDefault("")
+    val text = try {
+        response.bodyAsText()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
+    }
     return parseWorkerError(status, text)
 }
 

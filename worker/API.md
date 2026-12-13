@@ -1,41 +1,44 @@
 # Scouter Worker API (v1)
 
-Production requests use `https://api.scouter.trade` (**analyst** mode).
+Production requests use `https://api.scouter.trade` (**analyst** mode, v0.5.8).
 The examples below are real responses captured on 2026-12-10 from the same code running under
 `wrangler dev` in **public** mode (GeckoTerminal + live Jupiter), trimmed where marked. In analyst
-mode `topHolders` is an array instead of null.
+mode `topHolders` and `topTraders` are arrays instead of null.
 
 All responses are JSON (`content-type: application/json`). Every response carries the header
 `x-scouter-mode: public|analyst`. Data routes also send `x-scouter-cache: MISS|HIT-MEM|HIT-EDGE|STALE`
 (informational only).
 
-**Caching and `stale`.** CoinGecko data is cached at the edge. In public mode: prices 20 s, token 60 s,
-candles 120 s, token info 300 s. In analyst mode: prices 5 s, token 30 s, candles 60 s, info 120 s.
-If the upstream fails, for example with a GeckoTerminal 429, the Worker serves the last good copy
-for up to 15 more minutes and sets `"stale": true` in the body (`/v1/token`, `/v1/prices`, `/v1/wallet`). Show a
-small "delayed" hint when `stale` is true.
+**Caching, singleflight, and `stale`.** CoinGecko data is cached in memory (LRU) and at the edge,
+with synchronous in-flight request coalescing (singleflight) so concurrent cache misses share one
+upstream request. In public mode: prices 20 s, token 60 s, candles 120 s, token info 300 s. In
+analyst mode: prices 5 s, token 30 s, candles 60 s, info 120 s, top traders 120 s. Token-2022 mint
+extensions are cached for 300 s. If the upstream fails, for example with a GeckoTerminal 429, the
+Worker serves the last good copy for up to 15 more minutes and sets `"stale": true` in the body
+(`/v1/token`, `/v1/prices`, `/v1/wallet`). Show a small "delayed" hint when `stale` is true.
 
 ## CoinGecko endpoint map
 
-In Analyst mode, the [market client](src/services.ts) and [wallet client](src/wallet.ts) use these
-routes under `/onchain`. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
+In Analyst mode, the [market client](src/services.ts) and [wallet client](src/wallet.ts) use **9**
+CoinGecko API endpoints under `/onchain`. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 | Route | Used for |
 | --- | --- |
-| `/networks/solana/tokens/{mint}?include=top_pools` | Token metadata and top pool selection |
-| `/networks/solana/tokens/{mint}/info` | Mint and freeze authorities, holder concentration and GT score |
+| `/networks/solana/tokens/{mint}?include=top_pools` | Token metadata, 24h pool flow (`txns24h`) and top pool selection |
+| `/networks/solana/tokens/{mint}/info` | Mint and freeze authorities, holder concentration, distribution tiers and GT score |
 | `/networks/solana/pools/{pool}` | Pool data, including the SOL/USDC reference pool |
 | `/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Candles, sparklines and daily data for weekly and monthly charts |
-| `/simple/networks/solana/token_price/{mints}` | Batch prices and Jupiter quote comparisons |
-| `/networks/solana/tokens/{mint}/top_holders` | Individual holders’ shares of supply |
-| `/wallets/{addr}/balances` | Solana wallet balances |
-| `/wallets/{addr}/pnl` | Average buy price and realized profit or loss |
+| `/simple/networks/solana/token_price/{mints}` | Batch prices, Spotted P&L, background price alerts and Jupiter quote comparisons |
+| `/networks/solana/tokens/{mint}/top_holders` | Individual holders’ shares of supply (top 10 concentration bar + top 5 list) |
+| `/networks/solana/tokens/{mint}/top_traders` | Smart money top traders (realized P&L and buy/sell counts) |
+| `/wallets/{addr}/balances` | Solana wallet holdings and total portfolio summary |
+| `/wallets/{addr}/pnl` | Average buy price, unrealized P&L and realized profit or loss |
 
 ## Conventions
 
 - **Modes.** `mode` is `"public"` until a CoinGecko Analyst key is set as a Worker secret, then
   `"analyst"`. The switch happens at runtime and needs no app change. Analyst-only sections
-  (`topHolders`) are `null` in public mode; `/v1/wallet` answers `available: false`.
+  (`topHolders`, `topTraders`) are `null` in public mode; `/v1/wallet` answers `available: false`.
 - **Attribution.** Any body that contains CoinGecko data has `"attribution": "Data by CoinGecko API"`.
   Link [Powered by CoinGecko API](https://www.coingecko.com/en/api) wherever the UI shows those values.
   Candidate liquidity on the resolve routes comes from Jupiter.
@@ -108,7 +111,7 @@ Response:
 type Candidate = {
   mint: Mint, symbol: string, name: string, icon: string | null, decimals: number | null,
   isVerified: boolean,          // Jupiter isVerified === true
-  isCanonical: boolean,         // on Scouter's built-in list (SOL, USDC, JUP, BONK, WIF, NVDAx, TSLAx, AAPLx, SPYx, MSTRx, COINx)
+  isCanonical: boolean,         // on Scouter's built-in list (SOL, USDC, USDT, JUP, BONK, WIF, NVDAx, TSLAx, AAPLx, SPYx, MSTRx, COINx)
   isToken2022: boolean,
   liquidityUsd: number | null, priceUsd: number | null,   // from Jupiter
   scouterCheck: "VERIFIED" | "UNVERIFIED" | "COPYCAT"
@@ -324,6 +327,17 @@ The HUD payload for one token.
   gtScore: number | null,                // GeckoTerminal score 0–100
   mintAuthority: boolean | null,         // true = authority still active, false = revoked, null = unknown
   freezeAuthority: boolean | null,
+  isToken2022: boolean | null,           // true when mint uses Solana Token-2022 program (from Jupiter metadata)
+  extensions: {                          // Solana RPC getAccountInfo(jsonParsed) for Token-2022 mints only, else null
+    transferFeeBps: number | null,
+    permanentDelegate: boolean,
+    transferHook: boolean,
+    defaultFrozen: boolean
+  } | null,
+  txns24h: {                             // top-pool 24h order flow (set when token is pool's base token)
+    buys: number, sells: number,
+    buyers: number | null, sellers: number | null, uniqueTraders: number | null
+  } | null,
   holders: { count: number|null, top10Pct: number|null,
              distribution: { top_10?: number, "11_20"?: number, "21_40"?: number, rest?: number } | null },
   topPool: { address: string, dex: string|null, name: string|null, createdAt: string|null } | null,
@@ -333,6 +347,8 @@ The HUD payload for one token.
   candles: [t, o, h, l, c, v][],         // ascending by t (unix seconds), USD, from the top pool; [] if unavailable
   topHolders: { rank: number|null, address: string, label: string|null, amount: number|null,
                 percentage: number|null, valueUsd: number|null }[] | null,   // analyst mode only, else null
+  topTraders: { address: string, label: string|null, realizedPnlUsd: number|null, unrealizedPnlUsd: number|null,
+                totalBuyUsd: number|null, totalSellUsd: number|null, buyCount: number|null, sellCount: number|null }[] | null, // analyst mode only, else null
   isCanonical: boolean, isVerified: boolean | null,   // null = Jupiter unavailable
   scouterCheck: { verdict: "SAFE"|"CAUTION"|"DANGER", reasons: string[], label: "Scouter check" },
   stale: boolean,                        // true = some CoinGecko part is a cached copy served after an upstream error
@@ -361,14 +377,18 @@ Notes:
 - There is no honeypot field on Solana; none is exposed.
 - `scouterCheck` rules (first level that matches wins; `reasons` lists every triggered rule, DANGER
   first, then informational notes):
-  - **Trusted** = canonical or Jupiter-verified. Mint and freeze authority count **only against
-    untrusted** tokens (USDC and xStocks keep them legitimately).
-  - **DANGER**: untrusted with mint authority active; untrusted with freeze authority active; top pool
-    liquidity < $10k; no pool at all.
-  - **CAUTION** applies to any token with unavailable pool data, a GT score below 40, top pool liquidity below $100k
-    or a top pool younger than 24 hours, unless a **DANGER** rule takes precedence.
-  - For **untrusted** tokens, a failed token info lookup or a top ten holder share above 50%
-    also triggers **CAUTION**. For trusted tokens, high concentration is informational.
+  - **Trusted** = canonical or Jupiter-verified. Mint/freeze authority and Token-2022 issuer extensions
+    count **only against untrusted** tokens (USDC and xStocks keep them legitimately).
+  - **DANGER**: untrusted with mint authority active; untrusted with freeze authority active; untrusted
+    Token-2022 mint with `permanentDelegate`, `defaultFrozen`, or `transferFeeBps >= 500` (≥5%); top
+    pool liquidity < $10k; no pool at all.
+  - **CAUTION** applies to any token with unavailable pool data, a GT score below 40, top pool liquidity
+    below $100k, or a top pool younger than 24 hours, unless a **DANGER** rule takes precedence.
+  - For **untrusted** tokens (`isVerified === false && !isCanonical`), Scouter never returns `SAFE`
+    (minimum `CAUTION`); a failed token info lookup, a top ten holder share above 50%, a Token-2022
+    transfer fee below 5% or transfer hook, or extreme one-sided 24h flow (`buys >= 20 && sells === 0`,
+    or `sells >= 20 && sells > buys * 4`) also triggers **CAUTION**. For trusted tokens, issuer
+    authorities, Token-2022 issuer extensions, and high concentration appear as informational notes.
     See the [tests for trusted and unverified tokens](test/scouterCheck.test.ts).
   - **SAFE** applies when no warning rule matches. Scouter skips individual metrics with null values.
 

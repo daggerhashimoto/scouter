@@ -95,15 +95,16 @@ Android may restrict Accessibility for apps installed from a browser or file man
 
 | Path | What |
 |---|---|
-| `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity "Scouter"), the Ktor client, `ScouterApi`, settings, the detections flow, the overlay controller |
-| `MainActivity`, `ui/` | The Home, Spotted, Sandbox and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
-| `sheet/` | `SheetActivity`: one activity with two modes, the compact **HUD** card (`Hud.kt`) and the full **trade sheet** (`TradeSheet.kt`), morphed by `SheetHost`. It has its own `taskAffinity`, is the share target, and runs the clipboard scout |
-| `scanner/` | `TokenExtractor`, `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`) |
-| `overlay/` | `PillService` (host), `OverlayController`, `PillState` (label and tap timing) and the draggable edge pill |
-| `ui/home/` | Home, plus the setup card and `SetupViewModel` shared with Settings (grants, pill toggle) |
-| `data/` | Worker client and its models, plus DataStore settings |
-| `data/SpottedStore`, `ui/spotted/` | The Spotted log: `spotted.json` (last 200, one entry per mint) written when the sheet loads a token, and the tab listing it with "% since spotted" from `/v1/prices` |
-| `swap/` | Conversion between UI amounts and base units |
+| `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity `Scouter` / `https://scouter.trade`), the Ktor client, `ScouterApi`, settings, detections flow, overlay controller, `PriceAlertStore` |
+| `MainActivity`, `ui/` | The Home (with live CoinGecko wallet portfolio), Spotted (with ±10% alerts and removal), Sandbox and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
+| `sheet/` | `SheetActivity` (non-exported): compact **HUD** card (`Hud.kt`) and full **trade sheet** (`TradeSheet.kt`) with interactive scrubbable OHLCV chart, Token-2022 security, 24h order flow, Top 5 Holders, and Top Traders (Smart Money). `ShareActivity` (exported) receives `ACTION_SEND` text shares |
+| `scanner/` | `TokenExtractor` (cashtags, Solana mints, Telegram bot deep links), `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`, covers X, X Lite, Telegram, Telegram X/Beta/Web, Forkgram, Nekogram, Nicegram, iMe) |
+| `overlay/` | `PillService` (host), `OverlayController`, `PillState`, draggable edge pill with gesture exclusion, and `ScouterTileService` (Quick Settings tile) |
+| `alerts/` | `PriceAlertStore` and `PriceAlertJobService` (`JobScheduler` periodic 15-min CoinGecko `/v1/prices` watcher with one-tap trade notifications) |
+| `ui/home/` | Home (Seeker Genesis Token badge, `.skr` domain, live CoinGecko portfolio summary), plus the setup card and `SetupViewModel` shared with Settings |
+| `data/` | Worker client and its models, corruption-safe DataStore settings, and `fsync`-backed atomic JSON stores |
+| `data/SpottedStore`, `ui/spotted/` | The Spotted log: `spotted.json` (last 200, one entry per mint) written when the sheet loads a token, with "% since spotted" from `/v1/prices`, per-token ±10% alerts, and remove/clear controls |
+| `swap/` | Base-unit math, `TxInspector` (pre-signing Solana legacy/v0 wire transaction verification), `SeedVaultExecutor`, and `PaperExecutor` |
 | `wallet/` | `walletMessage()`: maps a Seeker Connect failure to a user message, with a `cancelled` flag |
 | `src/debug/` | The Lab, `DefaultAffinitySheetActivity` and `DesignBackdropActivity`. None is in release builds |
 
@@ -118,7 +119,7 @@ Android may restrict Accessibility for apps installed from a browser or file man
 - **HUD:** the pill and Android sharing open a picker or token card. A same-symbol mismatch shows both mints where the verified counterpart is unambiguous. The user explicitly selects the mint to inspect. The trade sheet asks for confirmation before wallet approval.
 - **Sandbox:** **Try the pill** opens a sample conversation using the same extraction, identity and market paths. **Practice swap** only requests a public quote. The Sandbox flag follows the request and ticket through navigation and reopening a Sandbox entry from Spotted. The wallet executor rejects these tickets before requesting an order or signature.
 
-Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged`, because Android only lets the focused app read it. Clips marked sensitive are skipped. The text goes to `clipboardTokens` (every mint and `$TICKER` in it, up to 8) and is then dropped; it is never logged. Only a pill tap arms the read, so another app can't use the exported sheet to trigger one. If nothing is found, the sheet shows a search box.
+Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged` (posted to the decor view for Android 10–12 focus reliability), because Android only lets the focused app read it. Clips marked sensitive or non-text clips are skipped. The text goes to `clipboardTokens` (every mint and `$TICKER` in it, up to 8) and is then dropped; it is never logged. `SheetActivity` is `exported="false"` (Android share intents enter through `ShareActivity`), and only a pill tap arms the clipboard read, so another app can never trigger one. If nothing is found, the sheet shows a search box.
 
 The accessibility service checks Telegram and X only while the screen is on, the pill is running and token detection is enabled. Stopping the pill clears current matches, cancels automatic lookups and discards pending recognition results. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
 

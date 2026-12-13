@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -30,7 +31,21 @@ class PillService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // startForeground first on every path: a startForegroundService() that never reaches it crashes.
+        val app = scouterApp
+        if (intent?.action == ACTION_STOP) {
+            app.overlay.stop()
+            LabLog.log("PillService: stopped from the notification")
+            // Persist before stopping so Android's cached-app freezer cannot drop the DataStore write.
+            app.scope.launch {
+                try {
+                    app.settings.setPillEnabled(false)
+                } finally {
+                    stopSelf(startId)
+                }
+            }
+            return START_NOT_STICKY
+        }
+        // startForeground first on every start path: a startForegroundService() that never reaches it crashes.
         val foreground = try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), FOREGROUND_TYPE)
             true
@@ -38,16 +53,13 @@ class PillService : Service() {
             LabLog.error("PillService startForeground", e)
             false
         }
-        val app = scouterApp
-        if (intent?.action == ACTION_STOP) {
-            app.overlay.stop()
-            app.scope.launch { app.settings.setPillEnabled(false) }
-            LabLog.log("PillService: stopped from the notification")
-            stopSelf()
-            return START_NOT_STICKY
-        }
         if (!foreground || !app.overlay.start(this)) stopSelf()
         return START_NOT_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        scouterApp.overlay.onDisplayChanged()
     }
 
     override fun onDestroy() {
@@ -65,7 +77,9 @@ class PillService : Service() {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(

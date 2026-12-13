@@ -1,6 +1,6 @@
 import { cached, freshOnly, type CacheCtx, type CacheStatus } from "./cache";
 import { DAILY_PAGE_LIMIT, mergePages } from "./candles";
-import { canonicalByMint } from "./canonical";
+import { canonicalByMint, TOKEN_2022_PROGRAM } from "./canonical";
 import { modeOf, type Env } from "./env";
 import { parseCandles } from "./hud";
 import type { JupToken } from "./resolve";
@@ -22,6 +22,7 @@ export const TTL = {
   /** Daily OHLCV pages before today's: closed days don't change. */
   ohlcvHistory: 12 * 3600,
   topHolders: 120,
+  topTraders: 120,
   jupSearch: 120,
   tokenMeta: 6 * 3600,
 } as const;
@@ -160,6 +161,13 @@ export function getTopHolders(ctx: CacheCtx, route: string, mint: string) {
   );
 }
 
+/** Analyst-only. Top traders (realized P&L / volume). Caller must check mode first. */
+export function getTopTraders(ctx: CacheCtx, route: string, mint: string) {
+  return cached(ctx, `analyst:top_traders:${mint}`, TTL.topTraders, () =>
+    cgGet(ctx.env, route, `/networks/solana/tokens/${mint}/top_traders`, { traders: "5" }),
+  );
+}
+
 function searchKey(query: string) {
   return "jup:search:" + (query.length >= 32 ? `mint:${query}` : `ticker:${query.toLowerCase()}`);
 }
@@ -184,6 +192,7 @@ export function jupSearch(ctx: CacheCtx, route: string, query: string) {
 export interface TokenMeta {
   decimals: number | null;
   isVerified: boolean | null; // null = unknown (Jupiter unavailable)
+  isToken2022: boolean | null;
   symbol: string | null;
 }
 
@@ -193,9 +202,16 @@ export interface TokenMeta {
  */
 export async function getTokenMeta(ctx: CacheCtx, route: string, mint: string): Promise<TokenMeta> {
   const canon = canonicalByMint(mint);
-  if (canon) return { decimals: canon.decimals, isVerified: true, symbol: canon.symbol };
+  if (canon) {
+    return {
+      decimals: canon.decimals,
+      isVerified: true,
+      isToken2022: canon.tokenProgram === TOKEN_2022_PROGRAM,
+      symbol: canon.symbol,
+    };
+  }
   try {
-    const { value, status } = await cached(ctx, `jup:meta:${mint}`, TTL.tokenMeta, async () => {
+    const { value, status } = await cached(ctx, `jup:meta:v2:${mint}`, TTL.tokenMeta, async () => {
       const { value: list, status: source } = await jupSearch(ctx, route, mint);
       if (source === "STALE") throw new UpstreamError("jupiter", 502);
       const t = list.find((x) => x.id === mint);
@@ -204,12 +220,13 @@ export async function getTokenMeta(ctx: CacheCtx, route: string, mint: string): 
       return {
         decimals: t.decimals ?? null,
         isVerified: t.isVerified === true,
+        isToken2022: typeof t.tokenProgram === "string" ? t.tokenProgram === TOKEN_2022_PROGRAM : null,
         symbol: t.symbol ?? null,
       } satisfies TokenMeta;
     }, (meta) => meta !== null);
-    if (status === "STALE") return { decimals: null, isVerified: null, symbol: null };
-    return value ?? { decimals: null, isVerified: false, symbol: null };
+    if (status === "STALE") return { decimals: null, isVerified: null, isToken2022: null, symbol: null };
+    return value ?? { decimals: null, isVerified: false, isToken2022: null, symbol: null };
   } catch {
-    return { decimals: null, isVerified: null, symbol: null };
+    return { decimals: null, isVerified: null, isToken2022: null, symbol: null };
   }
 }

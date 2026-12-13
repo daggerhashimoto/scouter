@@ -23,15 +23,24 @@ export const MAJOR_QUOTES = new Set([
   "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
 ]);
 
+export interface TopPoolTxns {
+  buys: number;
+  sells: number;
+  buyers: number | null;
+  sellers: number | null;
+  uniqueTraders: number | null;
+}
+
 export interface TopPool {
   address: string;
   dex: string | null;
   name: string | null;
   createdAt: string | null;
   reserveUsd: number | null;
-  /** true when the token is the pool's base token (then pool price changes apply to it) */
+  /** true when the token is the pool's base token (then pool price changes & txns apply to it) */
   tokenIsBase: boolean;
   priceChange: { m5: number | null; h1: number | null; h6: number | null; h24: number | null };
+  txns24h: TopPoolTxns | null;
 }
 
 /** Strip the "solana_" prefix GT puts on relationship ids. */
@@ -85,6 +94,19 @@ export function poolFromResource(p: any, mint: string): TopPool | null {
   const a = p.attributes ?? {};
   const tokenIsBase = idOf(p.relationships?.base_token) === mint;
   const pc = a.price_change_percentage ?? {};
+  const t24 = a.transactions?.h24;
+  const buys = toNum(t24?.buys);
+  const sells = toNum(t24?.sells);
+  const txns24h: TopPoolTxns | null =
+    tokenIsBase && buys !== null && sells !== null && buys >= 0 && sells >= 0
+      ? {
+          buys: Math.round(buys),
+          sells: Math.round(sells),
+          buyers: toNum(t24?.buyers),
+          sellers: toNum(t24?.sellers),
+          uniqueTraders: toNum(t24?.unique_traders),
+        }
+      : null;
   return {
     address: typeof a.address === "string" ? a.address : String(p.id ?? "").replace(/^solana_/, ""),
     dex: idOf(p.relationships?.dex),
@@ -98,6 +120,7 @@ export function poolFromResource(p: any, mint: string): TopPool | null {
       h6: toNum(pc.h6),
       h24: toNum(pc.h24),
     },
+    txns24h,
   };
 }
 
@@ -179,6 +202,43 @@ export function parseTopHolders(raw: unknown): TopHolder[] | null {
       percentage: toNum(h.percentage),
       valueUsd: toNum(h.value ?? h.value_usd),
     }));
+}
+
+export interface TopTrader {
+  address: string;
+  label: string | null;
+  realizedPnlUsd: number | null;
+  unrealizedPnlUsd: number | null;
+  totalBuyUsd: number | null;
+  totalSellUsd: number | null;
+  buyCount: number | null;
+  sellCount: number | null;
+}
+
+/** Analyst-only top_traders: up to 5 top realized-P&L wallets for this token. */
+export function parseTopTraders(raw: unknown): TopTrader[] | null {
+  const arr = (raw as any)?.data?.attributes?.traders;
+  if (!Array.isArray(arr)) return null;
+  return arr
+    .filter((t: any) => t && typeof t.address === "string")
+    .slice(0, 5)
+    .map((t: any) => {
+      const labelRaw = typeof t.label === "string" && t.label.trim() !== ""
+        ? t.label.trim()
+        : typeof t.name === "string" && t.name.trim() !== ""
+          ? t.name.trim()
+          : null;
+      return {
+        address: t.address,
+        label: labelRaw,
+        realizedPnlUsd: toNum(t.realized_pnl_usd),
+        unrealizedPnlUsd: toNum(t.unrealized_pnl_usd),
+        totalBuyUsd: toNum(t.total_buy_usd),
+        totalSellUsd: toNum(t.total_sell_usd),
+        buyCount: toNum(t.total_buy_count),
+        sellCount: toNum(t.total_sell_count),
+      };
+    });
 }
 
 export function hoursSince(iso: string | null, now = Date.now()): number | null {

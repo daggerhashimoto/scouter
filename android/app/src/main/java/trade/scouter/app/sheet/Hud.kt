@@ -167,7 +167,7 @@ fun HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, ac
                     if (list.nested) BackButton(actions.onBack)
                     CompareTokens(list.comparison, request, list, actions)
                 } else TokenList(request, list, actions)
-                HudPhase.NOTHING -> NothingToScout(request.source == SheetRequest.SOURCE_CLIPBOARD, actions.onSearch)
+                HudPhase.NOTHING -> NothingToScout(request.source, actions.onSearch)
                 HudPhase.LOADING -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
                 HudPhase.PICKING -> intel.resolve?.let { CandidatePicker(it, request.tokens.size > 1, actions) }
                 HudPhase.ERROR -> HudError(queryLabel(request.token), intel.error.orEmpty(), request.tokens.size > 1, actions)
@@ -196,7 +196,17 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     val compact = compactLayout()
     if (hud.priceUsd == null || hud.topPool == null || hud.stale) {
         Text(poolLabel(hud), style = HudType.BodyStrong, color = TextPrimary)
-        Text(hud.priceUsd?.let { hudPriceText(it).text } ?: "Price unavailable", style = HudType.Body, color = TextSecondary)
+        val fallbackPrice = hud.priceUsd?.let(::hudPriceText)
+        if (fallbackPrice != null) {
+            BasicText(
+                fallbackPrice,
+                Modifier.spokenPrices(fallbackPrice),
+                style = HudType.Body.copy(color = TextSecondary),
+                maxLines = 1,
+            )
+        } else {
+            Text("Price unavailable", style = HudType.Body, color = TextSecondary)
+        }
         QuietAction("Retry market data", actions.onRetry, color = Mint)
     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -252,7 +262,7 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
  * when it wraps, sits right-aligned under the holding.
  */
 @Composable
-private fun BagRow(line: BagLine) {
+internal fun BagRow(line: BagLine) {
     Layout(
         content = {
             Text("Your bag", style = HudType.Label, color = TextMuted, maxLines = 1, softWrap = false)
@@ -432,13 +442,27 @@ private fun HudError(title: String, message: String, showBack: Boolean, actions:
     GlassChip("Retry", selected = false, onClick = actions.onRetry)
 }
 
-/** Empty clipboard (or a share with nothing in it): say how it works, and offer a search. */
+/** Empty clipboard, search or share with nothing in it: explain why, and offer a search. */
 @Composable
-private fun NothingToScout(clipboard: Boolean, onSearch: (String) -> Unit) {
-    Text(if (clipboard) "Nothing to scout" else "No token found", style = HudType.Symbol, color = TextPrimary)
+private fun NothingToScout(source: String, onSearch: (String) -> Unit) {
+    val isClipboard = source == SheetRequest.SOURCE_CLIPBOARD
+    val isSearch = source == SheetRequest.SOURCE_SEARCH
+    Text(
+        when {
+            isClipboard -> "Nothing to scout"
+            isSearch -> "Not a valid ticker or address"
+            else -> "No token found"
+        },
+        style = HudType.Symbol,
+        color = TextPrimary,
+    )
     Spacer(Modifier.height(6.dp))
     Text(
-        if (clipboard) "Copy a contract address or \$TICKER, then tap the handle." else "A post link doesn’t include its text. Share selected text to Scouter or paste a \$TICKER or token address here.",
+        when {
+            isClipboard -> "Copy a contract address or \$TICKER, then tap the handle."
+            isSearch -> "Enter a Solana mint address (32–44 base58 characters) or a ticker like \$BONK or \$TSLAx."
+            else -> "A post link doesn’t include its text. Share selected text to Scouter or paste a \$TICKER or token address here."
+        },
         style = HudType.Body,
         color = TextMuted,
     )
@@ -449,25 +473,50 @@ private fun NothingToScout(clipboard: Boolean, onSearch: (String) -> Unit) {
 @Composable
 fun SearchField(onSearch: (String) -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
-    val submit = { if (input.isNotBlank()) onSearch(input) }
-    Row(
-        Modifier.fillMaxWidth().glassInset(CircleShape).padding(start = 16.dp, end = 5.dp).height(46.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (input.isEmpty()) Text("\$TICKER or contract address", style = HudType.Body, color = TextMuted)
-            BasicTextField(
-                value = input,
-                onValueChange = { input = it.take(64) },
-                singleLine = true,
-                textStyle = HudType.Body.copy(color = TextPrimary),
-                cursorBrush = SolidColor(Mint),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit() }),
-                modifier = Modifier.fillMaxWidth(),
+    var invalid by remember { mutableStateOf(false) }
+    val submit = {
+        val trimmed = input.trim()
+        if (trimmed.isNotEmpty()) {
+            val valid = trade.scouter.app.scanner.TokenExtractor.extract(searchQuery(trimmed)).isNotEmpty()
+            if (valid) {
+                invalid = false
+                onSearch(trimmed)
+            } else {
+                invalid = true
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().glassInset(CircleShape).padding(start = 16.dp, end = 5.dp).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                if (input.isEmpty()) Text("\$TICKER or contract address", style = HudType.Body, color = TextMuted)
+                BasicTextField(
+                    value = input,
+                    onValueChange = {
+                        input = it.take(64)
+                        invalid = false
+                    },
+                    singleLine = true,
+                    textStyle = HudType.Body.copy(color = TextPrimary),
+                    cursorBrush = SolidColor(Mint),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Token ticker or contract address" },
+                )
+            }
+            GlassChip("Scout", selected = input.isNotBlank(), onClick = submit, modifier = Modifier.heightIn(min = 38.dp))
+        }
+        if (invalid) {
+            Text(
+                "Enter a 2–12 character ticker or a valid Solana mint address.",
+                Modifier.padding(top = 6.dp, start = 4.dp),
+                style = HudType.Caption,
+                color = Amber,
             )
         }
-        GlassChip("Scout", selected = input.isNotBlank(), onClick = submit, modifier = Modifier.height(36.dp))
     }
 }
 

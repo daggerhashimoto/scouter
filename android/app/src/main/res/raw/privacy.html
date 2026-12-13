@@ -1,19 +1,19 @@
-<time datetime="2026-12-13">Updated December 13, 2026</time>
+<time datetime="2026-12-14">Updated December 14, 2026</time>
 <p>Scouter finds tokens on your phone. It sends matched tickers and Solana addresses to its server for lookup. A match can include a wallet address. Screen captures and surrounding post or chat text stay on your phone.</p>
 
 <h2>When you use the scanner</h2>
-<p>The full scanner uses Android Accessibility to check text and descriptions that Android marks as visible in X and Telegram. It skips fields marked editable or password. It checks which app is in front and which keyboard is the default so it knows when to clear matches.</p>
+<p>The full scanner uses Android Accessibility to check text and descriptions that Android marks as visible in X (including X Lite) and Telegram (including Telegram Web, Telegram X, Telegram Beta, Forkgram, Nekogram, Nicegram, and iMe). It skips fields marked editable or password. It checks which app is in front and which keyboard is the default so it knows when to clear matches.</p>
 <p>In version 0.5.6 and later, automatic scanning requires both <strong>Floating pill</strong> and <strong>Token detection</strong>. Turning either off stops matching, X window captures and automatic lookups. In older versions, local matching can continue with the pill off. Turn off Token detection to stop it.</p>
 <p>While scanning, Scouter automatically looks up matched tickers and Solana addresses so the pill can flag a possible copycat before you tap. Quick install omits the accessibility service. With either build you can search, share text or tap the pill to check your clipboard.</p>
 <p>On Android 14 and later, turning on detection also enables <strong>Read open X posts</strong> by default. When X hides a post’s text, Scouter can take a temporary image of the X window. Other parts of X may be visible in that image. Scouter crops the post for on-device recognition and discards the image and surrounding text.</p>
 <p><a href="https://developers.google.com/ml-kit/terms">Google ML Kit</a> sends usage and performance metrics to Google. These metrics exclude the image, post text and recognition results.</p>
 
 <h2>Lookups and wallet activity</h2>
-<p>Scouter’s server uses Jupiter and CoinGecko to look up tokens, prices and liquidity. When you connect a wallet, its public address can go to CoinGecko for holdings and to a Solana RPC provider to check for a Seeker Genesis Token and a primary .skr name. Token images can load from third-party hosts.</p>
+<p>Scouter’s server uses Jupiter, CoinGecko, and Solana RPC to look up tokens, prices, liquidity, top holders, top traders, and Token-2022 mint extensions. When you connect a wallet, its public address can go to CoinGecko for holdings and P&amp;L and to a Solana RPC provider to check for a Seeker Genesis Token and a primary .skr name. Token images can load from third-party hosts.</p>
 <p>Jupiter receives order details such as the token addresses, amount and, for live orders, your public wallet address. Your wallet signs locally. Scouter forwards an approved signed transaction for execution. Transactions recorded on Solana are public and persist after you uninstall the app.</p>
 
 <h2>Storage and network requests</h2>
-<p>Scouter stores settings, wallet authorization, Spotted history and paper fills on your phone. Android cloud backup and device transfer are disabled for this data. If you share a receipt, the receiving app gets the content you choose to share.</p>
+<p>Scouter stores settings, wallet authorization, Spotted history, price alerts, and paper fills on your phone. When you enable a price alert on a token, Android periodically asks Scouter’s server for fresh CoinGecko spot prices for the mints you chose to watch. Android cloud backup and device transfer are disabled for this data. If you share a receipt, the receiving app gets the content you choose to share.</p>
 <p>Cloudflare hosts this site and the Scouter API. It processes connection details such as IP addresses to deliver requests and limit traffic. The API temporarily caches lookup results, including wallet data. It does not cache swap orders or executions. Per-request invocation logs are disabled. Error logs omit wallet addresses from wallet and identity paths.</p>
 
 <h2>Your controls</h2>

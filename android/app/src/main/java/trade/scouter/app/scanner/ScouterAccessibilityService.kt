@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.onEach
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
+import trade.scouter.app.sheet.MAX_SCOUT_TEXT
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -85,8 +87,9 @@ class ScouterAccessibilityService : AccessibilityService() {
 
     private val screenChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            interactive = intent.action == Intent.ACTION_SCREEN_ON
+            interactive = intent.action != Intent.ACTION_SCREEN_OFF
             updateScanning()
+            if (intent.action == Intent.ACTION_USER_PRESENT) requestScan()
         }
     }
 
@@ -96,6 +99,7 @@ class ScouterAccessibilityService : AccessibilityService() {
         trailingScanPending = false
         tracker?.clear()
         ScreenTokensHub.clear()
+        closeXPostReader()
     }
 
     override fun onServiceConnected() {
@@ -106,7 +110,10 @@ class ScouterAccessibilityService : AccessibilityService() {
         ContextCompat.registerReceiver(
             this,
             screenChanges,
-            IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) },
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scouterApp.accessibilityService.value = this
@@ -187,6 +194,20 @@ class ScouterAccessibilityService : AccessibilityService() {
         val screen = ScreenMatches(pkg)
         val all = if (scouterApp.detections.subscriptionCount.value > 0) ArrayList<Detected>() else null
         val layout = postLayout(root, pkg)
+        // Always check the focused input node so a 1,500-node tree cap can never miss an active reply/password field.
+        if (layout != null) {
+            val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (focused != null) {
+                try {
+                    if ((focused.isEditable || focused.isPassword) && focused.isVisibleToUser) {
+                        focused.getBoundsInScreen(bounds)
+                        layout.editor(bounds.top, true)
+                    }
+                } finally {
+                    focused.recycleCompat()
+                }
+            }
+        }
         val visited = collectTokens(root, screen, all, dump, layout)
         if (dump) LabLog.log("Tree dump end: $visited nodes")
 
@@ -252,7 +273,7 @@ class ScouterAccessibilityService : AccessibilityService() {
         // If Android or the reader never answers, resume normal reply scanning.
         val timeout = Runnable { if (postReads.complete(read, emptyList())) requestScan() }
         handler.postDelayed(timeout, POST_TIMEOUT_MS)
-        readXPost(this, read.region, cancelled = { postReads.current !== read }, stillCurrent = {
+        readXPost(this, read.region, cancelled = { postReads.current !== read || read.tags != null }, stillCurrent = {
             if (!session.active || !readXPosts || postReads.current !== read || read.tags != null) return@readXPost false
             if (sequence != eventSequence) {
                 frameInvalidated = true
@@ -264,7 +285,15 @@ class ScouterAccessibilityService : AccessibilityService() {
             current
         }) { tags ->
             handler.removeCallbacks(timeout)
-            if (postReads.complete(read, tags, frameInvalidated)) requestScan()
+            if (postReads.complete(read, tags, frameInvalidated)) {
+                if (frameInvalidated) {
+                    // Wait for the X layout animation to finish before firing the single retry.
+                    handler.removeCallbacks(settleScan)
+                    handler.postDelayed(settleScan, SETTLE_MS)
+                } else {
+                    requestScan()
+                }
+            }
         }
     }
 
@@ -291,9 +320,9 @@ class ScouterAccessibilityService : AccessibilityService() {
             node.getBoundsInScreen(bounds)
             layout.editor(bounds.top, node.isFocused || node.isPassword)
         }
-        if (skip) return@walkTree
+        if (skip) return@walkTree false
         if (dump) LabLog.log(describe(node, depth))
-        if (!shown && all == null) return@walkTree
+        if (!shown && all == null) return@walkTree false
         val text = node.text
         val description = node.contentDescription
         if (layout != null && shown && screen.isPostRow(depth) &&
@@ -307,16 +336,17 @@ class ScouterAccessibilityService : AccessibilityService() {
             }
         }
         val matches = text.tokens()
-        val extra = if (description == text) emptyList() else description.tokens()
-        if (matches.isEmpty() && extra.isEmpty()) return@walkTree
+        val extra = if (TextUtils.equals(description, text)) emptyList() else description.tokens()
+        if (matches.isEmpty() && extra.isEmpty()) return@walkTree true
         all?.addAll(matches)
         all?.addAll(extra)
         if (shown) {
             node.getBoundsInScreen(bounds)
-            if (bounds.isEmpty) return@walkTree
+            if (bounds.isEmpty) return@walkTree true
             matches.forEach { screen.add(depth, bounds.top, bounds.left, it) }
             extra.forEach { screen.add(depth, bounds.top, bounds.left, it) }
         }
+        true
     }
 
     /** Structure only: class, view id and field lengths. Never the text itself. */
@@ -352,7 +382,8 @@ class ScouterAccessibilityService : AccessibilityService() {
     }
 }
 
-private fun CharSequence?.tokens(): List<Detected> = if (isNullOrEmpty()) emptyList() else TokenExtractor.extract(this)
+private fun CharSequence?.tokens(): List<Detected> =
+    if (isNullOrEmpty()) emptyList() else TokenExtractor.extract(take(MAX_SCOUT_TEXT))
 
 @Suppress("DEPRECATION")
 private fun AccessibilityNodeInfo.recycleCompat() {

@@ -14,6 +14,7 @@ import type { Env } from "./env";
 
 type Stored = { v: unknown; t: number }; // value + fetched-at (ms)
 const MEM = new Map<string, Stored>();
+const IN_FLIGHT = new Map<string, Promise<unknown>>();
 const MEM_MAX = 500;
 export const STALE_MAX_SEC = 15 * 60;
 
@@ -21,6 +22,7 @@ export type CacheStatus = "HIT-MEM" | "HIT-EDGE" | "MISS" | "STALE" | "BYPASS";
 
 export function resetMemoryCache(): void {
   MEM.clear();
+  IN_FLIGHT.clear();
 }
 
 const keepSec = (ttlSec: number) => ttlSec + STALE_MAX_SEC;
@@ -32,6 +34,9 @@ function memGet(key: string, ttlSec: number): Stored | undefined {
     MEM.delete(key);
     return undefined;
   }
+  // LRU touch so hot keys (SOL, USDC, popular tokens) stay resident.
+  MEM.delete(key);
+  MEM.set(key, e);
   return e;
 }
 
@@ -107,26 +112,40 @@ export async function cached<T>(
   }
   const m = memGet(key, ttlSec);
   if (m && isFresh(m, ttlSec)) return { value: m.v as T, status: "HIT-MEM" };
-  const e = await edgeGet(key, ttlSec);
-  if (e && isFresh(e, ttlSec)) {
-    memSet(key, e);
-    return { value: e.v as T, status: "HIT-EDGE" };
+  // Coalesce concurrent cold fetches synchronously (before awaiting edgeGet) so bursts share 1 upstream call.
+  const existing = IN_FLIGHT.get(key) as Promise<{ value: T; status: CacheStatus }> | undefined;
+  if (existing) {
+    const res = await existing;
+    return { value: res.value, status: res.status === "STALE" ? "STALE" : "HIT-MEM" };
   }
-  const stale = [m, e].filter((x): x is Stored => !!x).sort((a, b) => b.t - a.t)[0];
-  let value: T;
+  const pending = (async (): Promise<{ value: T; status: CacheStatus }> => {
+    const e = await edgeGet(key, ttlSec);
+    if (e && isFresh(e, ttlSec)) {
+      memSet(key, e);
+      return { value: e.v as T, status: "HIT-EDGE" };
+    }
+    const stale = [m, e].filter((x): x is Stored => !!x).sort((a, b) => b.t - a.t)[0];
+    let value: T;
+    try {
+      value = await load();
+    } catch (err) {
+      if (stale && isFresh(stale, keepSec(ttlSec))) return { value: stale.v as T, status: "STALE" };
+      throw err;
+    }
+    if (!cacheable(value)) return { value, status: "MISS" };
+    const s: Stored = { v: value, t: Date.now() };
+    memSet(key, s);
+    const p = edgeSet(key, s, ttlSec);
+    if (ctx.waitUntil) ctx.waitUntil(p);
+    else await p;
+    return { value, status: "MISS" };
+  })();
+  IN_FLIGHT.set(key, pending);
   try {
-    value = await load();
-  } catch (err) {
-    if (stale && isFresh(stale, keepSec(ttlSec))) return { value: stale.v as T, status: "STALE" };
-    throw err;
+    return await pending;
+  } finally {
+    if (IN_FLIGHT.get(key) === pending) IN_FLIGHT.delete(key);
   }
-  if (!cacheable(value)) return { value, status: "MISS" };
-  const s: Stored = { v: value, t: Date.now() };
-  memSet(key, s);
-  const p = edgeSet(key, s, ttlSec);
-  if (ctx.waitUntil) ctx.waitUntil(p);
-  else await p;
-  return { value, status: "MISS" };
 }
 
 /** Merge several statuses into one header value (worst wins). */

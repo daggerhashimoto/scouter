@@ -164,7 +164,7 @@ private fun SpotComparison(check: SpotCheck) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Value vs CoinGecko spot", Modifier.padding(end = 10.dp), style = HudType.Value, color = TextSecondary)
+            Text(check.label, Modifier.padding(end = 10.dp), style = HudType.Value, color = TextSecondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (check.position == SpotPosition.ABOVE || check.position == SpotPosition.BELOW) {
                     ArrowGlyph(
@@ -177,6 +177,9 @@ private fun SpotComparison(check: SpotCheck) {
                 }
                 Text(check.value, style = HudType.ValueStrong, color = color)
             }
+        }
+        check.usdSummary?.let { summary ->
+            Text(summary, Modifier.padding(top = 4.dp), style = HudType.Caption, color = TextMuted)
         }
         if (check.warning) {
             Text("Review this quote.", Modifier.padding(top = 6.dp), style = HudType.ValueStrong, color = Amber)

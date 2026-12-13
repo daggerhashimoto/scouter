@@ -135,7 +135,10 @@ class SpottedStoreTest {
     fun `maps request sources`() {
         assertEquals(SpottedSource.TELEGRAM, SpottedSource.fromRequestSource("org.telegram.messenger"))
         assertEquals(SpottedSource.TELEGRAM, SpottedSource.fromRequestSource("org.telegram.messenger.web"))
+        assertEquals(SpottedSource.TELEGRAM, SpottedSource.fromRequestSource("org.thunderdog.challegram"))
+        assertEquals(SpottedSource.TELEGRAM, SpottedSource.fromRequestSource("org.forkgram.messenger"))
         assertEquals(SpottedSource.X, SpottedSource.fromRequestSource("com.twitter.android"))
+        assertEquals(SpottedSource.X, SpottedSource.fromRequestSource("com.twitter.android.lite"))
         assertEquals(SpottedSource.CLIPBOARD, SpottedSource.fromRequestSource(SheetRequest.SOURCE_CLIPBOARD))
         assertEquals(SpottedSource.SEARCH, SpottedSource.fromRequestSource(SheetRequest.SOURCE_SEARCH))
         assertEquals(SpottedSource.SHARE, SpottedSource.fromRequestSource(SheetRequest.SOURCE_SHARE))
@@ -201,5 +204,18 @@ class SpottedStoreTest {
         assertNull(a.verdict)
         assertEquals(5L, a.lastSeenMillis)
         assertEquals(1, a.count)
+    }
+
+    @Test
+    fun `removes single entry and clears all entries`() = runTest {
+        val file = File(tmp.root, "spotted_clear.json")
+        val io = StandardTestDispatcher(testScheduler)
+        val store = SpottedStore(file, io)
+        store.record(sighting("A", 100))
+        store.record(sighting("B", 200))
+        store.remove("A")
+        assertEquals(listOf("B"), SpottedStore(file, io).load().map { it.mint })
+        store.clear()
+        assertTrue(SpottedStore(file, io).load().isEmpty())
     }
 }

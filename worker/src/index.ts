@@ -14,6 +14,7 @@ import {
 import { canonicalByMint, canonicalByTicker, normSymbol } from "./canonical";
 import { ATTRIBUTION, modeOf, type AppEnv, type Env } from "./env";
 import { ApiError, UpstreamError, errorBody, knownErrorResponse } from "./errors";
+import { getMintExtensions } from "./extensions";
 import { computeFairPrice } from "./fairPrice";
 import {
   CANDLE_LIMIT,
@@ -24,6 +25,7 @@ import {
   parseCandles,
   parseHolders,
   parseTopHolders,
+  parseTopTraders,
   pickTopPool,
   poolFromResource,
 } from "./hud";
@@ -40,6 +42,7 @@ import {
   getPrices,
   getTokenMeta,
   getTopHolders,
+  getTopTraders,
   jupSearch,
   toNum,
   type OhlcvSpec,
@@ -307,8 +310,12 @@ app.get("/v1/token/:mint", async (c) => {
   const pinnedP = pinned ? getCgPool(ctx, route, pinned).catch(() => null) : Promise.resolve(null);
   const metaP = getTokenMeta(ctx, route, mint);
   const holdersP = mode === "analyst" ? getTopHolders(ctx, route, mint).catch(() => null) : Promise.resolve(null);
+  const tradersP = mode === "analyst" ? getTopTraders(ctx, route, mint).catch(() => null) : Promise.resolve(null);
+  const extensionsP = metaP.then((m) =>
+    m.isToken2022 === true ? getMintExtensions(ctx, route, mint) : null,
+  );
 
-  // Candles depend only on the pool. A slow info, holders or metadata lookup can overlap them.
+  // Candles depend only on the pool. A slow info, holders, traders or metadata lookup can overlap them.
   const [tokRes, pinnedRes] = await Promise.all([tokenP, pinnedP]);
   const tok = (tokRes.value as any)?.data?.attributes ?? {};
   const topPool =
@@ -328,7 +335,15 @@ app.get("/v1/token/:mint", async (c) => {
   // (typical for SOL/USDC), fall back to simple token_price for h24 and leave the rest null.
   const priceP =
     topPool && topPool.tokenIsBase ? Promise.resolve(null) : getPrices(ctx, route, [mint]).catch(() => null);
-  const [ohlcvRes, priceRes, infoRes, meta, topRes] = await Promise.all([candlesP, priceP, infoP, metaP, holdersP]);
+  const [ohlcvRes, priceRes, infoRes, meta, topRes, tradersRes, extensions] = await Promise.all([
+    candlesP,
+    priceP,
+    infoP,
+    metaP,
+    holdersP,
+    tradersP,
+    extensionsP,
+  ]);
   const info = (infoRes?.value as any)?.data?.attributes ?? {};
 
   const change = topPool?.tokenIsBase
@@ -344,9 +359,10 @@ app.get("/v1/token/:mint", async (c) => {
   const poolRefs = (tokRes.value as any)?.data?.relationships?.top_pools?.data;
   const poolUnavailable = !topPool && (!Array.isArray(poolRefs) || poolRefs.length > 0 || !!pinned);
   const poolAgeHours = hoursSince(topPool?.createdAt ?? null);
+  const txns24h = topPool?.txns24h ?? null;
 
   const cacheStatus = combineStatus(
-    ...[tokRes, infoRes, priceRes, topRes, pinnedRes].filter(Boolean).map((r) => r!.status),
+    ...[tokRes, infoRes, priceRes, topRes, tradersRes, pinnedRes].filter(Boolean).map((r) => r!.status),
     ...(ohlcvRes?.statuses ?? []),
   );
   c.header("x-scouter-cache", cacheStatus);
@@ -368,6 +384,9 @@ app.get("/v1/token/:mint", async (c) => {
     gtScore,
     mintAuthority,
     freezeAuthority,
+    isToken2022: meta.isToken2022,
+    extensions,
+    txns24h,
     holders: { count: holders.count, top10Pct: holders.top10Pct, distribution: holders.distribution },
     topPool: topPool
       ? { address: topPool.address, dex: topPool.dex, name: topPool.name, createdAt: topPool.createdAt }
@@ -377,6 +396,7 @@ app.get("/v1/token/:mint", async (c) => {
     timeframes: availableTimeframes(mode, createdAtSec, nowSec),
     candles: ohlcvRes?.candles ?? [],
     topHolders: mode === "analyst" && topRes ? parseTopHolders(topRes.value) : null,
+    topTraders: mode === "analyst" && tradersRes ? parseTopTraders(tradersRes.value) : null,
     isCanonical,
     isVerified: meta.isVerified,
     scouterCheck: scouterCheck({
@@ -392,6 +412,8 @@ app.get("/v1/token/:mint", async (c) => {
       gtScore,
       poolAgeHours,
       infoAvailable: infoRes !== null,
+      extensions,
+      txns24h,
     }),
     stale: cacheStatus === "STALE",
     mode,

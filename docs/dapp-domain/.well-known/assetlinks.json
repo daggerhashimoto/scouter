@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "trade.scouter.app",
+      "sha256_cert_fingerprints": [
+        "B6:3F:CE:D1:1E:4E:E7:5E:49:F1:A6:DA:EF:8F:0D:6A:F9:0E:A3:33:8B:D9:86:A3:A8:C4:DB:31:CC:78:EE:23"
+      ]
+    }
+  }
+]

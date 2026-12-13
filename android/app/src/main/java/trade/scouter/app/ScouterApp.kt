@@ -2,6 +2,7 @@ package trade.scouter.app
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import com.solanamobile.seekerconnect.DappIdentity
@@ -16,6 +17,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import trade.scouter.app.alerts.PriceAlertStore
 import trade.scouter.app.data.ScouterApi
 import trade.scouter.app.data.SettingsStore
 import trade.scouter.app.data.SpottedStore
@@ -48,8 +53,25 @@ class ScouterApp : Application() {
         )
     }
 
-    /** Seed Vault on a Seeker, a neutral "wallet" elsewhere. A package lookup: cheap, and current each call. */
-    fun walletKind(): WalletKind = WalletKind.of(seekerConnect.walletAvailability())
+    private val _walletKind by lazy {
+        val likelySeeker = Build.MODEL.contains("Seeker", ignoreCase = true) ||
+            Build.MANUFACTURER.contains("Solana", ignoreCase = true)
+        MutableStateFlow(if (likelySeeker) WalletKind.SEED_VAULT else WalletKind.OTHER)
+    }
+
+    /** Cached wallet kind, refreshed off the main thread so PackageManager IPC never stalls UI. */
+    val walletKindFlow: StateFlow<WalletKind> get() = _walletKind.asStateFlow()
+
+    /** Seed Vault on a Seeker, a neutral "wallet" elsewhere. Never blocks the main thread. */
+    fun walletKind(): WalletKind = _walletKind.value
+
+    /** Re-queries MWA wallet availability on IO (PackageManager IPC can block for seconds after an install). */
+    fun refreshWalletKind() {
+        scope.launch(Dispatchers.IO) {
+            runCatching { WalletKind.of(seekerConnect.walletAvailability()) }
+                .onSuccess { _walletKind.value = it }
+        }
+    }
 
     val httpClient by lazy { createHttpClient() }
     val api by lazy { ScouterApi(httpClient, BuildConfig.SCOUTER_API_BASE_URL) }
@@ -81,6 +103,9 @@ class ScouterApp : Application() {
     /** Tokens the sheet loaded intel for, with the price at first sight (the Spotted tab). */
     val spotted by lazy { SpottedStore(File(filesDir, "spotted.json")) }
 
+    /** Active price-move watch alerts evaluated periodically against CoinGecko `/v1/prices`. */
+    val alerts by lazy { PriceAlertStore(File(filesDir, "price_alerts.json")) }
+
     /** App-lifetime work that must outlive a service or activity (e.g. the pill's Stop action persisting). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -108,8 +133,7 @@ class ScouterApp : Application() {
     fun consumeClipboardScout(): Boolean = clipboardScoutArmed.also { clipboardScoutArmed = false }
 
     companion object {
-        // Change the URI to the real domain once it hosts a Digital Asset Links file.
-        val IDENTITY = DappIdentity("Scouter", "https://github.com/daggerhashimoto/scouter", "favicon.ico")
+        val IDENTITY = DappIdentity("Scouter", "https://scouter.trade", "favicon.ico")
         const val CHAIN = "solana:mainnet"
     }
 }

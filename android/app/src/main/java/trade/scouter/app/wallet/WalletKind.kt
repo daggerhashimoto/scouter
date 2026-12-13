@@ -3,12 +3,10 @@ package trade.scouter.app.wallet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solanamobile.seekerconnect.WalletAvailability
 import trade.scouter.app.ScouterApp
 
@@ -67,10 +65,15 @@ val LocalWalletKind = staticCompositionLocalOf { WalletKind.SEED_VAULT }
 @Composable
 fun ProvideWalletKind(content: @Composable () -> Unit) {
     val app = LocalContext.current.applicationContext as? ScouterApp
-    var kind by remember { mutableStateOf(app?.walletKind() ?: WalletKind.SEED_VAULT) }
-    LifecycleResumeEffect(app) {
-        app?.let { kind = it.walletKind() }
-        onPauseOrDispose {}
+    val kind = if (app != null) {
+        val state by app.walletKindFlow.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(app) {
+            app.refreshWalletKind()
+            onPauseOrDispose {}
+        }
+        state
+    } else {
+        WalletKind.SEED_VAULT
     }
     CompositionLocalProvider(LocalWalletKind provides kind, content = content)
 }

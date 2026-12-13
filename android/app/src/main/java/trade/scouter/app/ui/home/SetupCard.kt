@@ -65,7 +65,7 @@ class SetupActions(
 val SCANNER_PRIVACY_NOTE = buildString {
     append("While the pill and detection are on, Scouter sends matched tickers and Solana addresses from X and Telegram to its server. It skips editable and password fields.")
     if (Build.VERSION.SDK_INT >= 34) {
-        append(" By default, it reads open X posts using temporary screenshots on this phone. You can turn this off in Settings.")
+        append(" By default, it reads open X posts using temporary screenshots on this phone (Google ML Kit sends anonymous usage metrics; images and text stay on device). You can turn this off in Settings.")
     }
 }
 
@@ -166,7 +166,7 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (rememberReducedMotion()) 0 else 190))) {
             if (help) {
                 Text(
-                    "If Android blocks access, you can still search on Home or share text to Scouter from another app.",
+                    "If Android says access is restricted, open App info → ⋮ → Allow restricted settings, then retry. You can also search on Home or share text to Scouter from any app without permissions.",
                     style = AppType.Body,
                     color = TextSecondary,
                 )

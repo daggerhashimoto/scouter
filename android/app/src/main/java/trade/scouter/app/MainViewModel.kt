@@ -20,16 +20,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import trade.scouter.app.data.WorkerException
 import trade.scouter.app.lab.LabLog
+import trade.scouter.app.swap.SOL_MINT
+import trade.scouter.app.swap.USDC_MINT
 import trade.scouter.app.ui.components.shortAddress
 import trade.scouter.app.wallet.logWalletFailure
 import trade.scouter.app.wallet.walletMessage
 import java.io.IOException
+
+data class WalletPortfolio(
+    val totalValueUsd: Double? = null,
+    val totalHoldings: Int? = null,
+    val solBalance: Double? = null,
+    val usdcBalance: Double? = null,
+    val stale: Boolean = false,
+)
 
 data class WalletUiState(
     val address: String? = null,
     val signedIn: Boolean = false,
     val hasSgt: Boolean = false,
     val skrDomain: String? = null,
+    val portfolio: WalletPortfolio? = null,
     val isLoading: Boolean = false,
     val message: String? = null,
 )
@@ -43,21 +54,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = app.settings
 
     private val activity = MutableStateFlow(WalletActivity())
+    private val portfolio = MutableStateFlow<Pair<String, WalletPortfolio>?>(null)
 
     /** Address, SIWS and Seeker identity come from DataStore, so the card shows at once on the next launch. */
     val uiState: StateFlow<WalletUiState> =
         combine(
-            settings.walletAddress,
-            settings.signedIn,
-            settings.walletHasSgt,
-            settings.walletSkrDomain,
+            combine(settings.walletAddress, settings.signedIn, settings.walletHasSgt, settings.walletSkrDomain) { a, s, sgt, skr ->
+                WalletUiState(address = a, signedIn = s && a != null, hasSgt = sgt && a != null, skrDomain = if (a != null) skr else null)
+            },
+            portfolio,
             activity,
-        ) { address, signedIn, hasSgt, skrDomain, a ->
-            WalletUiState(
-                address = address,
-                signedIn = signedIn && address != null,
-                hasSgt = hasSgt && address != null,
-                skrDomain = if (address != null) skrDomain else null,
+        ) { base, port, a ->
+            base.copy(
+                portfolio = port?.takeIf { it.first == base.address }?.second,
                 isLoading = a.isLoading,
                 message = a.message,
             )
@@ -76,10 +85,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             .launchIn(viewModelScope)
-        // Fetch Seeker Genesis Token + `.skr` domain whenever a wallet is connected; failures stay silent.
+        // Fetch Seeker Genesis Token + `.skr` domain + CoinGecko Analyst portfolio whenever a wallet is connected.
         viewModelScope.launch {
             settings.walletAddress.distinctUntilChanged().collectLatest { addr ->
-                if (addr != null) refreshIdentity(addr)
+                if (addr == null) {
+                    portfolio.value = null
+                } else {
+                    launch { refreshIdentity(addr) }
+                    launch { refreshPortfolio(addr) }
+                }
             }
         }
         viewModelScope.launch {
@@ -125,12 +139,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun refreshPortfolio(address: String) {
+        try {
+            val res = app.api.wallet(address, listOf(SOL_MINT, USDC_MINT))
+            if (!res.available) return
+            val byMint = res.tokens.associateBy { it.mint }
+            val summary = WalletPortfolio(
+                totalValueUsd = res.totalValueUsd?.takeIf { it.isFinite() && it >= 0.0 },
+                totalHoldings = res.totalHoldings?.takeIf { it >= 0 },
+                solBalance = byMint[SOL_MINT]?.amount?.takeIf { it.isFinite() && it >= 0.0 },
+                usdcBalance = byMint[USDC_MINT]?.amount?.takeIf { it.isFinite() && it >= 0.0 },
+                stale = res.stale,
+            )
+            portfolio.value = address to summary
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LabLog.log("Wallet portfolio failed: ${(e as? WorkerException)?.code ?: e.javaClass.simpleName}")
+        }
+    }
+
     fun disconnect() = viewModelScope.launch {
         perform {
             try {
                 seekerConnect.disconnect()
             } finally {
                 app.walletIdentity.clear()
+                app.walletBags.refresh()
+                portfolio.value = null
                 settings.clearWallet() // forget the chip even if the wallet session is already gone
             }
             "Disconnected"

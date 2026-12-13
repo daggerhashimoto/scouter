@@ -37,8 +37,16 @@ enum class SpottedSource {
          * to a Spotted source. Unrecognised values become [OTHER].
          */
         fun fromRequestSource(source: String): SpottedSource = when (source) {
-            "org.telegram.messenger", "org.telegram.messenger.web" -> TELEGRAM
-            "com.twitter.android" -> X
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.telegram.messenger.beta",
+            "org.thunderdog.challegram",
+            "org.forkgram.messenger",
+            "tw.nekomimi.nekogram",
+            "app.nicegram",
+            "com.iMe.android",
+            -> TELEGRAM
+            "com.twitter.android", "com.twitter.android.lite" -> X
             "clipboard" -> CLIPBOARD
             "search" -> SEARCH
             "share" -> SHARE
@@ -150,6 +158,23 @@ class SpottedStore(
         val current = ensureLoaded()
         val next = recordSighting(current, sighting, maxEntries, maxSandbox)
         if (next == current) return@withLock
+        write(next)
+    }
+
+    suspend fun remove(mint: String) = mutex.withLock {
+        val current = ensureLoaded()
+        val next = current.filterNot { it.mint == mint }
+        if (next.size == current.size) return@withLock
+        write(next)
+    }
+
+    suspend fun clear() = mutex.withLock {
+        ensureLoaded()
+        if (_entries.value.isEmpty()) return@withLock
+        write(emptyList())
+    }
+
+    private suspend fun write(next: List<SpottedEntry>) {
         withContext(io) {
             file.replaceAtomically { it.writeText(ScouterJson.encodeToString(serializer, next)) }
             // Publish before returning to the caller's dispatcher, even if its UI just closed.

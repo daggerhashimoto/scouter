@@ -119,7 +119,9 @@ class OverlayController(private val app: ScouterApp) {
         state.clear()
         label = null
         count = 0
+        flash = 0
         danger = false
+        alarm = 0
     }
 
     /**
@@ -130,8 +132,14 @@ class OverlayController(private val app: ScouterApp) {
     fun onSheetShown() {
         openSheets++
         clearLaunch()
+        lookupJob?.cancel()
         handler.removeCallbacks(reattach)
         detach()
+    }
+
+    /** Re-clamps the pill position when the screen rotates or resizes. */
+    fun onDisplayChanged() {
+        window?.clampToDisplay()
     }
 
     /** From the sheet's `onStop`. */
@@ -167,7 +175,8 @@ class OverlayController(private val app: ScouterApp) {
         count = state.count
         danger = state.danger
         handler.removeCallbacks(tuck)
-        if (label != null && !danger) handler.postDelayed(tuck, PillState.LABEL_MS)
+        val remaining = state.remainingLabelMs(now)
+        if (label != null && !danger && remaining > 0L) handler.postDelayed(tuck, remaining)
     }
 
     /**

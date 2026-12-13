@@ -18,12 +18,14 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Scouter">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -32,15 +34,24 @@
         </activity>
 
         <!-- Own taskAffinity: a NEW_TASK launch from the pill or share sheet must not bring
-             Scouter's main task forward over Telegram. Exported as a share target. -->
+             Scouter's main task forward over Telegram. Non-exported: external apps only enter via ShareActivity. -->
         <activity
             android:name=".sheet.SheetActivity"
             android:excludeFromRecents="true"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="standard"
             android:taskAffinity="trade.scouter.sheet"
             android:theme="@style/Theme.Scouter.Sheet"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Thin exported ACTION_SEND trampoline so external apps cannot inject internal sheet extras. -->
+        <activity
+            android:name=".sheet.ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity="trade.scouter.sheet"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 
@@ -71,6 +82,24 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Floating edge pill over other apps; tapping it opens the token sheet" />
         </service>
+
+        <!-- Quick Settings tile to toggle the floating pill directly from the notification shade. -->
+        <service
+            android:name=".overlay.ScouterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_scouter_notification"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Periodic background job checking watched tokens against CoinGecko /v1/prices. -->
+        <service
+            android:name=".alerts.PriceAlertJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

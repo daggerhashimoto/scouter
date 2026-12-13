@@ -9,7 +9,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }, // no per-request URL logs: /v1/wallet and /v1/identity paths carry addresses
   "vars": {
-    "VERSION": "0.1.0"
+    "VERSION": "0.5.8"
   },
   // Per-IP limit, enforced per Cloudflare location. period must be 10 or 60.
   "ratelimits": [

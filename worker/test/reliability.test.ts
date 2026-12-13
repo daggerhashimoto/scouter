@@ -200,6 +200,28 @@ describe("upstream integrity", () => {
       throw new Error("offline");
     })).rejects.toThrow("offline");
   });
+
+  it("coalesces concurrent cold fetches for the same cache key (singleflight)", async () => {
+    const ctx = { env: makeEnv({ SCOUTER_CACHE: "on" }) };
+    const key = `singleflight:${Math.random()}`;
+    let loads = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const load = async () => {
+      loads++;
+      await gate;
+      return { ok: true };
+    };
+    const p1 = cached(ctx, key, 60, load);
+    const p2 = cached(ctx, key, 60, load);
+    const p3 = cached(ctx, key, 60, load);
+    release();
+    const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+    expect(loads).toBe(1);
+    expect(r1.value).toEqual({ ok: true });
+    expect(r2.value).toEqual({ ok: true });
+    expect(r3.value).toEqual({ ok: true });
+  });
 });
 
 describe("execute transport", () => {

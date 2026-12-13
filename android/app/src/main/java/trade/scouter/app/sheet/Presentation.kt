@@ -44,7 +44,13 @@ import kotlin.math.abs
 /** The sign is from the recipient's perspective, independent of Buy or Sell. */
 internal enum class SpotPosition { ABOVE, BELOW, NEAR, UNAVAILABLE }
 
-internal data class SpotCheck(val position: SpotPosition, val value: String, val warning: Boolean) {
+internal data class SpotCheck(
+    val position: SpotPosition,
+    val value: String,
+    val warning: Boolean,
+    val usdSummary: String? = null,
+    val label: String = "Scouter fair-price check",
+) {
     val available: Boolean get() = position != SpotPosition.UNAVAILABLE
     val text: String get() {
         val comparison = when (position) {
@@ -57,15 +63,23 @@ internal data class SpotCheck(val position: SpotPosition, val value: String, val
 }
 
 internal fun spotCheck(fair: FairPrice?): SpotCheck {
+    val label = fair?.label?.takeIf { it.isNotBlank() } ?: "Scouter fair-price check"
     val spread = fair?.spreadBps?.takeIf { it.isFinite() && !fair.stale }
-        ?: return SpotCheck(SpotPosition.UNAVAILABLE, "Unavailable", warning = false)
+        ?: return SpotCheck(SpotPosition.UNAVAILABLE, "Unavailable", warning = false, label = label)
     val percent = BigDecimal.valueOf(abs(spread)).movePointLeft(2).setScale(2, RoundingMode.HALF_UP)
     val warning = fair.warning || spread > 300.0
+    val usdIn = fair.quoteValueInUsd?.takeIf { it.isFinite() && it > 0.0 }
+    val usdOut = fair.quoteValueOutUsd?.takeIf { it.isFinite() && it > 0.0 }
+    val usdSummary = if (usdIn != null && usdOut != null) {
+        "${formatBagUsd(usdIn)} → ${formatBagUsd(usdOut)} at CoinGecko spot"
+    } else {
+        null
+    }
     return when {
-        percent.signum() == 0 -> SpotCheck(SpotPosition.NEAR, "Near spot", warning)
+        percent.signum() == 0 -> SpotCheck(SpotPosition.NEAR, "Near spot", warning, usdSummary, label)
         // The API reports the shortfall (input minus output). Negative means more value received.
-        spread < 0 -> SpotCheck(SpotPosition.ABOVE, "$percent% above", warning)
-        else -> SpotCheck(SpotPosition.BELOW, "$percent% below", warning)
+        spread < 0 -> SpotCheck(SpotPosition.ABOVE, "$percent% above", warning, usdSummary, label)
+        else -> SpotCheck(SpotPosition.BELOW, "$percent% below", warning, usdSummary, label)
     }
 }
 
@@ -179,9 +193,9 @@ fun hudMetrics(hud: TokenHud): List<Metric> = buildList {
 }.take(3)
 
 /** The app the user came from, for "Never leave …"; null when unknown. */
-fun sourceAppName(source: String): String? = when (source) {
-    "org.telegram.messenger", "org.telegram.messenger.web" -> "Telegram"
-    "com.twitter.android" -> "X"
+fun sourceAppName(source: String): String? = when (trade.scouter.app.data.SpottedSource.fromRequestSource(source)) {
+    trade.scouter.app.data.SpottedSource.TELEGRAM -> "Telegram"
+    trade.scouter.app.data.SpottedSource.X -> "X"
     else -> null
 }
 

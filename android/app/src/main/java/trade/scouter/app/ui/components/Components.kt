@@ -75,7 +75,7 @@ fun CoinGeckoAttribution(modifier: Modifier = Modifier, suffix: String? = null) 
             webLink("Powered by CoinGecko API", "https://www.coingecko.com/en/api")
             if (suffix != null) append(" · $suffix")
         },
-        modifier,
+        modifier.padding(vertical = 6.dp),
         style = HudType.Caption,
         color = TextMuted,
     )

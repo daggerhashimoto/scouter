@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.TagBadge
 import trade.scouter.app.ui.components.tone
+import trade.scouter.app.ui.home.walletDisplayName
 import trade.scouter.app.ui.theme.Amber
 import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
@@ -53,7 +55,13 @@ import trade.scouter.app.wallet.LocalWalletKind
 
 /** Review the wallet's prepared order. Only the matching token's risk information comes from the sheet. */
 @Composable
-internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm: () -> Unit, onCancel: () -> Unit) {
+internal fun ConfirmSwapDialog(
+    ticket: SwapTicket,
+    intel: IntelState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    walletSkrDomain: String? = null,
+) {
     val token = intel.takeIf { it.mint == ticket.token.mint }
     val badge = token?.let(::statusBadge)
     val tone = badge?.tone() ?: GlassTone.Neutral
@@ -61,7 +69,7 @@ internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm:
     val shape = RoundedCornerShape(26.dp)
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         GlassSurface(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
+            modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 20.dp)
                 .widthIn(max = 420.dp).fillMaxWidth().background(Surface, shape),
             shape = shape,
             tone = tone,
@@ -91,7 +99,7 @@ internal fun ConfirmSwapDialog(ticket: SwapTicket, intel: IntelState, onConfirm:
                 QuoteDetail("Jupiter route", ticket.order.router?.takeIf { it.isNotBlank() } ?: "Unavailable")
                 ticket.preparedFor?.let {
                     Spacer(Modifier.height(8.dp))
-                    QuoteDetail("Wallet", it.shortAddress())
+                    QuoteDetail("Wallet", walletDisplayName(it, walletSkrDomain))
                 }
                 if (tone == GlassTone.Danger || tone == GlassTone.Caution) {
                     Spacer(Modifier.height(12.dp))

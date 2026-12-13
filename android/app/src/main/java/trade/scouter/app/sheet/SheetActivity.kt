@@ -76,6 +76,8 @@ open class SheetActivity : ComponentActivity() {
             onSearch = vm::search,
             onBack = vm::backToList,
             onPickRow = vm::pickFromList,
+            onToggleAlert = vm::toggleAlert,
+            onOpenUrl = ::openUrl,
         )
         val hudActions = HudActions(
             onExpand = vm::expand,
@@ -93,6 +95,7 @@ open class SheetActivity : ComponentActivity() {
             onSubmitCustom = vm::submitCustom,
             onRequote = vm::quote,
             onPaperFill = vm::paperFill,
+            onConnectWallet = { vm.connectWallet(this) },
             onSeedVault = { vm.prepareSeedVault(this) },
             onConfirm = { vm.confirmSeedVault(this) },
             onCancelConfirm = vm::cancelConfirm,
@@ -112,6 +115,7 @@ open class SheetActivity : ComponentActivity() {
                 val list by vm.list.collectAsStateWithLifecycle()
                 val expanded by vm.expanded.collectAsStateWithLifecycle()
                 val bag by vm.bag.collectAsStateWithLifecycle()
+                val watchingAlert by vm.watchingAlert.collectAsStateWithLifecycle()
                 // A COPYCAT or DANGER verdict buzzes once per token, as it lands.
                 val haptics = LocalHapticFeedback.current
                 val badge = statusBadge(intel)
@@ -124,7 +128,7 @@ open class SheetActivity : ComponentActivity() {
                     tone = hudTone(request, intel),
                     onDismissed = ::close,
                     hud = { HudContent(request, intel, list, hudActions, bag) },
-                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit, walletSkrDomain = walletSkr) },
+                    sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit, walletSkrDomain = walletSkr, watchingAlert = watchingAlert) },
                     dismissRequest = exitRequests.intValue,
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.
@@ -167,10 +171,15 @@ open class SheetActivity : ComponentActivity() {
     }
 
     private fun openSolscan(signature: String) {
+        openUrl(solscanUrl(signature))
+    }
+
+    private fun openUrl(url: String) {
+        if (!url.startsWith("https://")) return
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, solscanUrl(signature).toUri()))
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (e: ActivityNotFoundException) {
-            LabLog.error("Open Solscan", e)
+            LabLog.error("Open URL", e)
         }
     }
 
@@ -180,17 +189,31 @@ open class SheetActivity : ComponentActivity() {
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && viewModel.request.value.readClipboard) viewModel.onClipboard(readClipboardText())
+        if (hasFocus && viewModel.request.value.readClipboard) {
+            // Post once so Android 10-12 focus propagation finishes before reading primaryClip.
+            window.decorView.post {
+                if (!isFinishing && viewModel.request.value.readClipboard) {
+                    viewModel.onClipboard(readClipboardText())
+                }
+            }
+        }
     }
 
     private fun readClipboardText(): CharSequence? = try {
         val clipboard = getSystemService(ClipboardManager::class.java)
         val description = clipboard?.primaryClipDescription
-        // Skip anything the source app marked sensitive (passwords, OTPs; Android 13+).
-        if (description?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) {
+        // Skip anything the source app marked sensitive (passwords, OTPs; Android 13+)
+        // or non-text clips (avoiding an unnecessary Android 12+ paste toast on images).
+        val hasTextLike = description != null && (
+            description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) ||
+                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
+            )
+        if (!hasTextLike || description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) {
             null
         } else {
-            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.take(MAX_SCOUT_TEXT)
+            val item = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+            (item?.text ?: item?.uri?.toString() ?: item?.coerceToText(this))?.take(MAX_SCOUT_TEXT)
         }
     } catch (e: SecurityException) { // no focus after all, or a restricted profile
         LabLog.log("Clipboard read refused: ${e::class.simpleName}")

@@ -65,6 +65,7 @@ function validResource(path: string, body: unknown): boolean {
   if (path.includes("/token_price/")) return isRecord(attrs.token_prices);
   if (path.includes("/ohlcv/")) return Array.isArray(attrs.ohlcv_list);
   if (path.endsWith("/top_holders")) return Array.isArray(attrs.holders);
+  if (path.endsWith("/top_traders")) return Array.isArray(attrs.traders);
   if (path.startsWith("/wallets/")) {
     const account = path.split("/")[2];
     if (attrs.wallet_address != null && attrs.wallet_address !== account) return false;
