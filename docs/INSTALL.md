@@ -26,8 +26,8 @@ shasum -a 256 scouter-scanner-0.5.8.apk
 Compare your download with the [published SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/SHA256SUMS).
 
 ```text
-84ed5e7c8d30a54be67822e7b2afc2fa4b4ab2616003711715ea36dd03659560  scouter-scanner-0.5.8.apk
-dc145bc7776fc4b87bab2603cba30a7cf2c661b45dec8fa8b975d5fbd0a6b942  scouter-0.5.8.apk
+9d3124030f2231cdfa5dc6d1df3d7ca56de42df0ca26799cedadc7728985407c  scouter-scanner-0.5.8.apk
+a712c79af4de6b173a2945c5d8fd847f858a70b451c1087601dd903ad90d2bea  scouter-0.5.8.apk
 ```
 
 Connect your Seeker by USB, enable USB debugging and authorize your computer on the phone. Run the following command.

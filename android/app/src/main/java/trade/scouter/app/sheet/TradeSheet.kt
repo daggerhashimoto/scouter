@@ -891,12 +891,12 @@ private fun Details(
             HolderDistributionRow(dist)
         }
         hud.topHolders?.take(5)?.takeIf { it.isNotEmpty() }?.let { holders ->
-            Spacer(Modifier.height(10.dp))
-            TopHoldersList(holders, actions.onOpenUrl)
+            Spacer(Modifier.height(6.dp))
+            TopHoldersList(hud.mint, holders, actions.onOpenUrl)
         }
         hud.topTraders?.take(5)?.takeIf { it.isNotEmpty() }?.let { traders ->
-            Spacer(Modifier.height(14.dp))
-            TopTradersList(traders, actions.onOpenUrl)
+            Spacer(Modifier.height(6.dp))
+            TopTradersList(hud.mint, traders, actions.onOpenUrl)
         }
         Spacer(Modifier.height(12.dp))
         DetailLabel("Market")
@@ -1034,46 +1034,98 @@ private fun HolderDistributionRow(dist: HolderDistribution) {
     }
 }
 
-/** Top 5 on-chain holders from CoinGecko Analyst, clickable to Solscan. */
+/** Collapsible Details sub-list (collapsed by default so Details stays compact). */
 @Composable
-private fun TopHoldersList(holders: List<TopHolder>, onOpenUrl: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        holders.forEachIndexed { index, holder ->
-            val rank = holder.rank ?: (index + 1)
-            val name = holder.label?.trim()?.takeIf { it.isNotEmpty() } ?: holder.address.shortAddress()
-            val pct = holder.percentage?.takeIf { it.isFinite() }?.let(::percent1)
-            val usd = holder.valueUsd?.takeIf { it.isFinite() && it > 0 }?.let(::formatCompactUsd)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Open holder on Solscan") {
-                        onOpenUrl("https://solscan.io/account/${holder.address}")
-                    }
-                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("#$rank", Modifier.width(24.dp), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextFaint)
-                Text(name, Modifier.weight(1f), style = HudType.Caption, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    listOfNotNull(pct, usd).joinToString(" · "),
-                    style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
-                    color = TextPrimary,
-                    maxLines = 1,
-                )
+private fun CollapsibleDetailSection(
+    key: String,
+    title: String,
+    summary: String,
+    summaryColor: Color = TextMuted,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable(key, title) { mutableStateOf(false) }
+    val reduced = rememberReducedMotion()
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse $title" else "Expand $title",
+                ) { expanded = !expanded }
+                .padding(vertical = 8.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailLabel(title, Modifier.weight(1f))
+            Text(summary, style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = summaryColor)
+            Spacer(Modifier.width(8.dp))
+            DisclosureGlyph(TextSecondary, up = expanded, modifier = Modifier.size(width = 10.dp, height = 8.dp))
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (reduced) EnterTransition.None else expandVertically() + fadeIn(),
+            exit = if (reduced) ExitTransition.None else shrinkVertically() + fadeOut(),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                content()
             }
         }
     }
 }
 
-/** Top traders (Smart Money) from CoinGecko Analyst `/top_traders`, clickable to Solscan. */
+/** Top 5 on-chain holders from CoinGecko Analyst, collapsible and clickable to Solscan. */
 @Composable
-private fun TopTradersList(traders: List<TopTrader>, onOpenUrl: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        DetailLabel("Top traders · Smart money")
-        Spacer(Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun TopHoldersList(mint: String, holders: List<TopHolder>, onOpenUrl: (String) -> Unit) {
+    CollapsibleDetailSection(
+        key = mint,
+        title = "Largest holders",
+        summary = "${holders.size} wallets",
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            holders.forEachIndexed { index, holder ->
+                val rank = holder.rank ?: (index + 1)
+                val name = holder.label?.trim()?.takeIf { it.isNotEmpty() } ?: holder.address.shortAddress()
+                val pct = holder.percentage?.takeIf { it.isFinite() }?.let(::percent1)
+                val usd = holder.valueUsd?.takeIf { it.isFinite() && it > 0 }?.let(::formatCompactUsd)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Open holder on Solscan") {
+                            onOpenUrl("https://solscan.io/account/${holder.address}")
+                        }
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("#$rank", Modifier.width(24.dp), style = HudType.Caption.copy(fontFeatureSettings = "tnum"), color = TextFaint)
+                    Text(name, Modifier.weight(1f), style = HudType.Caption, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        listOfNotNull(pct, usd).joinToString(" · "),
+                        style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                        color = TextPrimary,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Top traders (Smart Money) from CoinGecko Analyst `/top_traders`, collapsible and clickable to Solscan. */
+@Composable
+private fun TopTradersList(mint: String, traders: List<TopTrader>, onOpenUrl: (String) -> Unit) {
+    val topPnl = traders.firstNotNullOfOrNull { it.realizedPnlUsd?.takeIf { p -> p.isFinite() } }
+    val summary = topPnl?.let { "${signedBagUsd(it)} top" } ?: "${traders.size} wallets"
+    CollapsibleDetailSection(
+        key = mint,
+        title = "Top traders · Smart money",
+        summary = summary,
+        summaryColor = if (topPnl != null) changeColor(topPnl) else TextMuted,
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             traders.forEach { trader ->
                 val name = trader.label?.trim()?.takeIf { it.isNotEmpty() } ?: trader.address.shortAddress()
                 val pnl = trader.realizedPnlUsd?.takeIf { it.isFinite() }
