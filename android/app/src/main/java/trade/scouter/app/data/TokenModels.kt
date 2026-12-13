@@ -118,6 +118,8 @@ data class PriceChange(
     val h1: Double? = null,
     val h6: Double? = null,
     val h24: Double? = null,
+    val w1: Double? = null,
+    val mo1: Double? = null,
 )
 
 @Serializable

@@ -101,7 +101,7 @@ describe("GET /v1/token/:mint", () => {
       timeframe: "1h",
     });
     expect(b.priceUsd).toBeCloseTo(351.185, 2);
-    expect(b.change).toEqual({ m5: -0.23, h1: -0.05, h6: -0.21, h24: -1.54 });
+    expect(b.change).toEqual({ m5: -0.23, h1: -0.05, h6: -0.21, h24: -1.54, w1: null, mo1: null });
     expect(b.liquidityUsd).toBeCloseTo(1911893.3, 0);
     expect(b.gtScore).toBeCloseTo(79.22, 1);
     expect(b.holders.count).toBe(70982);
@@ -393,6 +393,37 @@ describe("GET /v1/token/:mint weekly + monthly", () => {
     expect(nb.timeframes).toEqual(["15m", "1h", "4h", "1d"]);
     expect(nb.candles).toEqual([]);
     expect(ohlcvCalls(calls)).toHaveLength(0);
+  });
+
+  it("computes change.w1 and change.mo1 on intraday and 1d payloads without duplicating 1d OHLCV calls", async () => {
+    const pricedDaily: Handler = (u) => {
+      if (u.pathname.endsWith(`/networks/solana/tokens/${TSLAX}`)) return json(tokenWithPool("2026-02-11T11:43:11Z"));
+      if (!u.pathname.endsWith(`/pools/${TOP_POOL}/ohlcv/day`)) return undefined;
+      // TSLAx fixture priceUsd is 351.185; give 7d close = 320 and 30d close = 400
+      return json({
+        data: {
+          attributes: {
+            ohlcv_list: [
+              [TODAY, 350, 352, 349, 351.185, 10],
+              [TODAY - 7 * DAY_SEC, 318, 322, 315, 320, 10],
+              [TODAY - 30 * DAY_SEC, 398, 405, 395, 400, 10],
+            ],
+          },
+        },
+      });
+    };
+    const calls1h = stubFetch(pricedDaily, defaultUpstream);
+    const b1h: any = await (await call(`/v1/token/${TSLAX}?tf=1h`, {}, analystEnv())).json();
+    expect(b1h.change.w1).toBeCloseTo(9.75, 1);
+    expect(b1h.change.mo1).toBeCloseTo(-12.2, 1);
+    expect(ohlcvCalls(calls1h)).toHaveLength(2); // 1h chart + daily page 0 for w1/mo1
+
+    vi.restoreAllMocks();
+    const calls1d = stubFetch(pricedDaily, defaultUpstream);
+    const b1d: any = await (await call(`/v1/token/${TSLAX}?tf=1d`, {}, analystEnv())).json();
+    expect(b1d.change.w1).toBeCloseTo(9.75, 1);
+    expect(b1d.change.mo1).toBeCloseTo(-12.2, 1);
+    expect(ohlcvCalls(calls1d)).toHaveLength(1); // 1d reuses its own daily candles
   });
 
   it("rejects a month code that differs from minutes only by case", async () => {

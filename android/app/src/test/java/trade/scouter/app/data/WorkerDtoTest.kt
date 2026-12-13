@@ -91,6 +91,18 @@ class WorkerDtoTest {
     }
 
     @Test
+    fun `price change decodes w1 and mo1 and defaults to null from an older Worker`() {
+        val legacy = fixture<TokenHud>("token_tslax.json").change
+        assertNull(legacy.w1)
+        assertNull(legacy.mo1)
+        val modern = ScouterJson.decodeFromString<TokenHud>(
+            """{"mint":"$TSLAX","change":{"m5":0.1,"h1":-0.5,"h6":1.2,"h24":3.4,"w1":9.75,"mo1":-12.2}}""",
+        ).change
+        assertEquals(9.75, checkNotNull(modern.w1), 1e-9)
+        assertEquals(-12.2, checkNotNull(modern.mo1), 1e-9)
+    }
+
+    @Test
     fun `fake TSLAx is DANGER with thin liquidity`() {
         val t = fixture<TokenHud>("token_fake_tslax.json")
         assertEquals(Verdict.DANGER, t.scouterCheck?.verdict)

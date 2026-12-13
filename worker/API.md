@@ -320,7 +320,7 @@ The HUD payload for one token.
   image: string | null,                  // CoinGecko image URL
   decimals: number | null, coingeckoCoinId: string | null,
   priceUsd: number | null,
-  change: { m5: number|null, h1: number|null, h6: number|null, h24: number|null },  // percent
+  change: { m5: number|null, h1: number|null, h6: number|null, h24: number|null, w1: number|null, mo1: number|null },  // percent
   volume24hUsd: number | null,
   liquidityUsd: number | null,           // reserve of the top pool (see topPool)
   fdvUsd: number | null, marketCapUsd: number | null,
@@ -358,7 +358,8 @@ The HUD payload for one token.
 
 Notes:
 - `change.m5/h1/h6` come from the top pool and are only set when the token is that pool's base
-  token. Otherwise only `h24` is filled (from CoinGecko token_price).
+  token. Otherwise only `h24` is filled (from CoinGecko token_price). `change.w1` (7d) and
+  `change.mo1` (30d) are derived from daily pool OHLCV candles when sufficient history exists.
 - Top pool choice: the first GT top pool paired against SOL/USDC/USDT, preferring pools where the
   token is the base. SOL and USDC are pinned to the Orca SOL/USDC pool, because GT's top-pool list
   for them was full of junk pools claiming billions in reserves.
