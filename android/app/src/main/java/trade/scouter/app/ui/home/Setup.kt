@@ -22,6 +22,8 @@ data class SetupState(
     val scanEnabled: Boolean = true,
     val onboardingDismissed: Boolean = false,
     val readXPosts: Boolean = true,
+    /** True once the full-screen setup walkthrough has been seen or skipped. */
+    val walkthroughSeen: Boolean = true,
 ) {
     /** Toggles show what is running, never a wish that a missing grant blocks. */
     val pillOn: Boolean get() = pillRunning
@@ -37,6 +39,16 @@ data class SetupState(
 
     /** A running pill always needs a visible stop switch, including clipboard-only use. */
     val showOnboarding: Boolean get() = !onboardingDismissed && !pillOn
+
+    /** First-run only: show the full-screen visual walkthrough before setup is completed or dismissed. */
+    val shouldAutoShowWalkthrough: Boolean
+        get() = !walkthroughSeen && !onboardingDismissed && !setupDone && !pillOn
+
+    /** Count of ungranted permissions covered by the guided walkthrough. */
+    val missingPermissionCount: Int
+        get() = (if (!grants.overlay) 1 else 0) +
+            (if (hasScanner && !grants.scanner) 1 else 0) +
+            (if (!grants.notifications) 1 else 0)
 
     /** On app start or resume: bring the pill back if the user left it on and the grant is still there. */
     val shouldRestorePill: Boolean get() = pillEnabled && grants.overlay && !pillRunning

@@ -171,14 +171,21 @@ private fun PillCard(setup: SetupState, actions: SetupActions) {
                 modifier = Modifier.semantics { contentDescription = "Floating pill" },
             )
         }
-        if (on && setup.hasScanner && !setup.scanOn) {
+        if (!setup.grants.overlay) {
+            Spacer(Modifier.height(12.dp))
+            SmallGlassButton("Open setup guide", actions.onOpenWalkthrough)
+        } else if (on && setup.hasScanner && !setup.scanOn) {
             Spacer(Modifier.height(12.dp))
             Text(SCANNER_PRIVACY_NOTE, style = HudType.Label, color = TextSecondary)
             Spacer(Modifier.height(10.dp))
-            if (setup.grants.scanner) {
-                SmallGlassButton("Enable scanning", { actions.onScanChange(true) })
-            } else {
-                SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+            Row {
+                if (setup.grants.scanner) {
+                    SmallGlassButton("Enable scanning", { actions.onScanChange(true) })
+                } else {
+                    SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+                    Spacer(Modifier.width(8.dp))
+                    SmallGlassButton("Visual guide", actions.onOpenWalkthrough)
+                }
             }
         }
     }

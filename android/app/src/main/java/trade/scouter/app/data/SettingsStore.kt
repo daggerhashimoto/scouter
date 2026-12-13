@@ -80,6 +80,13 @@ class SettingsStore(context: Context) {
         setFlag(ONBOARDING_DISMISSED, true)
     }
 
+    /** The first-run full-screen setup walkthrough was completed or skipped. */
+    val walkthroughSeen: Flow<Boolean> = data.map { it[WALKTHROUGH_SEEN] ?: false }
+
+    suspend fun setWalkthroughSeen() {
+        setFlag(WALKTHROUGH_SEEN, true)
+    }
+
     /** Last connected wallet address, for the Home chip; null after disconnect. */
     val walletAddress: Flow<String?> = data.map { it[WALLET_ADDRESS] }
 
@@ -143,6 +150,7 @@ class SettingsStore(context: Context) {
     private companion object {
         val PILL_ENABLED = booleanPreferencesKey("pill_enabled")
         val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
+        val WALKTHROUGH_SEEN = booleanPreferencesKey("walkthrough_seen")
         val WALLET_ADDRESS = stringPreferencesKey("wallet_address")
         val SIGNED_IN = booleanPreferencesKey("wallet_signed_in")
         val WALLET_HAS_SGT = booleanPreferencesKey("wallet_has_sgt")
