@@ -621,7 +621,6 @@ private fun SubLine(hud: TokenHud) {
     val price = if (hud.priceUsd == null) AnnotatedString("Price unavailable") else hudPriceText(hud.priceUsd)
     val compact = compactLayout()
     val extras = listOfNotNull(
-        hud.change.m5?.takeIf { it.isFinite() }?.let { "5m" to it },
         hud.change.h1?.takeIf { it.isFinite() }?.let { "1h" to it },
         hud.change.h6?.takeIf { it.isFinite() }?.let { "6h" to it },
         hud.change.w1?.takeIf { it.isFinite() }?.let { "1w" to it },
