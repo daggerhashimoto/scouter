@@ -1,7 +1,7 @@
 // Each pair of headline lines is set separately. Keep each caption short for phone screens.
 const postSize = [1600,900]
 const telegramPostSize = [1200,1200]
-const topTenShare = '85.6%'
+const topTenShare = '100%'
 const scouter = {
   topTenShare,
   name: 'Scouter',
@@ -15,16 +15,16 @@ const scouter = {
   ],
   changes: 'v0.5.9: Full-screen animated Seeker setup walkthrough (including Android 16 file-install unlock guide), 1w and 1mo price changes in a single clean row, dimmed and blurred mainnet swap confirmation, plus interactive candlestick charts, Smart Money top traders, 24h order flow, Token-2022 extension checks, live CoinGecko wallet portfolio, Quick Settings pill tile, and ±10% price alerts.',
   shots: {
-    scan: {src:'x-verified',line1:'Spot tokens',line2:'in your X feed.',width:914,top:397,light:0,alt:'Scouter opens the TSLAx check over an xStocks post on X.'},
-    picker: {src:'telegram-picker',line1:'Two tokens.',line2:'One ticker.',width:870,top:395,light:1,alt:'Scouter finds two BAGWORKER entries in a public Telegram post. Their addresses differ.'},
-    liquidity: {src:'telegram-danger',line1:'Spot thin liquidity',line2:'in Telegram.',width:879,top:399,light:2,alt:'Scouter flags a BAGWORKER mint with just $3.2K in its top liquidity pool.'},
-    tickers: {src:'x-picker',line1:'Three tickers.',line2:'One X post.',width:870,top:395,light:3,alt:'Scouter lists TSLAx, NVDAx and AAPLx over the same X post.'},
-    quote: {src:'x-quote',line1:'A Jupiter quote',line2:'for TSLAx.',width:654,top:361,light:4,alt:'A proposed SOL to TSLAx swap with a price chart, estimated output, price impact and Seed Vault button.'},
-    receipt: {src:'nvdax-receipt',line1:'Share your',line2:'swap receipt.',width:654,top:361,light:5,alt:'A separate completed SOL to NVDAx swap on Solana. The receipt shows the transaction and sharing options over an X post.'},
-    spotted: {src:'spotted',line1:'Track tokens',line2:'you checked.',width:855,top:397,light:6,alt:'Spotted lists tokens and the price change since each was first checked.'},
-    sandbox: {src:'sandbox-copycat',line1:'Practice without',line2:'a wallet.',width:874,top:398,light:7,alt:'In a wallet-free Sandbox exercise, Scouter flags a deliberately planted TSLAx copycat.'}
+    scan: {src:'x-verified',line1:'Spot tokens',line2:'in your X feed.',width:914,top:397,light:0,alt:'Scouter opens the TSLAx check over an xStocks post on X, showing $368.15, $1.95M top pool liquidity and 67% top 10 holders.'},
+    picker: {src:'telegram-picker',line1:'Same ticker.',line2:'Different tokens.',width:870,top:395,light:1,alt:'Over Bonk Inu Telegram chat, Scouter lists three $BONK tokens with the same ticker and name — one Verified (DezX...B263) and two Copycats (E1KA...pump, 3q5s...Xyzk).'},
+    liquidity: {src:'telegram-danger',line1:'Spot fake tokens',line2:'in Telegram.',width:879,top:399,light:2,alt:'Over Bonk Inu Telegram chat, Scouter flags a $BONK copycat (E1KA...pump) with just $3.3K in its top liquidity pool and 100% held by a single wallet.'},
+    quote: {src:'x-quote',line1:'Trade spotted tokens',line2:'on Jupiter.',width:654,top:361,light:3,alt:'A proposed SOL to TSLAx swap over X with 1h/6h/1w/1mo changes, interactive OHLCV candlesticks, CoinGecko fair-price check and Seed Vault button.'},
+    details: {src:'x-details',line1:'Smart money',line2:'and holder data.',width:654,top:361,light:4,alt:'CoinGecko Analyst Details for TSLAx showing Token-2022 Permanent delegate, GT Score 79/100, 24h order flow, top holders bar, Smart Money top traders and Watch ±10%.'},
+    receipt: {src:'tslax-receipt',line1:'Share your',line2:'swap receipt.',width:654,top:361,light:5,alt:'A completed SOL to TSLAx mainnet swap on Solana showing 0.00027007 TSLAx received, Solscan link, Share and Back to X.'},
+    spotted: {src:'spotted',line1:'Track tokens',line2:'and price alerts.',width:855,top:397,light:6,alt:'Spotted lists checked tokens across X and Telegram with price change since first check and active ±10% price alerts.'},
+    sandbox: {src:'sandbox-copycat',line1:'Practice without',line2:'a wallet.',width:874,top:398,light:7,alt:'In wallet-free Sandbox mode, Scouter compares an unverified SEEKER COIN mint against verified Seeker ($SKR) side by side.'}
   },
-  order: ['scan','picker','liquidity','tickers','quote','receipt','spotted','sandbox'],
+  order: ['scan','picker','liquidity','quote','details','receipt','spotted','sandbox'],
   campaign: { 'square-feature':[1200,1200], 'link-preview':[1200,630], 'profile-header':[1500,500], 'presentation':[1920,1080] },
   folders: {twitter:'06-twitter',telegram:'07-telegram'},
   twitter: {
@@ -44,22 +44,22 @@ const scouter = {
     'twitter-scan': {
       size:postSize, label:'Token scanner',
       line1:'Check tokens', line2:'in your feed.', sub:'Tap the Scouter pill in X or Telegram.',
-      alt:'Check tokens in your feed. A Scouter overlay shows the price, liquidity and top holders of TSLAx over a post on X.'
+      alt:'Check tokens in your feed. A Scouter overlay shows the price, mint address, liquidity and top holders of TSLAx over a post on X.'
     },
     'twitter-copycat': {
       size:postSize, label:'Copycat demo',
       line1:'Can you spot', line2:'the copycat?', sub:'Try the Sandbox demo without a wallet.',
-      alt:'Can you spot the copycat? Scouter shows a verified TSLAx token alongside a planted Sandbox copycat with the same ticker.'
+      alt:'Can you spot the copycat? Scouter shows a verified TSLAx token alongside the Sandbox side-by-side comparison of verified Seeker ($SKR) vs an unverified lookalike.'
     },
     'twitter-holders': {
       size:postSize, label:'Top holders',
-      line1:'Who holds', line2:'the supply?', sub:'We checked BAGWORKER in Telegram.',
-      alt:`Who holds the supply? In this snapshot of a BAGWORKER token found in Telegram, the ten largest holders accounted for ${topTenShare} of the supply. Powered by CoinGecko API https://www.coingecko.com/en/api`
+      line1:'Who holds', line2:'the supply?', sub:'We checked a fake $BONK in Telegram.',
+      alt:`Who holds the supply? In this snapshot of a $BONK copycat (E1KA...pump) checked in Telegram, a single top holder accounted for ${topTenShare} of the supply. Powered by CoinGecko API https://www.coingecko.com/en/api`
     },
     'twitter-receipt': {
       size:postSize, label:'Swap receipt',
       line1:'Swap without', line2:'leaving X.', sub:'Sign with Seed Vault on Solana Seeker.',
-      alt:'Swap without leaving X. A Scouter receipt shows 0.00077353 NVDAx received on Solana, with options to share the receipt or return to X.'
+      alt:'Swap without leaving X. A Scouter receipt shows 0.00027007 TSLAx received on Solana, with options to share the receipt or return to X.'
     }
   },
   telegram: {
@@ -70,36 +70,39 @@ const scouter = {
     'telegram-welcome': {
       size:[1280,720], label:'Pinned welcome',
       line1:'Check tokens', line2:'in Telegram.', src:'telegram-picker',
-      alt:'Check tokens in Telegram. Scouter lists three tokens over a group chat on a Solana Seeker.',
-      caption:'Welcome to Scouter. Spot a Solana token in a Telegram chat? Tap the floating pill on Android to check liquidity, see how much the top 10 holders own and review a Jupiter quote without leaving the chat.'
+      alt:'Check tokens in Telegram. Scouter separates verified $Bonk from two same-ticker $BONK copycats over Bonk Inu chat on a Solana Seeker.',
+      caption:'Welcome to Scouter. Spot a Solana token in a Telegram chat? Tap the floating pill on Android to compare mints, flag same-ticker copycats, inspect liquidity and Smart Money top traders, and review a Jupiter quote without leaving the chat.'
     },
     'telegram-picker': {
       size:telegramPostSize, label:'Token picker',
       line1:'Same ticker.', line2:'Different tokens.', src:'telegram-picker', light:1,
-      alt:'Same ticker. Different tokens. Scouter shows two BAGWORKER matches among three tokens from a Telegram chat.',
-      caption:'Two tokens in this Telegram chat share the BAGWORKER ticker. Open the Scouter picker and compare the token address with the one in the message.'
+      alt:'Same ticker. Different tokens. Scouter shows three $BONK tokens over Telegram — one Verified (DezX...B263) and two flagged Copycat (E1KA...pump, 3q5s...Xyzk).',
+      caption:'Three tokens in this Telegram message share the $BONK ticker, name, and icon — but only DezX...B263 is verified. Scouter flags the two copycat mints before you open a swap.'
     },
     'telegram-liquidity': {
       size:telegramPostSize, label:'Liquidity',
       line1:'How deep is', line2:'the pool?', src:'telegram-danger', light:4,
-      alt:'How deep is the pool? Scouter flagged very thin liquidity on a BAGWORKER token with $3.2K in its top pool at capture time.',
-      caption:'Scouter flagged thin liquidity on this BAGWORKER token. Its top pool held just $3.2K when we checked. Swipe to review, then open Details to see the pool and holder concentration. Powered by CoinGecko API https://www.coingecko.com/en/api'
+      alt:'How deep is the pool? Scouter flagged a $BONK copycat (E1KA...pump) with just $3.3K in its top pool and 100% held by a single wallet.',
+      caption:'Scouter flagged this $BONK copycat (E1KA...pump) right over Telegram: not the verified $BONK, just $3.3K in its top pool, and 100% held by 1 wallet. Swipe to review or compare mints. Powered by CoinGecko API https://www.coingecko.com/en/api'
     },
     'telegram-spotted': {
       size:telegramPostSize, label:'Spotted',
       line1:'Track tokens', line2:'in Spotted.', src:'spotted', light:6,
-      alt:'Track tokens in Spotted. Two Telegram entries show the change in price since BAGWORKER and TSLAx were first checked.',
-      caption:'What happened to that token you saw in Telegram yesterday? Open Spotted to compare its price when you first checked it with its latest price. Powered by CoinGecko API https://www.coingecko.com/en/api'
+      alt:'Track tokens in Spotted. Entries show $TSLAx with an active ±10% price alert alongside verified $Bonk.',
+      caption:'What happened to that token you saw in X or Telegram earlier? Open Spotted to track % change since your first check and toggle ±10% background price alerts. Powered by CoinGecko API https://www.coingecko.com/en/api'
     }
   }
 }
 // Group the Seeker originals by the flow on the phone, independent of store order.
 scouter.originals = [
-  {src:'x-pill',label:'X pill',alt:'The floating Scouter pill highlights TSLAx beside an xStocks post on X.'},
-  {...scouter.shots.tickers,label:'X picker'},
+  {src:'home',label:'Seeker Home',alt:'Scouter 0.5.9 Home on Solana Seeker showing Seeker SGT badge, .skr domain, live CoinGecko Solana portfolio and active scanner.'},
+  {src:'x-pill',label:'X pill',alt:'The floating Scouter pill highlights TSLAx and two more matches beside an xStocks post on X.'},
+  {src:'x-picker',label:'X picker',alt:'Scouter lists TSLAx, NVDAx and AAPLx over the same X post.'},
   {...scouter.shots.scan,label:'TSLAx check'},
   {...scouter.shots.quote,label:'TSLAx quote'},
-  {...scouter.shots.receipt,label:'NVDAx receipt'},
+  {...scouter.shots.details,label:'TSLAx details'},
+  {src:'confirm-swap',label:'Confirm swap',alt:'Dimmed and blurred mainnet swap confirmation modal showing CoinGecko fair-price check, Jupiter route, .skr wallet and Sign with Seed Vault.'},
+  {...scouter.shots.receipt,label:'TSLAx receipt'},
   {...scouter.shots.picker,label:'Telegram picker'},
   {...scouter.shots.liquidity,label:'Risk warning'},
   {...scouter.shots.spotted,label:'Spotted'},

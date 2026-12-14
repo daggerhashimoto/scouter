@@ -48,23 +48,23 @@ The first two checks work on either APK. No SOL, API keys, or scanner permission
 
 ## On Solana Seeker
 
-**Scouter 0.5.8** running on Solana Seeker — Home identity & live CoinGecko portfolio, interactive OHLCV chart with fair-price spread, and CoinGecko Analyst Details (Token-2022 permanent delegate, 24h order flow, collapsible **Largest holders**, and expanded **Top traders · Smart money**):
+**Scouter 0.5.9** running on Solana Seeker — Home identity & live CoinGecko portfolio, single-row `1h/6h/1w/1mo` trade sheet with interactive OHLCV chart & CoinGecko fair-price check, and CoinGecko Analyst Details (Token-2022 permanent delegate, GT Score, 24h order flow, collapsible **Largest holders**, and expanded **Top traders · Smart money**):
 
 <p align="center">
-  <a href="docs/readme/v058-home.png"><img src="docs/readme/v058-home.png" width="31%" alt="Scouter 0.5.8 Home on Solana Seeker showing Seeker SGT badge, .skr domain, live CoinGecko Solana portfolio, and active scanner."></a>&nbsp;
-  <a href="docs/readme/v058-quote.png"><img src="docs/readme/v058-quote.png" width="31%" alt="Scouter 0.5.8 TSLAx trade sheet with multi-interval changes, interactive OHLCV chart, Jupiter quote, and Scouter fair-price check against CoinGecko spot."></a>&nbsp;
-  <a href="docs/readme/v058-details.png"><img src="docs/readme/v058-details.png" width="31%" alt="Scouter 0.5.8 Details panel showing Token-2022 Permanent delegate, GT Score, 24h flow bar, holder distribution, collapsible Largest holders, and Smart Money top traders."></a>
+  <a href="docs/brand-kit/02-seeker/home.png"><img src="docs/readme/home.png" width="31%" alt="Scouter 0.5.9 Home on Solana Seeker showing Seeker SGT badge, .skr domain, live CoinGecko Solana portfolio, and active scanner."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/x-quote.png"><img src="docs/readme/x-quote.png" width="31%" alt="Scouter 0.5.9 TSLAx trade sheet with single-row 1h/6h/1w/1mo changes, interactive OHLCV chart, Jupiter quote, CoinGecko fair-price check, and Seed Vault button."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/x-details.png"><img src="docs/readme/x-details.png" width="31%" alt="Scouter 0.5.9 Details panel showing Token-2022 Permanent delegate, GT Score 79/100, 24h flow bar, holder distribution, collapsible Largest holders, Smart Money top traders, and Watch ±10%."></a>
 </p>
 
 <a href="docs/brand-kit/02-seeker/x-pill.png"><img src="docs/readme/x-pill.png" width="100%" alt="The floating pill shows TSLAx and two more matches over an X post."></a>
 
 <p align="center">
-  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="31%" alt="Scouter flags a Telegram token with just $3.2K in its top pool."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/x-quote.png"><img src="docs/readme/x-quote.png" width="31%" alt="A Jupiter quote for TSLAx shows a 0.27% spread against CoinGecko."></a>&nbsp;
-  <a href="docs/brand-kit/02-seeker/nvdax-receipt.png"><img src="docs/readme/nvdax-receipt.png" width="31%" alt="A separate mainnet swap receipt shows 0.00077353 NVDAx received for SOL."></a>
+  <a href="docs/brand-kit/02-seeker/telegram-danger.png"><img src="docs/readme/telegram-danger.png" width="31%" alt="Over Telegram, Scouter flags a $BONK copycat (E1KA...pump) with just $3.3K in its top pool and 100% held by a single wallet."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/confirm-swap.png"><img src="docs/readme/confirm-swap.png" width="31%" alt="Dimmed and blurred mainnet swap confirmation modal showing CoinGecko fair-price check, Jupiter route, .skr wallet, and Sign with Seed Vault."></a>&nbsp;
+  <a href="docs/brand-kit/02-seeker/tslax-receipt.png"><img src="docs/readme/tslax-receipt.png" width="31%" alt="Completed mainnet SOL to TSLAx swap receipt over X showing 0.00027007 TSLAx received, Solscan link, Share, and Back to X."></a>
 </p>
 
-Live X pill overlay, Telegram liquidity warning, TSLAx quote, and a separate mainnet NVDAx swap receipt. [Full 0.5.3 gallery](https://scouter.trade/brand/#seeker).
+Live X pill overlay, Telegram liquidity warning, dimmed mainnet swap confirmation, and a completed mainnet TSLAx swap receipt over X. [Full 0.5.9 gallery](https://scouter.trade/brand/#seeker).
 
 ## How CoinGecko API is used
 

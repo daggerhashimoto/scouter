@@ -1,11 +1,11 @@
 telegram-welcome.png
-Welcome to Scouter. Spot a Solana token in a Telegram chat? Tap the floating pill on Android to check liquidity, see how much the top 10 holders own and review a Jupiter quote without leaving the chat.
+Welcome to Scouter. Spot a Solana token in a Telegram chat? Tap the floating pill on Android to compare mints, flag same-ticker copycats, inspect liquidity and Smart Money top traders, and review a Jupiter quote without leaving the chat.
 
 telegram-picker.png
-Two tokens in this Telegram chat share the BAGWORKER ticker. Open the Scouter picker and compare the token address with the one in the message.
+Three tokens in this Telegram message share the $BONK ticker, name, and icon — but only DezX...B263 is verified. Scouter flags the two copycat mints before you open a swap.
 
 telegram-liquidity.png
-Scouter flagged thin liquidity on this BAGWORKER token. Its top pool held just $3.2K when we checked. Swipe to review, then open Details to see the pool and holder concentration. Powered by CoinGecko API https://www.coingecko.com/en/api
+Scouter flagged this $BONK copycat (E1KA...pump) right over Telegram: not the verified $BONK, just $3.3K in its top pool, and 100% held by 1 wallet. Swipe to review or compare mints. Powered by CoinGecko API https://www.coingecko.com/en/api
 
 telegram-spotted.png
-What happened to that token you saw in Telegram yesterday? Open Spotted to compare its price when you first checked it with its latest price. Powered by CoinGecko API https://www.coingecko.com/en/api
+What happened to that token you saw in X or Telegram earlier? Open Spotted to track % change since your first check and toggle ±10% background price alerts. Powered by CoinGecko API https://www.coingecko.com/en/api

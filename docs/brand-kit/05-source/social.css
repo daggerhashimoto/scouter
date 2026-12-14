@@ -37,10 +37,10 @@
 /* Frame the original overlays in native capture coordinates. */
 .hud{position:absolute;width:1020px;border-radius:78px;overflow:hidden;transform-origin:top left;box-shadow:0 40px 100px #0009}
 .hud img{position:absolute;left:-90px}
-.hud.verified{left:843px;top:91px;height:883px;transform:rotate(-4.5deg) scale(.46)}
-.hud.verified img{top:-889px}
-.hud.copycat{left:1015px;top:383px;height:1073px;transform:rotate(4deg) scale(.421)}
-.hud.copycat img{top:-585px}
+.hud.verified{left:842px;top:72px;height:1019px;transform:rotate(-4.5deg) scale(.43)}
+.hud.verified img{top:-822px}
+.hud.copycat{left:1058px;top:248px;height:1549px;transform:rotate(4deg) scale(.385)}
+.hud.copycat img{top:-345px}
 .twitter-copycat .beam{transform:translateY(32px)}
 
 .twitter-holders .beam{opacity:.48;transform:translateY(55px)}
@@ -69,14 +69,14 @@
 .telegram-post h1 span{display:block}
 .telegram-post .beam{top:166px;overflow:visible}
 .telegram-post .overlay{left:258px;top:418px;transform:scale(.67)}
-.telegram-picker .overlay{height:1086px}
-.telegram-picker .overlay img{top:-788px}
-.telegram-liquidity .overlay{height:1031px;top:435px}
-.telegram-liquidity .overlay img{top:-815px}
-.telegram-spotted .hud{width:1080px;height:268px;border-radius:54px;transform:scale(.84)}
+.telegram-picker .overlay{left:228px;top:435px;width:1020px;height:915px;border-radius:78px;transform:scale(.73)}
+.telegram-picker .overlay img{left:-90px;top:-664px}
+.telegram-liquidity .overlay{height:1315px;top:395px;left:304px;transform:scale(.58)}
+.telegram-liquidity .overlay img{top:-464px}
+.telegram-spotted .hud{width:1080px;height:412px;border-radius:54px;transform:scale(.73)}
 .telegram-spotted .hud img{left:-60px}
-.telegram-spotted .bagworker{left:95px;top:460px}
-.telegram-spotted .bagworker img{top:-750px}
-.telegram-spotted .tslax{left:202px;top:752px;height:221px}
-.telegram-spotted .tslax img{top:-1299px}
-.telegram-spotted small{position:absolute;left:0;right:0;bottom:113px;color:#b3c5d6;font-size:31px}
+.telegram-spotted .tslax{left:145px;top:405px;height:412px}
+.telegram-spotted .tslax img{top:-1227px}
+.telegram-spotted .bonk{left:255px;top:736px;height:460px}
+.telegram-spotted .bonk img{top:-1669px}
+.telegram-spotted small{position:absolute;left:0;right:0;bottom:48px;color:#b3c5d6;font-size:29px}
