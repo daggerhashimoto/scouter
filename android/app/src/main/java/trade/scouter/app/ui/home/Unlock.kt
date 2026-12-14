@@ -17,24 +17,35 @@ import android.os.Build
  * or adb install is not.
  */
 data class SettingsLock(
+    /** This Android version has restricted settings at all (Android 13 / API 33 and later). */
+    val supportsRestricted: Boolean = false,
     /** Installed from a file, so Android locks the settings below until they are allowed once. */
     val fileInstall: Boolean = false,
     /** This Android version locks Display over other apps as well as Accessibility (Android 16 and later). */
     val coversOverlay: Boolean = false,
-)
+) {
+    /** True when this Android version can restrict [step] (independent of install source). */
+    fun canRestrict(step: WalkthroughStep): Boolean = when (step) {
+        WalkthroughStep.OVERLAY -> supportsRestricted && coversOverlay
+        WalkthroughStep.SCANNER -> supportsRestricted
+        else -> false
+    }
+}
 
 /** Reads how this app was installed. */
 fun readSettingsLock(context: Context): SettingsLock {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return SettingsLock()
+    val coversOverlay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
     val source = try {
         context.packageManager.getInstallSourceInfo(context.packageName).packageSource
     } catch (_: Exception) {
-        return SettingsLock()
+        return SettingsLock(supportsRestricted = true, coversOverlay = coversOverlay)
     }
     return SettingsLock(
+        supportsRestricted = true,
         fileInstall = source == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE ||
             source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE,
-        coversOverlay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA,
+        coversOverlay = coversOverlay,
     )
 }
 
@@ -53,27 +64,25 @@ enum class UnlockStage {
 /**
  * What the walkthrough has seen of the lock in this session.
  *
- * @param blocked came back from the step's setting without the grant: Android most likely answered
- *   "App was denied access".
+ * @param blockedStep step whose Android setting came back without the grant (most likely "App was denied access").
  * @param unlocked came back from App info after the unlock guide, or chose the normal steps.
- * @param asked opened the unlock guide by hand ("Switch blocked by Android?").
+ * @param askedStep step for which the user opened the unlock guide by hand ("Switch blocked by Android?").
  */
 data class UnlockProgress(
-    val blocked: Boolean = false,
+    val blockedStep: WalkthroughStep? = null,
     val unlocked: Boolean = false,
-    val asked: Boolean = false,
+    val askedStep: WalkthroughStep? = null,
 )
 
-/** The guide [step] shows. Only Display over other apps and Accessibility can be locked. */
+/** The guide [step] shows. Only Display over other apps (Android 16+) and Accessibility (Android 13+) can be locked. */
 fun unlockStage(step: WalkthroughStep, setup: SetupState, progress: UnlockProgress): UnlockStage {
     val lockable = when (step) {
-        WalkthroughStep.OVERLAY -> !setup.grants.overlay
-        WalkthroughStep.SCANNER -> setup.hasScanner && !setup.grants.scanner
+        WalkthroughStep.OVERLAY -> !setup.grants.overlay && setup.lock.canRestrict(step)
+        WalkthroughStep.SCANNER -> setup.hasScanner && !setup.grants.scanner && setup.lock.canRestrict(step)
         else -> false
     }
     if (!lockable) return UnlockStage.NONE
-    if (progress.blocked || progress.asked) return UnlockStage.APP_INFO
+    if (progress.blockedStep == step || progress.askedStep == step) return UnlockStage.APP_INFO
     if (progress.unlocked || setup.lockCleared) return UnlockStage.NONE
-    val locked = setup.lock.fileInstall && (step == WalkthroughStep.SCANNER || setup.lock.coversOverlay)
-    return if (locked) UnlockStage.TRY else UnlockStage.NONE
+    return if (setup.lock.fileInstall) UnlockStage.TRY else UnlockStage.NONE
 }

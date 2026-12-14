@@ -662,6 +662,7 @@ private fun SubLine(hud: TokenHud) {
                     },
                     style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

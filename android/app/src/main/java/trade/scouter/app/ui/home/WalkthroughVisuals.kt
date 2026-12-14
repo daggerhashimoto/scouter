@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -87,7 +90,7 @@ internal fun WalkthroughStage(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(height)
+            .heightIn(min = height)
             .clip(StageShape)
             .background(Brush.verticalGradient(listOf(StageTop, StageBottom)))
             .drawBehind {
@@ -105,6 +108,7 @@ internal fun WalkthroughStage(
                 StageShape,
             )
             .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
         content = content,
     )
 }
@@ -234,7 +238,7 @@ internal fun WalletVisual(wallet: WalletUiState) {
         if (connected) {
             Column(
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(18.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -278,12 +282,11 @@ internal fun WalletVisual(wallet: WalletUiState) {
         } else {
             Column(
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Spacer(Modifier.height(2.dp))
                 Box(Modifier.size(106.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val base = size.minDimension / 2f
@@ -311,7 +314,10 @@ internal fun WalletVisual(wallet: WalletUiState) {
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     BreadcrumbPill(
                         if (walletKind == WalletKind.SEED_VAULT) "Seed Vault" else "Solana wallet",
                         highlighted = true,
@@ -321,9 +327,14 @@ internal fun WalletVisual(wallet: WalletUiState) {
                 }
 
                 Text(
-                    "Keys stay in your hardware wallet · Only needed to swap",
+                    if (walletKind == WalletKind.SEED_VAULT) {
+                        "Keys stay in Seed Vault · Only needed to swap"
+                    } else {
+                        "Keys stay in your wallet · Only needed to swap"
+                    },
                     style = HudType.Caption,
                     color = TextMuted,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -336,9 +347,9 @@ internal fun ReadyVisual(setup: SetupState, walletConnected: Boolean) {
     WalkthroughStage(accent = IrisMint, height = 248.dp) {
         Column(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

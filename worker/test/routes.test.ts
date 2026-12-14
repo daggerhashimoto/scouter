@@ -395,35 +395,58 @@ describe("GET /v1/token/:mint weekly + monthly", () => {
     expect(ohlcvCalls(calls)).toHaveLength(0);
   });
 
-  it("computes change.w1 and change.mo1 on intraday and 1d payloads without duplicating 1d OHLCV calls", async () => {
+  it("computes change.w1 and change.mo1 and shares one daily cache entry across 1h and 1d", async () => {
+    const { resetMemoryCache } = await import("../src/cache");
+    resetMemoryCache();
     const pricedDaily: Handler = (u) => {
       if (u.pathname.endsWith(`/networks/solana/tokens/${TSLAX}`)) return json(tokenWithPool("2026-02-11T11:43:11Z"));
       if (!u.pathname.endsWith(`/pools/${TOP_POOL}/ohlcv/day`)) return undefined;
-      // TSLAx fixture priceUsd is 351.185; give 7d close = 320 and 30d close = 400
-      return json({
-        data: {
-          attributes: {
-            ohlcv_list: [
-              [TODAY, 350, 352, 349, 351.185, 10],
-              [TODAY - 7 * DAY_SEC, 318, 322, 315, 320, 10],
-              [TODAY - 30 * DAY_SEC, 398, 405, 395, 400, 10],
-            ],
-          },
-        },
-      });
+      // TSLAx fixture priceUsd is 351.185; return 70 daily candles so we also verify 1d slices to CANDLE_LIMIT (60)
+      const list: number[][] = [];
+      for (let i = 0; i < 70; i++) {
+        const close = i === 7 ? 320 : i === 30 ? 400 : 351.185;
+        list.push([TODAY - i * DAY_SEC, close, close + 1, close - 1, close, 10]);
+      }
+      return json({ data: { attributes: { ohlcv_list: list } } });
     };
+    const cachedAnalyst = makeEnv({ COINGECKO_API_KEY: "test-cg-key", SCOUTER_CACHE: "on" });
     const calls1h = stubFetch(pricedDaily, defaultUpstream);
-    const b1h: any = await (await call(`/v1/token/${TSLAX}?tf=1h`, {}, analystEnv())).json();
+    const b1h: any = await (await call(`/v1/token/${TSLAX}?tf=1h`, {}, cachedAnalyst)).json();
     expect(b1h.change.w1).toBeCloseTo(9.75, 1);
     expect(b1h.change.mo1).toBeCloseTo(-12.2, 1);
     expect(ohlcvCalls(calls1h)).toHaveLength(2); // 1h chart + daily page 0 for w1/mo1
 
+    // Warm cache: switching 1h -> 1d reuses the exact same daily page-0 cache entry (0 OHLCV calls)
     vi.restoreAllMocks();
-    const calls1d = stubFetch(pricedDaily, defaultUpstream);
-    const b1d: any = await (await call(`/v1/token/${TSLAX}?tf=1d`, {}, analystEnv())).json();
-    expect(b1d.change.w1).toBeCloseTo(9.75, 1);
-    expect(b1d.change.mo1).toBeCloseTo(-12.2, 1);
-    expect(ohlcvCalls(calls1d)).toHaveLength(1); // 1d reuses its own daily candles
+    const calls1dWarm = stubFetch(pricedDaily, defaultUpstream);
+    const b1dWarm: any = await (await call(`/v1/token/${TSLAX}?tf=1d`, {}, cachedAnalyst)).json();
+    expect(b1dWarm.change.w1).toBeCloseTo(9.75, 1);
+    expect(b1dWarm.change.mo1).toBeCloseTo(-12.2, 1);
+    expect(b1dWarm.candles).toHaveLength(60);
+    expect(ohlcvCalls(calls1dWarm)).toHaveLength(0);
+
+    // Cold cache: 1d fetches daily page 0 once and computes w1/mo1 from it without a second OHLCV call
+    resetMemoryCache();
+    vi.restoreAllMocks();
+    const calls1dCold = stubFetch(pricedDaily, defaultUpstream);
+    const b1dCold: any = await (await call(`/v1/token/${TSLAX}?tf=1d`, {}, analystEnv())).json();
+    expect(b1dCold.change.w1).toBeCloseTo(9.75, 1);
+    expect(b1dCold.change.mo1).toBeCloseTo(-12.2, 1);
+    expect(b1dCold.candles).toHaveLength(60);
+    expect(ohlcvCalls(calls1dCold)).toHaveLength(1);
+  });
+
+  it("skips the intraday daily OHLCV fetch when the pool is younger than 6 days", async () => {
+    const youngIso = new Date((TODAY - 2 * DAY_SEC) * 1000).toISOString();
+    const calls = stubFetch(
+      (u) => (u.pathname.endsWith(`/networks/solana/tokens/${TSLAX}`) ? json(tokenWithPool(youngIso)) : undefined),
+      defaultUpstream,
+    );
+    const b: any = await (await call(`/v1/token/${TSLAX}?tf=1h`, {}, analystEnv())).json();
+    expect(b.change.w1).toBeNull();
+    expect(b.change.mo1).toBeNull();
+    expect(ohlcvCalls(calls)).toHaveLength(1); // 1h chart only; no wasted daily OHLCV call
+    expect(ohlcvCalls(calls)[0].url.pathname.endsWith("/ohlcv/hour")).toBe(true);
   });
 
   it("rejects a month code that differs from minutes only by case", async () => {

@@ -1,14 +1,14 @@
 # Install Scouter on Android
 
-[Scouter 0.5.8](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.8) has two signed APKs for the same Android app. Install one. Both include wallet signing, mainnet swaps, Sandbox, interactive charts, background ±10% price alerts, Quick Settings pill tile, search, sharing, and a clipboard pill.
+[Scouter 0.5.9](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.9) has two signed APKs for the same Android app. Install one. Both include wallet signing, mainnet swaps, Sandbox, interactive charts, background ±10% price alerts, Quick Settings pill tile, visual setup walkthrough, search, sharing, and a clipboard pill.
 
-- [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/scouter-scanner-0.5.8.apk) adds automatic detection in X (including X Lite) and Telegram (including Telegram X, Beta, Web, Forkgram, Nekogram, Nicegram, and iMe). For the demo, [install it with ADB](#install-or-update).
-- [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/scouter-0.5.8.apk) omits the Accessibility service and works without a computer. Use it if Android blocks the full APK in your browser.
+- [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-scanner-0.5.9.apk) adds automatic detection in X (including X Lite) and Telegram (including Telegram X, Beta, Web, Forkgram, Nekogram, Nicegram, and iMe). For the demo, [install it with ADB](#install-or-update).
+- [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-0.5.9.apk) omits the Accessibility service and works without a computer. Use it if Android blocks the full APK in your browser.
 
 ## Standard install on your phone
 
-1. Open `scouter-0.5.8.apk` in Chrome Downloads. If Play Protect recommends a scan, tap **Scan app**. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
-2. Open Scouter. You can choose **Set up later** to test the wallet or Sandbox without display or accessibility permissions.
+1. Open `scouter-0.5.9.apk` in Chrome Downloads. If Play Protect recommends a scan, tap **Scan app**. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
+2. Open Scouter. Follow the visual setup walkthrough — or tap **Skip** (or **Explore Sandbox first**) to test the wallet or Sandbox without display or accessibility permissions.
 3. To use the floating pill, allow **Display over other apps** and start the pill (or add the **Scouter** tile to Quick Settings). Copy a ticker or mint address, then tap the pill. Automatic detection requires the full scanner build.
 
 On Android 16, Android locks **Display over other apps** for apps installed from a file. Unlock it once: try the switch and tap **Close** on “App was denied access”, then open **App info → ⋮ → Allow restricted settings**, confirm with your PIN or fingerprint, and turn the switch on. Scouter’s setup guide shows each step.
@@ -19,23 +19,23 @@ In our test on an Android 16 Seeker, Play Protect blocked the full APK during a 
 
 For the full scanner, use a computer with [Android Debug Bridge (ADB)](https://developer.android.com/tools/releases/platform-tools). You can install directly or upgrade the standard build in place. Uninstalling first deletes local history and settings.
 
-Download `scouter-scanner-0.5.8.apk`. On macOS, run this command from the download folder to check its digest.
+Download `scouter-scanner-0.5.9.apk`. On macOS, run this command from the download folder to check its digest.
 
 ```sh
-shasum -a 256 scouter-scanner-0.5.8.apk
+shasum -a 256 scouter-scanner-0.5.9.apk
 ```
 
-Compare your download with the [published SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/SHA256SUMS).
+Compare your download with the [published SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/SHA256SUMS).
 
 ```text
-9d3124030f2231cdfa5dc6d1df3d7ca56de42df0ca26799cedadc7728985407c  scouter-scanner-0.5.8.apk
-a712c79af4de6b173a2945c5d8fd847f858a70b451c1087601dd903ad90d2bea  scouter-0.5.8.apk
+dd49879e9ab160e933a14ef2a84c22e29c46634ee49cff5495a210409fbdfcab  scouter-scanner-0.5.9.apk
+e6823990f6a097e9f37b6a95ab0f4ee7ad1915ad723431e71af1c454654810b4  scouter-0.5.9.apk
 ```
 
 Connect your Seeker by USB, enable USB debugging and authorize your computer on the phone. Run the following command.
 
 ```sh
-adb install -r scouter-scanner-0.5.8.apk
+adb install -r scouter-scanner-0.5.9.apk
 ```
 
 Open Scouter after updating. If you enabled USB debugging just for installation, turn it off when finished.

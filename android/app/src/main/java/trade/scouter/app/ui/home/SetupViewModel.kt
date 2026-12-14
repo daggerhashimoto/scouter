@@ -110,6 +110,9 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         app.scope.launch { settings.setWalkthroughSeen() }
     }
 
+    /** Synchronous grant read for ON_RESUME checks before Compose recomposes the refreshed StateFlow. */
+    fun readLiveGrants(): Grants = readGrants()
+
     private fun readGrants() = Grants(
         overlay = Settings.canDrawOverlays(app),
         notifications = NotificationManagerCompat.from(app).areNotificationsEnabled(),

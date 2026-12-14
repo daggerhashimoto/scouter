@@ -12,25 +12,31 @@ third capture at the same rows), painting out the app version line, placing a di
 or notification card on a flat backdrop so the screen behind it is not shipped, and a blank strip of
 the page colour where the status bar was on the App info screens.
 Coordinates in GuideScenes.kt are in the 1200 px wide source space, local to each crop."""
+import os
 import sys
 from PIL import Image, ImageDraw
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else 'cook/raw'
 PREVIEW = sys.argv[2] if len(sys.argv) > 2 else 'cook/frames'
-OUT = 'android/app/src/main/res/drawable-nodpi'
+OUT_MAIN = 'android/app/src/main/res/drawable-nodpi'
+OUT_SCANNER = 'android/app/src/scanner/res/drawable-nodpi'
+OUT_STORE = 'android/app/src/store/res/drawable-nodpi'
 STATUS = 110  # status bar height in px: cropped from every frame
 SHIP_W = 1080
+
+for _d in (PREVIEW, OUT_MAIN, OUT_SCANNER, OUT_STORE):
+    os.makedirs(_d, exist_ok=True)
 
 
 def load(name):
     return Image.open(f'{RAW}/{name}.png').convert('RGB')
 
 
-def save(img, name):
+def save(img, name, out_dir=OUT_MAIN):
     img.save(f'{PREVIEW}/{name}.png')
     h = round(img.height * SHIP_W / img.width)
-    img.resize((SHIP_W, h), Image.LANCZOS).save(f'{OUT}/{name}.webp', 'WEBP', quality=88, method=6)
-    print(f'{name}: source {img.width}x{img.height}')
+    img.resize((SHIP_W, h), Image.LANCZOS).save(f'{out_dir}/{name}.webp', 'WEBP', quality=88, method=6)
+    print(f'{name} ({os.path.basename(os.path.dirname(os.path.dirname(out_dir)))}): source {img.width}x{img.height}')
 
 
 def crop(name, top, bottom):
@@ -101,21 +107,23 @@ ov_list_locked = ov_list.copy()
 ov_list_locked.paste(crop('ovl-02-list-scrolled', 1526 + 11, 2054 + 11), (0, top.height))
 save(ov_list_locked, 'guide_ov_list_locked')
 
-# Accessibility: list, service page off and on, and the full-control dialog.
+# Accessibility (scanner flavor only): list, service page off and on, and the full-control dialog.
 # The service page is only ever seen at its switch. The dialog (screen box 78,490 to 1122,2217) keeps
 # the page's coordinates but stands alone on its scrim colour, like the other two dialogs.
-save(crop('ax-01-landing', STATUS, 1700), 'guide_ax_list')
+save(crop('ax-01-landing', STATUS, 1700), 'guide_ax_list', OUT_SCANNER)
 # The list one back swipe returns to, the scanner row now "On": the window the guide left it at.
-save(crop('ax-05-list-after', STATUS + 330, STATUS + 330 + 900), 'guide_ax_listed')
-save(crop('ax-02-service-off', STATUS, 1270), 'guide_ax_off')  # down to the Options heading
-save(crop('ax-04-service-on', STATUS, 1270), 'guide_ax_on')  # same cut as guide_ax_off
+save(crop('ax-05-list-after', STATUS + 330, STATUS + 330 + 900), 'guide_ax_listed', OUT_SCANNER)
+save(crop('ax-02-service-off', STATUS, 1270), 'guide_ax_off', OUT_SCANNER)  # down to the Options heading
+save(crop('ax-04-service-on', STATUS, 1270), 'guide_ax_on', OUT_SCANNER)  # same cut as guide_ax_off
 # The same list while Android's lock on file installs is on: the scanner row greyed out, "Controlled by
 # Restricted Setting". Same cut as guide_ax_list, so the guides share coordinates.
-save(crop('rs-01-landing', STATUS, 1700), 'guide_ax_locked')
-save(isolated(crop('ax-03-dialog', STATUS, 2290), (78, 490 - STATUS, 1122, 2217 - STATUS), (11, 13, 14)), 'guide_ax_dialog')
+save(crop('rs-01-landing', STATUS, 1700), 'guide_ax_locked', OUT_SCANNER)
+save(isolated(crop('ax-03-dialog', STATUS, 2290), (78, 490 - STATUS, 1122, 2217 - STATUS), (11, 13, 14)), 'guide_ax_dialog', OUT_SCANNER)
 
 # Restricted setting: the denial dialog, App info, and its overflow menu.
-save(on_backdrop(load('rs-02-after-tap'), (78, 821, 1122, 1886), (11, 13, 14), 37, 38), 'guide_rs_denied')
+# Padded to 1400 px tall on its own scrim colour so it fills OverlayTryGuide's 1400 px viewport with
+# no bottom seam, while RestrictedGuide and ScannerTryGuide crop cleanly to 1140 px via top = 130.
+save(on_backdrop(load('rs-02-after-tap'), (78, 821, 1122, 1886), (11, 13, 14), 167, 168), 'guide_rs_denied')
 save(padded(crop('rs-03-appinfo', STATUS, 1320), 60), 'guide_rs_appinfo')  # stops above the usage rows
 save(padded(crop('rs-04-menu', STATUS, 1320), 60), 'guide_rs_menu')
 
@@ -129,15 +137,22 @@ shade.paste(tiles, (0, 0))
 shade.paste(card, (0, tiles.height))
 save(shade, 'guide_nt_shade')
 
-# Welcome: Scouter's own post open in the X app with the real pill over it, then the cards the pill opens.
-# Only the project's own post is on screen; the reply bar and X's tab bar fall below the crop.
-save(crop('wl-05-x-post', STATUS, 1240), 'guide_wl_post')   # the pill announcing the tickers it found
-save(crop('wl-06-x-pill', STATUS, 1240), 'guide_wl_pill')   # the pill settled at the edge, with its count
-save(crop('wl-07-x-pick', STATUS, 1240), 'guide_wl_pick')   # the tokens on screen
-save(crop('wl-08-x-card', STATUS, 1240), 'guide_wl_card')   # one token's card
+# Welcome (scanner flavor): Scouter's own post open in the X app with the real pill over it, then the
+# cards the pill opens. Only the project's own post is on screen; the reply bar and X's tab bar fall below.
+wl_post = crop('wl-05-x-post', STATUS, 1240)
+save(wl_post, 'guide_wl_post', OUT_SCANNER)                         # the pill announcing the tickers it found
+save(crop('wl-06-x-pill', STATUS, 1240), 'guide_wl_pill', OUT_SCANNER)  # the pill settled at the edge, with its count
+save(crop('wl-07-x-pick', STATUS, 1240), 'guide_wl_pick', OUT_SCANNER)  # the tokens on screen
+save(crop('wl-08-x-card', STATUS, 1240), 'guide_wl_card', OUT_SCANNER)  # one token's card
 
-# Welcome (Standard / non-scanner build): real clipboard flow on the same post with the quiet pill.
-save(crop('wl-cb-02-selected', STATUS, 1240), 'guide_wl_cb_select')  # post selected with Android's Copy toolbar
-save(crop('wl-cb-01-post', STATUS, 1240), 'guide_wl_cb_pill')        # quiet pill at the edge (no badge/callout)
-save(crop('wl-cb-03-pick', STATUS, 1240), 'guide_wl_cb_pick')        # "3 tokens in your clipboard" picker
-save(crop('wl-cb-04-card', STATUS, 1240), 'guide_wl_cb_card')        # one token's card matching picker price
+# Welcome (store / Standard flavor): real clipboard flow on the same post. After tapping Copy, the pill
+# pops out with "$TSLAX +2" (pixel-aligned real pill composited onto the identical post capture), then
+# retracts to the edge pill before opening "3 tokens in your clipboard".
+wl_cb_pill = crop('wl-cb-01-post', STATUS, 1240)
+wl_cb_popup = wl_cb_pill.copy()
+wl_cb_popup.paste(wl_post.crop((718, 396, 1200, 572)), (718, 396))
+save(crop('wl-cb-02-selected', STATUS, 1240), 'guide_wl_cb_select', OUT_STORE)  # post selected + Copy toolbar
+save(wl_cb_popup, 'guide_wl_cb_popup', OUT_STORE)                               # pill popping up with "$TSLAX +2"
+save(wl_cb_pill, 'guide_wl_cb_pill', OUT_STORE)                                 # quiet pill at the edge
+save(crop('wl-cb-03-pick', STATUS, 1240), 'guide_wl_cb_pick', OUT_STORE)        # "3 tokens in your clipboard" picker
+save(crop('wl-cb-04-card', STATUS, 1240), 'guide_wl_cb_card', OUT_STORE)        # one token's card matching picker price

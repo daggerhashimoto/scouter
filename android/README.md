@@ -101,7 +101,7 @@ Android may restrict Accessibility for apps installed from a browser or file man
 | `scanner/` | `TokenExtractor` (cashtags, Solana mints, Telegram bot deep links), `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`, covers X, X Lite, Telegram, Telegram X/Beta/Web, Forkgram, Nekogram, Nicegram, iMe) |
 | `overlay/` | `PillService` (host), `OverlayController`, `PillState`, draggable edge pill with gesture exclusion, and `ScouterTileService` (Quick Settings tile) |
 | `alerts/` | `PriceAlertStore` and `PriceAlertJobService` (`JobScheduler` periodic 15-min CoinGecko `/v1/prices` watcher with one-tap trade notifications) |
-| `ui/home/` | Home (Seeker Genesis Token badge, `.skr` domain, live CoinGecko portfolio summary), plus the setup card and `SetupViewModel` shared with Settings |
+| `ui/home/` | Home (Seeker Genesis Token badge, `.skr` domain, live CoinGecko portfolio summary), full-screen animated visual setup walkthrough (`SetupWalkthrough.kt`, `GuidePlayer.kt`, `Unlock.kt`), plus the setup card and `SetupViewModel` shared with Settings |
 | `data/` | Worker client and its models, corruption-safe DataStore settings, and `fsync`-backed atomic JSON stores |
 | `data/SpottedStore`, `ui/spotted/` | The Spotted log: `spotted.json` (last 200, one entry per mint) written when the sheet loads a token, with "% since spotted" from `/v1/prices`, per-token ±10% alerts, and remove/clear controls |
 | `swap/` | Base-unit math, `TxInspector` (pre-signing Solana legacy/v0 wire transaction verification), `SeedVaultExecutor`, and `PaperExecutor` |

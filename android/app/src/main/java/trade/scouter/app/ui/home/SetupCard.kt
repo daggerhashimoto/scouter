@@ -53,10 +53,10 @@ import trade.scouter.app.ui.theme.TextSecondary
 
 /** Grant and toggle callbacks shared by the Home setup card, walkthrough, and Settings. */
 class SetupActions(
-    val onAllowOverlay: () -> Unit = {},
+    val onAllowOverlay: () -> Boolean = { true },
     val onAllowNotifications: () -> Unit = {},
-    val onOpenAccessibility: () -> Unit = {},
-    val onOpenAppInfo: () -> Unit = {},
+    val onOpenAccessibility: () -> Boolean = { true },
+    val onOpenAppInfo: () -> Boolean = { true },
     val onOpenWalkthrough: () -> Unit = {},
     val onPillChange: (Boolean) -> Unit = {},
     val onScanChange: (Boolean) -> Unit = {},
@@ -150,8 +150,8 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
             }
         }
         val (button, onClick) = when {
-            needsOverlay -> (if (compact) "Allow overlay" else "Allow display over apps") to actions.onAllowOverlay
-            needsScanner -> "Open Accessibility" to actions.onOpenAccessibility
+            needsOverlay -> (if (compact) "Allow overlay" else "Allow display over apps") to { actions.onAllowOverlay(); Unit }
+            needsScanner -> "Open Accessibility" to { actions.onOpenAccessibility(); Unit }
             else -> "Turn on the pill" to { actions.requestPill(state, true) }
         }
         Box(
@@ -177,7 +177,9 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
                 QuietAction("Set up later", actions.onDismiss, color = TextSecondary)
             }
         }
-        if (needsOverlay || needsScanner) {
+        val canBeBlocked = (needsOverlay && state.lock.canRestrict(WalkthroughStep.OVERLAY)) ||
+            (!needsOverlay && needsScanner && state.lock.canRestrict(WalkthroughStep.SCANNER))
+        if (canBeBlocked) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 QuietAction(if (help) "Hide help" else "Switch blocked by Android?", { help = !help }, color = TextMuted)
             }

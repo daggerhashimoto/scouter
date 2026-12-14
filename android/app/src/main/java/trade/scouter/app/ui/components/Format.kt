@@ -62,7 +62,8 @@ fun formatCompactUsd(value: Double?): String {
 /** `+2.59%` / `-0.87%`. */
 fun formatPercent(value: Double?, signed: Boolean = true): String {
     if (value == null || !value.isFinite()) return DASH
-    return if (signed) String.format(Locale.US, "%+.2f%%", value) else String.format(Locale.US, "%.1f%%", value)
+    val clean = if (abs(value) < (if (signed) 0.005 else 0.05)) 0.0 else value
+    return if (signed) String.format(Locale.US, "%+.2f%%", clean) else String.format(Locale.US, "%.1f%%", clean)
 }
 
 /** Token amounts: grouped, at most 6 significant digits below 1 and 4 decimals above. */

@@ -87,7 +87,7 @@ fun SettingsScreen(
             )
             if (!setup.grants.overlay) {
                 Spacer(Modifier.height(14.dp))
-                SmallGlassButton("Allow display over apps", actions.onAllowOverlay)
+                SmallGlassButton("Allow display over apps", { actions.onAllowOverlay() })
             }
         }
 
@@ -111,7 +111,7 @@ fun SettingsScreen(
                 }
                 if (!setup.grants.scanner) {
                     Spacer(Modifier.height(10.dp))
-                    SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+                    SmallGlassButton("Open Accessibility", { actions.onOpenAccessibility() })
                 }
                 ScannerPrivacy()
             }

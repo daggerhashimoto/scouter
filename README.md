@@ -12,14 +12,14 @@
 
 ## Install
 
-Choose one signed `0.5.8` APK — both support wallet signing, mainnet swaps, Sandbox, interactive charts, Quick Settings, and price alerts. Scouter `0.5.6` has been submitted to the Solana Mobile dApp Store.
+Choose one signed `0.5.9` APK — both support wallet signing, mainnet swaps, Sandbox, interactive charts, Quick Settings, and price alerts. Scouter `0.5.6` has been submitted to the Solana Mobile dApp Store.
 
-| Download | How to try Scouter 0.5.8 |
+| Download | How to try Scouter 0.5.9 |
 | --- | --- |
-| [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/scouter-0.5.8.apk) | Open on your phone (no Accessibility service). Search, share text, tap the clipboard pill, or toggle from Quick Settings. |
-| [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.8/scouter-scanner-0.5.8.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic token detection in X and Telegram, as shown in the demo. |
+| [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-0.5.9.apk) | Open on your phone (no Accessibility service). Search, share text, tap the clipboard pill, or toggle from Quick Settings. |
+| [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-scanner-0.5.9.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic token detection in X and Telegram, as shown in the demo. |
 
-[Install guide](docs/INSTALL.md) · [Release and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.8)
+[Install guide](docs/INSTALL.md) · [Release and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.9)
 
 ## Why this only works on Seeker
 
@@ -72,7 +72,7 @@ Scouter’s production Cloudflare Worker (`https://api.scouter.trade`) runs in *
 
 | Feature | CoinGecko Analyst endpoints | How the data helps |
 | --- | --- | --- |
-| Token safety & flow | `tokens/{mint}?include=top_pools`, `tokens/{mint}/info` | Top-pool liquidity, GT score, 24h buys/sells & unique traders, multi-interval `5m/1h/6h/24h` changes, holder distribution tiers, and authorities (combined with Solana RPC Token-2022 mint extension inspection). Scouter flags [Danger](worker/src/scouterCheck.ts) below **$10,000** liquidity or on dangerous untrusted authorities/extensions. |
+| Token safety & flow | `tokens/{mint}?include=top_pools`, `tokens/{mint}/info` | Top-pool liquidity, GT score, 24h buys/sells & unique traders, multi-interval `1h/6h/24h/1w/1mo` changes, holder distribution tiers, and authorities (combined with Solana RPC Token-2022 mint extension inspection). Scouter flags [Danger](worker/src/scouterCheck.ts) below **$10,000** liquidity or on dangerous untrusted authorities/extensions. |
 | Interactive OHLCV charts | `pools/{pool}`, `pools/{pool}/ohlcv/{timeframe}` | Touch-scrubbable candlesticks across `15m`, `1h`, `4h`, `1d`, `1w`, and `1mo` with live OHLC readout and haptic ticks. |
 | Holders & Smart Money | `tokens/{mint}/top_holders`, `tokens/{mint}/top_traders` | Visual top-10 concentration bar, collapsible **Largest holders** with Solscan links, and collapsible **Top traders · Smart money** showing realized P&L and buy/sell counts. |
 | Fair-price swap check | `simple/networks/solana/token_price/{mints}` | Scouter [warns](worker/src/fairPrice.ts) when a Jupiter quote falls more than **3%** below fresh CoinGecko spot value, showing the USD leg comparison inline. |
@@ -144,7 +144,7 @@ Built for [Long Tail · Seeker Mobile Apps](https://superteam.fun/earn/listing/l
 | 11 | Added [Seeker identity](https://github.com/daggerhashimoto/scouter/commit/0ac65c6d612ac416188f9edac33eb32a4f4d45d3) to Home and the trade sheet. |
 | 12 | Added [open X post detection and trade confirmation checks](https://github.com/daggerhashimoto/scouter/commit/d1f40cb50232460d9e1e64bbcec084a54c8c7487). |
 | 13 | Published [0.5.5 APKs](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.5), submitted `0.5.6` to the Solana Mobile dApp Store, and added guided SKR mint comparison and open-post scanner fixes in `0.5.7`. |
-| 14 | Released [v0.5.8](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.8): CoinGecko Analyst Smart Money top traders, 24h order flow, Token-2022 extension checks, interactive scrubbable OHLCV charts, live Home portfolio, in-sheet Seed Vault connect, Quick Settings tile, background ±10% price alerts, client-side Solana tx verification, and cold-launch ANR fix. |
+| 14 | Released [v0.5.8](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.8) (CoinGecko Analyst Smart Money top traders, 24h order flow, Token-2022 extension checks, interactive scrubbable OHLCV charts, live Home portfolio, in-sheet Seed Vault connect, Quick Settings tile, background ±10% price alerts, client-side Solana tx verification, cold-launch ANR fix) and prepared `v0.5.9` (full-screen animated Seeker setup walkthrough with Android 16 file-install unlock guide, single-row `1h/6h/1w/1mo` price changes, and dimmed/blurred swap confirmation modal). |
 
 </details>
 

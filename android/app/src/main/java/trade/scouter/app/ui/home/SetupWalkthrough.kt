@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +132,7 @@ fun SetupWalkthroughScreen(
     onClose: () -> Unit,
     onFinishToSandbox: () -> Unit,
     initialStep: WalkthroughStep = WalkthroughStep.WELCOME,
+    readLiveGrants: () -> Grants = { setup.grants },
 ) {
     val steps = remember(setup.hasScanner) { walkthroughSteps(setup.hasScanner) }
     val startIndex = remember(initialStep, steps) { steps.indexOf(initialStep).coerceAtLeast(0) }
@@ -137,50 +142,63 @@ fun SetupWalkthroughScreen(
     val reducedMotion = rememberReducedMotion()
     val haptics = LocalHapticFeedback.current
 
-    // Android's lock on apps installed from a file (Unlock.kt). Display over other apps and Accessibility
-    // can be locked; the walkthrough follows what the user tried and where they came back from.
-    // The step whose Android setting the user went to: coming back without its grant means Android
-    // most likely answered "App was denied access", so the unlock in App info is next.
+    // Android's lock on apps installed from a file (Unlock.kt). Display over other apps (Android 16+)
+    // and Accessibility (Android 13+) can be locked; blocked/asked state is scoped per step so
+    // skipping one step never pushes another step straight into App info.
     var awaitingSetting by rememberSaveable { mutableStateOf<WalkthroughStep?>(null) }
     // The user went to App info from the unlock guide: when they come back the switch is next.
     var awaitingAppInfo by rememberSaveable { mutableStateOf(false) }
-    var unlockBlocked by rememberSaveable { mutableStateOf(false) }
+    var blockedStep by rememberSaveable { mutableStateOf<WalkthroughStep?>(null) }
     var unlockDone by rememberSaveable { mutableStateOf(false) }
-    var unlockAsked by rememberSaveable { mutableStateOf(false) }
-    val unlock = UnlockProgress(blocked = unlockBlocked, unlocked = unlockDone, asked = unlockAsked)
-    // Step of the unlock guide that is pointing at one of this page's own buttons, or -1.
-    var guidePageStep by remember { mutableIntStateOf(-1) }
+    var askedStep by rememberSaveable { mutableStateOf<WalkthroughStep?>(null) }
+    val unlock = UnlockProgress(blockedStep = blockedStep, unlocked = unlockDone, askedStep = askedStep)
+    // Step of the unlock guide pointing at this page's own button, tagged with its owning step so an
+    // outgoing AnimatedContent pane's onDispose cannot clobber the active step's cue.
+    var guideCue by remember { mutableStateOf<Pair<WalkthroughStep, Int>?>(null) }
+    val guidePageStep = if (guideCue?.first == step) guideCue?.second ?: -1 else -1
     val setupLatest by rememberUpdatedState(setup)
+    val readLiveGrantsLatest by rememberUpdatedState(readLiveGrants)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
             awaitingSetting?.let { tried ->
                 awaitingSetting = null
+                val liveGrants = readLiveGrantsLatest()
                 val granted = when (tried) {
-                    WalkthroughStep.OVERLAY -> setupLatest.grants.overlay
-                    WalkthroughStep.SCANNER -> setupLatest.grants.scanner
+                    WalkthroughStep.OVERLAY -> liveGrants.overlay
+                    WalkthroughStep.SCANNER -> liveGrants.scanner
                     else -> true
                 }
-                if (!granted) unlockBlocked = true
+                if (!granted && setupLatest.lock.canRestrict(tried)) blockedStep = tried
             }
             if (awaitingAppInfo) {
                 // Unlocked or not, the switch is the next thing to try; if Android still blocks it,
                 // coming back without the grant opens the unlock guide again.
                 awaitingAppInfo = false
-                unlockBlocked = false
-                unlockAsked = false
+                blockedStep = null
+                askedStep = null
                 unlockDone = true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    // A grant can land a moment after the resume that brought the user back: it settles the unlock.
-    LaunchedEffect(setup.grants.overlay, setup.grants.scanner) {
-        if (setup.grants.overlay || setup.grants.scanner) {
-            unlockBlocked = false
-            unlockAsked = false
+    // A grant can land a moment after the resume that brought the user back: settle the unlock
+    // only for steps whose lock is actually cleared.
+    LaunchedEffect(setup.lockCleared, setup.grants.overlay, setup.grants.scanner) {
+        if (setup.lockCleared) {
+            blockedStep = null
+            askedStep = null
+        } else {
+            if (setup.grants.overlay) {
+                if (blockedStep == WalkthroughStep.OVERLAY) blockedStep = null
+                if (askedStep == WalkthroughStep.OVERLAY) askedStep = null
+            }
+            if (setup.grants.scanner) {
+                if (blockedStep == WalkthroughStep.SCANNER) blockedStep = null
+                if (askedStep == WalkthroughStep.SCANNER) askedStep = null
+            }
         }
     }
 
@@ -192,7 +210,7 @@ fun SetupWalkthroughScreen(
         WalkthroughStep.WALLET -> wallet.address != null
         WalkthroughStep.WELCOME, WalkthroughStep.READY -> false
     }
-    var grantedOnEntry by remember(step) { mutableStateOf(stepGranted) }
+    var grantedOnEntry by rememberSaveable(step) { mutableStateOf(stepGranted) }
     LaunchedEffect(step, stepGranted) {
         if (!grantedOnEntry && stepGranted && safeIndex < steps.lastIndex) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -221,6 +239,13 @@ fun SetupWalkthroughScreen(
         Modifier
             .fillMaxSize()
             .obsidianBackdrop()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
+                    }
+                }
+            }
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
@@ -256,8 +281,14 @@ fun SetupWalkthroughScreen(
                 setup = setup,
                 wallet = wallet,
                 unlock = unlock,
-                onAskUnlock = { unlockAsked = true },
-                onGuidePageStep = { guidePageStep = it },
+                onAskUnlock = { askedStep = current },
+                onGuidePageStep = { pageStep ->
+                    if (pageStep >= 0) {
+                        guideCue = current to pageStep
+                    } else if (guideCue?.first == current) {
+                        guideCue = null
+                    }
+                },
             )
         }
 
@@ -269,20 +300,17 @@ fun SetupWalkthroughScreen(
             guidePageStep = guidePageStep,
             onNext = ::goNext,
             onAllowOverlay = {
-                awaitingSetting = WalkthroughStep.OVERLAY
-                actions.onAllowOverlay()
+                if (actions.onAllowOverlay()) awaitingSetting = WalkthroughStep.OVERLAY
             },
             onOpenAccessibility = {
-                awaitingSetting = WalkthroughStep.SCANNER
-                actions.onOpenAccessibility()
+                if (actions.onOpenAccessibility()) awaitingSetting = WalkthroughStep.SCANNER
             },
             onOpenAppInfo = {
-                awaitingAppInfo = true
-                actions.onOpenAppInfo()
+                if (actions.onOpenAppInfo()) awaitingAppInfo = true
             },
             onNormalSteps = {
-                unlockBlocked = false
-                unlockAsked = false
+                if (blockedStep == step) blockedStep = null
+                if (askedStep == step) askedStep = null
                 unlockDone = true
             },
             onAllowNotifications = actions.onAllowNotifications,
@@ -291,6 +319,7 @@ fun SetupWalkthroughScreen(
                 if (setup.grants.overlay && !setup.pillOn) actions.onPillChange(true)
                 onClose()
             },
+            onExploreSandbox = onFinishToSandbox,
             onTrySandbox = {
                 if (setup.grants.overlay && !setup.pillOn) actions.onPillChange(true)
                 onFinishToSandbox()
@@ -365,7 +394,7 @@ private fun WalkthroughTopBar(
             }
         }
 
-        Box(Modifier.size(width = 56.dp, height = 48.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.widthIn(min = 56.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
             if (showSkip) {
                 QuietAction("Skip", onSkip, color = TextSecondary)
             }
@@ -414,7 +443,7 @@ private fun WalkthroughStepContent(
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
-                GuideStage(if (setup.hasScanner) WelcomeGuide else WelcomeGuideClipboard)
+                GuideStage(WelcomeGuideScene)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     if (setup.hasScanner) {
@@ -455,7 +484,7 @@ private fun WalkthroughStepContent(
                     granted = setup.grants.overlay,
                     onPageStep = onGuidePageStep,
                 )
-                if (stage == UnlockStage.NONE && !setup.grants.overlay) {
+                if (stage == UnlockStage.NONE && !setup.grants.overlay && setup.lock.canRestrict(WalkthroughStep.OVERLAY)) {
                     Spacer(Modifier.height(12.dp))
                     RestrictedRescueChip(onClick = onAskUnlock)
                 }
@@ -482,17 +511,21 @@ private fun WalkthroughStepContent(
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
-                LockableGuideStage(
-                    normal = ScannerGuide,
-                    firstTry = ScannerTryGuide,
-                    stage = stage,
-                    granted = setup.grants.scanner,
-                    onPageStep = onGuidePageStep,
-                )
+                val scannerNormal = ScannerGuideScene
+                val scannerFirstTry = ScannerTryGuideScene
+                if (scannerNormal != null && scannerFirstTry != null) {
+                    LockableGuideStage(
+                        normal = scannerNormal,
+                        firstTry = scannerFirstTry,
+                        stage = stage,
+                        granted = setup.grants.scanner,
+                        onPageStep = onGuidePageStep,
+                    )
+                }
                 // In the unlock nothing sits between the guide's arrow and the button it points at.
                 if (stage != UnlockStage.APP_INFO && !setup.grants.scanner) {
                     Spacer(Modifier.height(12.dp))
-                    if (stage == UnlockStage.NONE) {
+                    if (stage == UnlockStage.NONE && setup.lock.canRestrict(WalkthroughStep.SCANNER)) {
                         RestrictedRescueChip(onClick = onAskUnlock)
                         Spacer(Modifier.height(8.dp))
                     }
@@ -596,6 +629,7 @@ private fun WalkthroughBottomBar(
     onAllowNotifications: () -> Unit,
     onConnectWallet: () -> Unit,
     onStartPillAndClose: () -> Unit,
+    onExploreSandbox: () -> Unit,
     onTrySandbox: () -> Unit,
 ) {
     val walletKind = LocalWalletKind.current
@@ -611,7 +645,7 @@ private fun WalkthroughBottomBar(
             WalkthroughStep.WELCOME -> {
                 PrimaryCta("Set up Scouter", onClick = onNext, accent = IrisMint)
                 Spacer(Modifier.height(4.dp))
-                QuietAction("Explore Sandbox first", onTrySandbox, color = TextSecondary)
+                QuietAction("Explore Sandbox first", onExploreSandbox, color = TextSecondary)
             }
 
             WalkthroughStep.OVERLAY -> {
@@ -620,7 +654,11 @@ private fun WalkthroughBottomBar(
                 } else if (unlockStage == UnlockStage.APP_INFO) {
                     AppInfoButton(guidePageStep, onOpenAppInfo)
                     Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         QuietAction("Back to the normal steps", onNormalSteps, color = TextSecondary)
                         QuietAction("Skip for now", onNext, color = TextSecondary)
                     }
@@ -637,7 +675,11 @@ private fun WalkthroughBottomBar(
                 } else if (unlockStage == UnlockStage.APP_INFO) {
                     AppInfoButton(guidePageStep, onOpenAppInfo)
                     Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         QuietAction("Back to the normal steps", onNormalSteps, color = TextSecondary)
                         QuietAction("Use clipboard mode", onNext, color = TextSecondary)
                     }

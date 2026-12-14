@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,11 +70,12 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import trade.scouter.app.ui.components.CheckGlyph
@@ -163,6 +166,9 @@ internal enum class GuideEnter {
     /** Android's back gesture: a swipe from the left edge carries the page off, and the one before it is back. */
     Pop,
 
+    /** A part of the new screen ([GuideBeat.from]) slides out from its right edge over the old screen. */
+    Expand,
+
     /** A part of the old screen ([GuideBeat.from]) draws back into its right edge and leaves the new screen. */
     Retract,
 }
@@ -243,24 +249,39 @@ internal data class GuideScene(
     val doneLabel: String = "",
 )
 
-private class GuideFrames(val screens: List<ImageBitmap>, val bars: List<ImageBitmap?>)
+private class GuideFrames(val screens: List<ImageBitmap?>, val bars: List<ImageBitmap?>)
 
-/** Decodes a scene's frames off the main thread. Null until all of them are ready. */
+/**
+ * Decodes a scene's frames off the main thread. Resets immediately when [scene] or [onlyScreen]
+ * changes so a canvas never indexes stale bitmaps, and decodes only [onlyScreen] when showing the
+ * static granted frame.
+ */
 @Composable
-private fun rememberGuideFrames(scene: GuideScene): GuideFrames? {
-    val resources = LocalContext.current.resources
+private fun rememberGuideFrames(scene: GuideScene, onlyScreen: Int? = null): GuideFrames? {
+    val resources = LocalResources.current
     // Hardware bitmaps keep the decoded frames out of the Java heap; the preview renderer cannot draw them.
     val hardware = !LocalInspectionMode.current
-    val frames by produceState<GuideFrames?>(null, scene) {
+    val frames by produceState<GuideFrames?>(null, scene, onlyScreen) {
+        value = null
         value = withContext(Dispatchers.Default) {
             val options = BitmapFactory.Options().apply {
                 if (hardware) inPreferredConfig = Bitmap.Config.HARDWARE
             }
-            fun load(id: Int): ImageBitmap = BitmapFactory.decodeResource(resources, id, options).asImageBitmap()
-            GuideFrames(
-                screens = scene.screens.map { load(it.image) },
-                bars = scene.screens.map { screen -> screen.pinnedBar?.let(::load) },
-            )
+            fun load(id: Int): ImageBitmap? {
+                ensureActive()
+                return BitmapFactory.decodeResource(resources, id, options)?.asImageBitmap()
+            }
+            val screens = scene.screens.mapIndexed { index, screen ->
+                if (onlyScreen != null && index != onlyScreen) {
+                    null
+                } else {
+                    load(screen.image) ?: return@withContext null
+                }
+            }
+            val bars = scene.screens.mapIndexed { index, screen ->
+                if (onlyScreen != null && index != onlyScreen) null else screen.pinnedBar?.let(::load)
+            }
+            GuideFrames(screens = screens, bars = bars)
         }
     }
     return frames
@@ -514,12 +535,16 @@ private suspend fun GuideState.play(scene: GuideScene, reduced: Boolean) = corou
         if (first) {
             exit.snapTo(0f)
             screenAlpha.snapTo(1f)
-            intro.animateTo(1f, tween(260))
+            if (reduced) intro.snapTo(1f) else intro.animateTo(1f, tween(260))
         } else {
             screenAlpha.snapTo(0f)
             exit.snapTo(0f)
-            if (!reduced) delay(40)
-            screenAlpha.animateTo(1f, tween(140, easing = LinearEasing))
+            if (reduced) {
+                screenAlpha.snapTo(1f)
+            } else {
+                delay(40)
+                screenAlpha.animateTo(1f, tween(140, easing = LinearEasing))
+            }
         }
     }
 
@@ -566,6 +591,7 @@ private suspend fun GuideState.play(scene: GuideScene, reduced: Boolean) = corou
             enter == GuideEnter.Fade -> transition.animateTo(1f, tween(160, easing = LinearEasing))
             enter == GuideEnter.Replace -> transition.animateTo(1f, tween(if (overPlate) 160 else 300, easing = LinearEasing))
             enter == GuideEnter.Reveal -> transition.animateTo(1f, tween(420, easing = LinearEasing))
+            enter == GuideEnter.Expand -> transition.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
             enter == GuideEnter.Retract -> transition.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
             enter == GuideEnter.Drop -> drop()
             enter == GuideEnter.Pop -> pop(beat, after)
@@ -618,7 +644,11 @@ private suspend fun GuideState.play(scene: GuideScene, reduced: Boolean) = corou
                     // Nothing covers the change here, so the old outline is gone before the new one shows.
                     fading?.join()
                     if (top.value != beat.top.toFloat()) {
-                        top.animateTo(beat.top.toFloat(), tween(720, easing = FastOutSlowInEasing))
+                        if (reduced) {
+                            top.snapTo(beat.top.toFloat())
+                        } else {
+                            top.animateTo(beat.top.toFloat(), tween(720, easing = FastOutSlowInEasing))
+                        }
                     }
                 }
             }
@@ -669,7 +699,7 @@ private suspend fun GuideState.play(scene: GuideScene, reduced: Boolean) = corou
             }
             // Without motion each still is held longer; a tap's own pause already covers its beat.
             val still = beat.action == GuideAction.Watch || beat.action == GuideAction.Back
-            delay(if (reduced && still) beat.hold + 900L else beat.hold.toLong())
+            delay(if (reduced && still && beat.hold >= 200) beat.hold + 900L else beat.hold.toLong())
             outline?.join()
         }
     }
@@ -726,7 +756,7 @@ internal fun GuideStage(
     onPageStep: ((Int) -> Unit)? = null,
 ) {
     val reduced = rememberReducedMotion()
-    val frames = rememberGuideFrames(scene)
+    val frames = rememberGuideFrames(scene, onlyScreen = if (granted) scene.doneScreen else null)
     val state = remember(scene) { GuideState(scene) }
     val edge = if (granted) Mint else accent
 
@@ -800,9 +830,15 @@ private fun GuidePlateView(scene: GuideScene, state: GuideState) {
     val named = scene.plates[state.plateStep]
     val plate = named ?: DefaultPlate
     val result = named == null && scene.doneLabel.isNotEmpty()
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = state.plate.value }) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = state.plate.value }
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 28.dp),
+            Modifier.weight(1f),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -811,12 +847,18 @@ private fun GuidePlateView(scene: GuideScene, state: GuideState) {
             } else if (plate.mark == GuidePlateMark.Lock) {
                 LockGlyph(TextPrimary.copy(alpha = 0.86f), Modifier.size(width = 30.dp, height = 36.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             if (result || plate.mark == GuidePlateMark.Check) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CheckGlyph(Mint, Modifier.size(14.dp), stroke = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (result) scene.doneLabel else plate.text, style = AppType.BodyStrong, color = Mint)
+                    Text(
+                        if (result) scene.doneLabel else plate.text,
+                        style = AppType.BodyStrong,
+                        color = Mint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             } else {
                 Text(
@@ -824,20 +866,26 @@ private fun GuidePlateView(scene: GuideScene, state: GuideState) {
                     style = AppType.BodyStrong,
                     color = if (plate.logo) TextMuted else TextPrimary,
                     textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (plate.note.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text(plate.note, style = HudType.Label, color = TextMuted, textAlign = TextAlign.Center)
+                Text(
+                    plate.note,
+                    style = HudType.Label,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         if (state.plateStep in scene.pageSteps) {
             // The next press is a real button of the page, under this window: its name, and an arrow that
             // leaves through the window's lower edge. White, as the outline the page puts on that button.
-            Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (plate.pointer.isNotEmpty()) {
                     Text(
                         plate.pointer,
@@ -846,10 +894,12 @@ private fun GuidePlateView(scene: GuideScene, state: GuideState) {
                             .padding(horizontal = 18.dp, vertical = 9.dp),
                         style = AppType.BodyStrong,
                         color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-                Canvas(Modifier.size(width = 30.dp, height = 44.dp)) {
+                Canvas(Modifier.size(width = 30.dp, height = 40.dp)) {
                     val w = 2.25.dp.toPx()
                     val mid = size.width / 2f
                     val tip = Offset(mid, size.height - w)
@@ -905,8 +955,8 @@ private fun DrawScope.drawScreen(
 ) {
     if (alpha <= 0f) return
     val scale = size.width / GuideSourceWidth
-    val screen = scene.screens[index]
-    val image = frames.screens[index]
+    val screen = scene.screens.getOrNull(index) ?: return
+    val image = frames.screens.getOrNull(index) ?: return
     val width = size.width.roundToInt()
     clipRect {
         translate(left = dx, top = dy - top * scale) {
@@ -1047,6 +1097,33 @@ private fun DrawScope.drawGuide(scene: GuideScene, frames: GuideFrames, state: G
                 drawLeaving(scene, frames, state.fromScreen, state.fromTop, p, state.fromAlpha)
             }
 
+            GuideEnter.Expand -> {
+                drawScreen(scene, frames, state.fromScreen, state.fromTop, alpha = state.fromAlpha)
+                val part = state.part
+                if (part == null) {
+                    drawScreen(scene, frames, state.screen, top, alpha = p)
+                } else {
+                    // Mirror of Retract: the new pill slides out leftward from its right edge handle
+                    // while its rounded left cap opens cleanly to part.left.
+                    val left = part.right - (part.right - part.left) * p
+                    val fade = (p / 0.25f).coerceIn(0f, 1f)
+                    val shape = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = left * scale,
+                                top = (part.top - top) * scale,
+                                right = (GuideSourceWidth + part.corner) * scale,
+                                bottom = (part.bottom - top) * scale,
+                                cornerRadius = CornerRadius(part.corner * scale),
+                            ),
+                        )
+                    }
+                    clipPath(shape) {
+                        drawScreen(scene, frames, state.screen, top, alpha = fade)
+                    }
+                }
+            }
+
             GuideEnter.Retract -> {
                 drawScreen(scene, frames, state.screen, top)
                 val part = state.part
@@ -1124,8 +1201,8 @@ private fun GuideCaption(scene: GuideScene, step: Int, granted: Boolean, accent:
     Row(
         Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (granted) {
@@ -1140,7 +1217,13 @@ private fun GuideCaption(scene: GuideScene, step: Int, granted: Boolean, accent:
                 CheckGlyph(Mint, Modifier.size(12.dp), stroke = 1.8.dp)
             }
             Spacer(Modifier.width(10.dp))
-            Text(scene.doneLabel, style = AppType.BodyStrong, color = Mint)
+            Text(
+                scene.doneLabel,
+                style = AppType.BodyStrong,
+                color = Mint,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             return@Row
         }
         // One past the last step: every step is done and the plate shows the result.
@@ -1169,6 +1252,7 @@ private fun GuideCaption(scene: GuideScene, step: Int, granted: Boolean, accent:
                     style = AppType.BodyStrong,
                     color = if (done) Mint else TextPrimary,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

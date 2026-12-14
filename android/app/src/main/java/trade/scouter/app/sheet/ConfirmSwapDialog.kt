@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,11 +113,12 @@ internal fun ConfirmSwapDialog(
             onDispose { }
         }
         val progress = enter.value
+        val currentOnCancel by rememberUpdatedState(onCancel)
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color(0xFF05080E).copy(alpha = 0.54f * progress))
-                .pointerInput(Unit) { detectTapGestures { onCancel() } },
+                .pointerInput(Unit) { detectTapGestures { currentOnCancel() } },
             contentAlignment = Alignment.Center,
         ) {
             GlassSurface(

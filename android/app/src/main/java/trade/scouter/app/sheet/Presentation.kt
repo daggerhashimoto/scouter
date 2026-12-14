@@ -226,7 +226,7 @@ fun verdictColor(verdict: Verdict): Color = when (verdict) {
 }
 
 fun changeColor(change: Double?): Color = when {
-    change == null -> TextMuted
+    change == null || !change.isFinite() -> TextMuted
     kotlin.math.abs(change) < 0.005 -> TextMuted // +0.00% is no move
     change >= 0 -> Mint
     else -> Crimson
