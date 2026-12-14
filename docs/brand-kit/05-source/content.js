@@ -7,13 +7,13 @@ const scouter = {
   name: 'Scouter',
   subtitle: 'Check Solana tokens in Telegram and your X feed',
   description: [
-    'Spot a ticker in your X feed or a Telegram chat? Tap the floating Scouter pill to check the token without switching apps. When several tokens appear together, pick the one you want by address.',
-    'Compare the top pool’s liquidity and the share of supply held by the ten largest wallets. Scouter flags thin liquidity and possible copycats so you can review the details before deciding.',
-    'Compare a Jupiter quote with CoinGecko market data. On Seeker, approve the swap with Seed Vault, then open the transaction on Solscan or share your receipt.',
-    'Try a paper trade in Sandbox without a wallet. Revisit tokens in Spotted to see how prices have moved since you checked them.',
-    'You control scanning. Allow display over other apps for the pill and enable the accessibility service to detect tokens. Scouter matches text on your phone and sends matched tickers and Solana addresses for lookup. Its checks cannot guarantee a token is safe.'
+    'Spot a ticker in your X feed or a Telegram chat? Tap the floating Scouter pill — or toggle it from Android Quick Settings — to check the token without switching apps. When several tokens appear together, pick the one you want by address.',
+    'Inspect top-pool liquidity, 24h buy/sell flow, Token-2022 mint extensions (transfer fees, permanent delegates, transfer hooks), top holders, and Smart Money top traders powered by CoinGecko API. Scrub interactive candlestick charts and spot thin liquidity or possible copycats before deciding.',
+    'Compare a Jupiter quote against fresh CoinGecko spot prices. On Solana Seeker, connect directly inside the sheet, verify your Seeker Genesis Token and .skr identity, and approve swaps with Seed Vault — then open the transaction on Solscan or share your receipt.',
+    'Try a simulated swap in Sandbox without a wallet, revisit tokens in Spotted to track "% since spotted", and enable background ±10% price alerts on any token you watch.',
+    'You control scanning. Allow display over other apps for the pill and enable the accessibility service (full scanner build) to detect tokens. Scouter matches text on your phone and sends matched tickers and Solana addresses for lookup. Its checks cannot guarantee a token is safe.'
   ],
-  changes: 'Spot tokens in your X feed and Telegram chats. Compare matching addresses, check liquidity and review a Jupiter quote without switching apps.',
+  changes: 'v0.5.9: Full-screen animated Seeker setup walkthrough (including Android 16 file-install unlock guide), 1w and 1mo price changes in a single clean row, dimmed and blurred mainnet swap confirmation, plus interactive candlestick charts, Smart Money top traders, 24h order flow, Token-2022 extension checks, live CoinGecko wallet portfolio, Quick Settings pill tile, and ±10% price alerts.',
   shots: {
     scan: {src:'x-verified',line1:'Spot tokens',line2:'in your X feed.',width:914,top:397,light:0,alt:'Scouter opens the TSLAx check over an xStocks post on X.'},
     picker: {src:'telegram-picker',line1:'Two tokens.',line2:'One ticker.',width:870,top:395,light:1,alt:'Scouter finds two BAGWORKER entries in a public Telegram post. Their addresses differ.'},
