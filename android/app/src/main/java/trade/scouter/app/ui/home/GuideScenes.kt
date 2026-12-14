@@ -81,17 +81,75 @@ internal val WelcomeGuide = GuideScene(
 )
 
 /**
- * The welcome guide where the build has no scanner (store flavor): nothing reads the post, the user
- * copies a ticker and the pill takes it from the clipboard, so the first instruction says so.
- * Same captures; the pill's count in them is what the scanner build shows.
+ * Welcome (Standard / non-scanner build): real clipboard flow on the same post with the quiet edge
+ * pill. Select text and tap Copy, tap the quiet pill, pick from "3 tokens in your clipboard", then
+ * inspect and trade.
  */
-internal val WelcomeGuideClipboard = WelcomeGuide.copy(
+internal val WelcomeGuideClipboard = GuideScene(
+    screens = listOf(
+        GuideScreen(R.drawable.guide_wl_cb_select, height = 1130),
+        GuideScreen(R.drawable.guide_wl_cb_pill, height = 1130),
+        GuideScreen(R.drawable.guide_wl_cb_pick, height = 1130),
+        GuideScreen(R.drawable.guide_wl_cb_card, height = 1130),
+    ),
+    beats = listOf(
+        GuideBeat(screen = 0, top = 0, step = 0, focus = GuideRect(48, 228, 232, 371, corner = 70), hold = 1000),
+        GuideBeat(
+            screen = 0,
+            top = 0,
+            action = GuideAction.Tap(208, 305, fromX = 240, fromY = 580),
+            step = 0,
+            focus = GuideRect(48, 228, 232, 371, corner = 70),
+            hold = 40,
+        ),
+        GuideBeat(
+            screen = 1,
+            top = 0,
+            step = 1,
+            enter = GuideEnter.Fade,
+            focus = GuideRect(1130, 402, 1196, 566, corner = 32),
+            hold = 900,
+        ),
+        GuideBeat(
+            screen = 1,
+            top = 0,
+            action = GuideAction.Tap(1150, 484),
+            step = 1,
+            focus = GuideRect(1130, 402, 1196, 566, corner = 32),
+            hold = 0,
+        ),
+        GuideBeat(
+            screen = 2,
+            top = 0,
+            step = 2,
+            enter = GuideEnter.Reveal,
+            focus = GuideRect(124, 226, 1076, 406, corner = 28),
+            hold = 1200,
+        ),
+        GuideBeat(
+            screen = 2,
+            top = 0,
+            action = GuideAction.Tap(765, 316, fromX = 790, fromY = 660),
+            step = 2,
+            focus = GuideRect(124, 226, 1076, 406, corner = 28),
+            hold = 0,
+        ),
+        GuideBeat(
+            screen = 3,
+            top = 0,
+            step = 3,
+            enter = GuideEnter.Replace,
+            from = GuideRect(86, 20, 1114, 1046, corner = 74),
+            hold = 2000,
+        ),
+    ),
     steps = listOf(
-        "Copy a ticker from any post",
+        "Copy a ticker from any app",
         "Tap the Scouter pill at the edge",
         "Pick a token",
         "See price and checks, then trade",
     ),
+    viewHeight = 1074,
 )
 
 /**
@@ -154,6 +212,85 @@ internal val OverlayGuide = GuideScene(
     doneScreen = 2,
     doneTop = 0,
     doneLabel = "Display over other apps is on",
+)
+
+/**
+ * First try on an install Android 16 locks (Unlock.kt), Display over other apps: Scouter reads
+ * "Disabled" in the list, its page has the switch greyed out, and trying the switch raises "App was
+ * denied access". That refusal is what makes App info offer the unlock, so the guide ends back in
+ * Scouter with the unlock next. Captures of the same screens as [OverlayGuide], taken while the lock
+ * was on, so the coordinates are the same; the locked switch row is taller, its "Disabled" line
+ * under the label. Closing the dialog leaves the page as it was, and the list is unchanged after it.
+ */
+internal val OverlayTryGuide = GuideScene(
+    screens = listOf(
+        GuideScreen(
+            image = R.drawable.guide_ov_list_locked,
+            height = 2988,
+            pinnedBar = R.drawable.guide_ov_bar,
+            pinnedBarHeight = 168,
+            pinnedBarFrom = 330,
+            pinnedBarFull = 420,
+        ),
+        GuideScreen(R.drawable.guide_ov_locked, height = 1900),
+        GuideScreen(R.drawable.guide_rs_denied, height = 1140),
+    ),
+    beats = listOf(
+        GuideBeat(screen = 0, top = 0, step = 0, hold = 800),
+        GuideBeat(screen = 0, top = 0, action = GuideAction.Scroll(to = 1588), step = 0, hold = 120),
+        GuideBeat(
+            screen = 0,
+            top = 1588,
+            action = GuideAction.Tap(820, 2574),
+            step = 1,
+            focus = GuideRect(30, 2470, 1170, 2678),
+            hold = 80,
+        ),
+        GuideBeat(
+            screen = 1,
+            top = 0,
+            // On the greyed knob, where a working switch would be pressed.
+            action = GuideAction.Tap(1043, 1181),
+            step = 2,
+            enter = GuideEnter.Push,
+            focus = GuideRect(36, 1076, 1164, 1288),
+            hold = 40,
+        ),
+        GuideBeat(
+            screen = 2,
+            top = 0,
+            step = 3,
+            enter = GuideEnter.Replace,
+            focus = GuideRect(890, 910, 1090, 1024, corner = 57),
+            hold = 1300,
+        ),
+        GuideBeat(
+            screen = 2,
+            top = 0,
+            // Low on the button's right end, clear of most of its label.
+            action = GuideAction.Tap(1062, 1004),
+            step = 3,
+            focus = GuideRect(890, 910, 1090, 1024, corner = 57),
+            hold = 40,
+        ),
+        // The page as it was, then two back gestures: to the list, and from it to Scouter.
+        GuideBeat(screen = 1, top = 0, step = 4, enter = GuideEnter.Replace, hold = 250),
+        GuideBeat(screen = 0, top = 1588, step = 4, enter = GuideEnter.Pop, hold = 250, landing = true),
+        // A row away from Scouter, as in [OverlayGuide].
+        GuideBeat(screen = 0, top = 1588, action = GuideAction.Back, step = 5, hold = 0, landing = true, edgeY = 643),
+        GuideBeat(screen = 0, top = 1588, step = 6, hold = 2200),
+    ),
+    steps = listOf(
+        "Scroll down to Scouter",
+        "Tap Scouter",
+        "Tap the switch",
+        "Android blocks it. Tap Close",
+        "Go back to the list",
+        "Go back again to Scouter",
+        "Next, unlock it in App info",
+    ),
+    viewHeight = 1400,
+    plates = mapOf(5 to GuidePlate("Back in Scouter")),
 )
 
 /**
@@ -223,19 +360,71 @@ internal val ScannerGuide = GuideScene(
     doneLabel = "Scouter token scanner is on",
 )
 
+/**
+ * First try on an install Android locks (Unlock.kt), Accessibility: the scanner row is greyed out,
+ * "Controlled by Restricted Setting", and tapping it raises "App was denied access". That refusal
+ * is what makes App info offer the unlock, so the guide ends back in Scouter with the unlock next.
+ * The list is the same capture as [ScannerGuide]'s, taken while the lock was on.
+ */
+internal val ScannerTryGuide = GuideScene(
+    screens = listOf(
+        GuideScreen(R.drawable.guide_ax_locked, height = 1590),
+        GuideScreen(R.drawable.guide_rs_denied, height = 1140),
+    ),
+    beats = listOf(
+        GuideBeat(screen = 0, top = 330, step = 0, focus = GuideRect(30, 991, 1170, 1189), hold = 900),
+        GuideBeat(
+            screen = 0,
+            top = 330,
+            action = GuideAction.Tap(880, 1090),
+            step = 0,
+            focus = GuideRect(30, 991, 1170, 1189),
+            hold = 80,
+        ),
+        GuideBeat(
+            screen = 1,
+            top = 0,
+            step = 1,
+            enter = GuideEnter.Replace,
+            focus = GuideRect(890, 910, 1090, 1024, corner = 57),
+            hold = 1300,
+        ),
+        GuideBeat(
+            screen = 1,
+            top = 0,
+            action = GuideAction.Tap(1062, 1004),
+            step = 1,
+            focus = GuideRect(890, 910, 1090, 1024, corner = 57),
+            hold = 40,
+        ),
+        // Closing it leaves the list as it was; one back gesture returns to Scouter.
+        GuideBeat(screen = 0, top = 330, step = 2, enter = GuideEnter.Replace, hold = 250),
+        GuideBeat(screen = 0, top = 330, action = GuideAction.Back, step = 2, hold = 0, landing = true, edgeY = 600),
+        GuideBeat(screen = 0, top = 330, step = 3, hold = 2200),
+    ),
+    steps = listOf(
+        "Tap Scouter token scanner",
+        "Android blocks it. Tap Close",
+        "Go back to Scouter",
+        "Next, unlock it in App info",
+    ),
+    viewHeight = 1140,
+    plates = mapOf(2 to GuidePlate("Back in Scouter")),
+)
+
 /** Step of [RestrictedGuide] whose press is a button of Scouter's own page, under the guide. */
 internal const val RestrictedAppInfoStep = 1
 
 /**
- * The sideload lock (Android 13 and later): the scanner row answers with "App was denied access"
- * until Allow restricted settings is chosen in App info. One step is a button of Scouter's own
- * page, right under the guide, so the guide does not picture it: it rests on its plate, points
- * down, and the page marks the real button ([pageSteps]). Android's identity check is secure and
- * cannot be captured, so a plate says what it asks; after it Android is still in App info, and one
- * back gesture returns to Scouter. The guide stops there: back in Scouter the page returns to the
- * normal steps, which show the switch. The dialog sits alone on its scrim colour (y is the screen's
- * y minus 784); the App info screens carry a 60 px blank strip for the status bar (y is the
- * screen's y minus 50).
+ * The unlock (Unlock.kt), for whichever switch Android blocked: after "App was denied access", Allow
+ * restricted settings in App info unlocks every locked setting of the app. One step is a button of
+ * Scouter's own page, right under the guide, so the guide does not picture it: it rests on its
+ * plate, points down, and the page marks the real button ([pageSteps]). Android's identity check is
+ * secure and cannot be captured, so a plate says what it asks; after it Android is still in App
+ * info, and one back gesture returns to Scouter. The guide stops there: back in Scouter the page
+ * returns to its normal steps, which show the switch. The dialog sits alone on its scrim colour
+ * (y is the screen's y minus 784); the App info screens carry a 60 px blank strip for the status
+ * bar (y is the screen's y minus 50).
  */
 internal val RestrictedGuide = GuideScene(
     screens = listOf(
@@ -294,7 +483,7 @@ internal val RestrictedGuide = GuideScene(
         "Tap Allow restricted settings",
         "Confirm PIN or fingerprint",
         "Go back to Scouter",
-        "Next, turn the scanner on",
+        "Next, turn the switch on",
     ),
     // Ends between the icons and the labels of App info's button row, so no label is cut.
     viewHeight = 1140,
@@ -307,7 +496,7 @@ internal val RestrictedGuide = GuideScene(
             logo = false,
             note = "Android hides this screen from screenshots",
         ),
-        5 to GuidePlate("The scanner switch is unlocked", mark = GuidePlateMark.Check),
+        5 to GuidePlate("Restricted settings are allowed", mark = GuidePlateMark.Check),
     ),
 )
 

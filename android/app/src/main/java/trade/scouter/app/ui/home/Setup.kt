@@ -24,6 +24,8 @@ data class SetupState(
     val readXPosts: Boolean = true,
     /** True once the full-screen setup walkthrough has been seen or skipped. */
     val walkthroughSeen: Boolean = true,
+    /** Whether Android locks some of the grants above until "Allow restricted settings" (see [SettingsLock]). */
+    val lock: SettingsLock = SettingsLock(),
 ) {
     /** Toggles show what is running, never a wish that a missing grant blocks. */
     val pillOn: Boolean get() = pillRunning
@@ -43,6 +45,9 @@ data class SetupState(
     /** First-run only: show the full-screen visual walkthrough before setup is completed or dismissed. */
     val shouldAutoShowWalkthrough: Boolean
         get() = !walkthroughSeen && !onboardingDismissed && !setupDone && !pillOn
+
+    /** A locked setting that is granted shows the lock on a file install has been cleared already. */
+    val lockCleared: Boolean get() = grants.scanner || (lock.coversOverlay && grants.overlay)
 
     /** Count of ungranted permissions covered by the guided walkthrough. */
     val missingPermissionCount: Int

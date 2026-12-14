@@ -7,9 +7,11 @@
 
 ## Standard install on your phone
 
-1. Open `scouter-0.5.8.apk` in Chrome Downloads. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
+1. Open `scouter-0.5.8.apk` in Chrome Downloads. If Play Protect recommends a scan, tap **Scan app**. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
 2. Open Scouter. You can choose **Set up later** to test the wallet or Sandbox without display or accessibility permissions.
 3. To use the floating pill, allow **Display over other apps** and start the pill (or add the **Scouter** tile to Quick Settings). Copy a ticker or mint address, then tap the pill. Automatic detection requires the full scanner build.
+
+On Android 16, Android locks **Display over other apps** for apps installed from a file. Unlock it once: try the switch and tap **Close** on “App was denied access”, then open **App info → ⋮ → Allow restricted settings**, confirm with your PIN or fingerprint, and turn the switch on. Scouter’s setup guide shows each step.
 
 In our test on an Android 16 Seeker, Play Protect blocked the full APK during a clean Chrome install. The standard APK passed the scan and opened the multi-token picker from shared text. We then upgraded to the full build in place using the command below. Results can vary by device.
 
@@ -50,7 +52,7 @@ Open Scouter after updating. If you enabled USB debugging just for installation,
 These steps apply to the full build. Review [what the scanner reads](#scanner-privacy) before enabling it.
 
 1. On **Home**, allow Scouter to **Display over other apps** so the floating pill can appear.
-2. From the setup card, open **Accessibility** and enable **Scouter token scanner**.
+2. From the setup card, open **Accessibility** and enable **Scouter token scanner**. If Android says “App was denied access”, allow restricted settings once in **App info → ⋮**, then turn the switch on.
 3. Turn on **Pill**, then open your X feed or a Telegram chat. Tap the pill to inspect a token in a post or message.
 
 Turn off **Token detection** to stop scanning and keep the clipboard pill. Disable the service in Android’s Accessibility settings to revoke access.

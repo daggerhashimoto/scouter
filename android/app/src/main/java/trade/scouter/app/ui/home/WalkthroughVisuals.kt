@@ -190,12 +190,21 @@ internal fun Modifier.guideCue(cue: GuideCue, corner: Dp? = null): Modifier = dr
     }
 }
 
-/** Scanner step: the Accessibility guide, or the App info unlock when Android blocks the switch. */
+/**
+ * A step whose switch Android can lock (Unlock.kt): its own guide, the first try that Android blocks,
+ * or the unlock in App info.
+ */
 @Composable
-internal fun ScannerGuideStage(granted: Boolean, showRestrictedHelp: Boolean, onPageStep: (Int) -> Unit = {}) {
+internal fun LockableGuideStage(
+    normal: GuideScene,
+    firstTry: GuideScene,
+    stage: UnlockStage,
+    granted: Boolean,
+    onPageStep: (Int) -> Unit = {},
+) {
     val reduced = rememberReducedMotion()
     AnimatedContent(
-        targetState = showRestrictedHelp,
+        targetState = stage,
         transitionSpec = {
             if (reduced) {
                 fadeIn(tween(0)) togetherWith fadeOut(tween(0))
@@ -203,12 +212,12 @@ internal fun ScannerGuideStage(granted: Boolean, showRestrictedHelp: Boolean, on
                 fadeIn(tween(200)) togetherWith fadeOut(tween(140))
             }
         },
-        label = "scannerGuide",
-    ) { restricted ->
-        if (restricted) {
-            GuideStage(RestrictedGuide, accent = Amber, onPageStep = onPageStep)
-        } else {
-            GuideStage(ScannerGuide, granted = granted)
+        label = "lockableGuide",
+    ) { shown ->
+        when (shown) {
+            UnlockStage.NONE -> GuideStage(normal, granted = granted)
+            UnlockStage.TRY -> GuideStage(firstTry, accent = Amber)
+            UnlockStage.APP_INFO -> GuideStage(RestrictedGuide, accent = Amber, onPageStep = onPageStep)
         }
     }
 }

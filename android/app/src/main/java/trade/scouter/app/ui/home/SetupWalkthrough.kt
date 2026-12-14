@@ -137,33 +137,51 @@ fun SetupWalkthroughScreen(
     val reducedMotion = rememberReducedMotion()
     val haptics = LocalHapticFeedback.current
 
-    // Track whether the user went to Accessibility and returned without granting (sideload restricted trap).
-    var awaitingAccessibility by rememberSaveable { mutableStateOf(false) }
-    var showRestrictedHelp by rememberSaveable { mutableStateOf(false) }
-    // The user left for App info from the unlock guide: when they come back the normal steps are next.
+    // Android's lock on apps installed from a file (Unlock.kt). Display over other apps and Accessibility
+    // can be locked; the walkthrough follows what the user tried and where they came back from.
+    // The step whose Android setting the user went to: coming back without its grant means Android
+    // most likely answered "App was denied access", so the unlock in App info is next.
+    var awaitingSetting by rememberSaveable { mutableStateOf<WalkthroughStep?>(null) }
+    // The user went to App info from the unlock guide: when they come back the switch is next.
     var awaitingAppInfo by rememberSaveable { mutableStateOf(false) }
-    // Step of the restricted guide that is pointing at one of this page's own buttons, or -1.
+    var unlockBlocked by rememberSaveable { mutableStateOf(false) }
+    var unlockDone by rememberSaveable { mutableStateOf(false) }
+    var unlockAsked by rememberSaveable { mutableStateOf(false) }
+    val unlock = UnlockProgress(blocked = unlockBlocked, unlocked = unlockDone, asked = unlockAsked)
+    // Step of the unlock guide that is pointing at one of this page's own buttons, or -1.
     var guidePageStep by remember { mutableIntStateOf(-1) }
-    val scannerGrantedLatest by rememberUpdatedState(setup.grants.scanner)
+    val setupLatest by rememberUpdatedState(setup)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && awaitingAccessibility) {
-                awaitingAccessibility = false
-                if (!scannerGrantedLatest) showRestrictedHelp = true
+            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            awaitingSetting?.let { tried ->
+                awaitingSetting = null
+                val granted = when (tried) {
+                    WalkthroughStep.OVERLAY -> setupLatest.grants.overlay
+                    WalkthroughStep.SCANNER -> setupLatest.grants.scanner
+                    else -> true
+                }
+                if (!granted) unlockBlocked = true
             }
-            if (event == Lifecycle.Event.ON_RESUME && awaitingAppInfo) {
+            if (awaitingAppInfo) {
                 // Unlocked or not, the switch is the next thing to try; if Android still blocks it,
-                // coming back from Accessibility opens the unlock guide again.
+                // coming back without the grant opens the unlock guide again.
                 awaitingAppInfo = false
-                showRestrictedHelp = false
+                unlockBlocked = false
+                unlockAsked = false
+                unlockDone = true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(setup.grants.scanner) {
-        if (setup.grants.scanner) showRestrictedHelp = false
+    // A grant can land a moment after the resume that brought the user back: it settles the unlock.
+    LaunchedEffect(setup.grants.overlay, setup.grants.scanner) {
+        if (setup.grants.overlay || setup.grants.scanner) {
+            unlockBlocked = false
+            unlockAsked = false
+        }
     }
 
     // Auto-advance only when the current step's permission transitions false -> true while on that step.
@@ -237,8 +255,8 @@ fun SetupWalkthroughScreen(
                 totalSetupSteps = steps.size - 2,
                 setup = setup,
                 wallet = wallet,
-                showRestrictedHelp = showRestrictedHelp,
-                onToggleRestrictedHelp = { showRestrictedHelp = !showRestrictedHelp },
+                unlock = unlock,
+                onAskUnlock = { unlockAsked = true },
                 onGuidePageStep = { guidePageStep = it },
             )
         }
@@ -247,19 +265,26 @@ fun SetupWalkthroughScreen(
             step = step,
             setup = setup,
             wallet = wallet,
-            showRestrictedHelp = showRestrictedHelp,
+            unlockStage = unlockStage(step, setup, unlock),
             guidePageStep = guidePageStep,
             onNext = ::goNext,
-            onAllowOverlay = actions.onAllowOverlay,
+            onAllowOverlay = {
+                awaitingSetting = WalkthroughStep.OVERLAY
+                actions.onAllowOverlay()
+            },
             onOpenAccessibility = {
-                awaitingAccessibility = true
+                awaitingSetting = WalkthroughStep.SCANNER
                 actions.onOpenAccessibility()
             },
             onOpenAppInfo = {
                 awaitingAppInfo = true
                 actions.onOpenAppInfo()
             },
-            onToggleRestrictedHelp = { showRestrictedHelp = !showRestrictedHelp },
+            onNormalSteps = {
+                unlockBlocked = false
+                unlockAsked = false
+                unlockDone = true
+            },
             onAllowNotifications = actions.onAllowNotifications,
             onConnectWallet = onConnectWallet,
             onStartPillAndClose = {
@@ -355,10 +380,11 @@ private fun WalkthroughStepContent(
     totalSetupSteps: Int,
     setup: SetupState,
     wallet: WalletUiState,
-    showRestrictedHelp: Boolean,
-    onToggleRestrictedHelp: () -> Unit,
+    unlock: UnlockProgress,
+    onAskUnlock: () -> Unit,
     onGuidePageStep: (Int) -> Unit,
 ) {
+    val stage = unlockStage(step, setup, unlock)
     Column(
         Modifier
             .fillMaxSize()
@@ -379,7 +405,11 @@ private fun WalkthroughStepContent(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Scouter stays docked beside X and Telegram so you can inspect charts, CoinGecko safety checks, and swap without switching apps.",
+                    if (setup.hasScanner) {
+                        "Scouter stays docked beside X and Telegram so you can inspect charts, CoinGecko safety checks, and swap without switching apps."
+                    } else {
+                        "Copy a ticker or share text from any app — Scouter checks charts and CoinGecko safety signals and lets you swap without switching apps."
+                    },
                     style = AppType.Lede,
                     color = TextSecondary,
                 )
@@ -387,7 +417,11 @@ private fun WalkthroughStepContent(
                 GuideStage(if (setup.hasScanner) WelcomeGuide else WelcomeGuideClipboard)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Setup takes under a minute. Skip any step you like.",
+                    if (setup.hasScanner) {
+                        "Setup takes under a minute. Skip any step you like."
+                    } else {
+                        "Setup takes under a minute. Share → Scouter also works from any app with no permissions."
+                    },
                     style = HudType.Label,
                     color = TextMuted,
                 )
@@ -397,56 +431,71 @@ private fun WalkthroughStepContent(
                 StepBadge("Step $stepNumber of $totalSetupSteps", granted = setup.grants.overlay)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Allow the floating pill",
+                    if (stage == UnlockStage.APP_INFO) "Unlock the floating pill" else "Allow the floating pill",
                     Modifier.semantics { heading() },
                     style = AppType.ScreenTitle,
                     color = Color.White,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Android needs \"Display over other apps\" so the Scouter pill can float at the edge of your screen.",
+                    when (stage) {
+                        UnlockStage.NONE ->
+                            "Android needs \"Display over other apps\" so the Scouter pill can float at the edge of your screen."
+                        UnlockStage.TRY -> "The pill needs \"Display over other apps\". $FIRST_TRY_NOTE"
+                        UnlockStage.APP_INFO -> unlockLede(setup)
+                    },
                     style = AppType.Lede,
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
-                GuideStage(OverlayGuide, granted = setup.grants.overlay)
+                LockableGuideStage(
+                    normal = OverlayGuide,
+                    firstTry = OverlayTryGuide,
+                    stage = stage,
+                    granted = setup.grants.overlay,
+                    onPageStep = onGuidePageStep,
+                )
+                if (stage == UnlockStage.NONE && !setup.grants.overlay) {
+                    Spacer(Modifier.height(12.dp))
+                    RestrictedRescueChip(onClick = onAskUnlock)
+                }
             }
 
             WalkthroughStep.SCANNER -> {
                 StepBadge("Step $stepNumber of $totalSetupSteps", granted = setup.grants.scanner)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (showRestrictedHelp) "Unlock the scanner" else "Turn on the scanner",
+                    if (stage == UnlockStage.APP_INFO) "Unlock the scanner" else "Turn on the scanner",
                     Modifier.semantics { heading() },
                     style = AppType.ScreenTitle,
                     color = Color.White,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (showRestrictedHelp) {
-                        "Android locks Accessibility for apps installed from a file until you unlock it once in App info."
-                    } else {
-                        "With the scanner on, the pill lights up when a ticker or mint appears in X or Telegram."
+                    when (stage) {
+                        UnlockStage.NONE ->
+                            "With the scanner on, the pill lights up when a ticker or mint appears in X or Telegram."
+                        UnlockStage.TRY -> "The scanner is an Accessibility service. $FIRST_TRY_NOTE"
+                        UnlockStage.APP_INFO -> unlockLede(setup)
                     },
                     style = AppType.Lede,
                     color = TextSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
-                ScannerGuideStage(
+                LockableGuideStage(
+                    normal = ScannerGuide,
+                    firstTry = ScannerTryGuide,
+                    stage = stage,
                     granted = setup.grants.scanner,
-                    showRestrictedHelp = showRestrictedHelp,
                     onPageStep = onGuidePageStep,
                 )
-                Spacer(Modifier.height(12.dp))
-                if (showRestrictedHelp) {
-                    // Nothing sits between the guide's arrow and the button it points at.
-                } else if (setup.grants.scanner) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        QuietAction("Preview the blocked-switch guide", onToggleRestrictedHelp, color = TextMuted)
+                // In the unlock nothing sits between the guide's arrow and the button it points at.
+                if (stage != UnlockStage.APP_INFO && !setup.grants.scanner) {
+                    Spacer(Modifier.height(12.dp))
+                    if (stage == UnlockStage.NONE) {
+                        RestrictedRescueChip(onClick = onAskUnlock)
+                        Spacer(Modifier.height(8.dp))
                     }
-                } else {
-                    RestrictedRescueChip(onClick = onToggleRestrictedHelp)
-                    Spacer(Modifier.height(8.dp))
                     Text(SCANNER_PRIVACY_NOTE, style = HudType.Caption, color = TextMuted)
                 }
             }
@@ -508,10 +557,17 @@ private fun WalkthroughStepContent(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (setup.grants.overlay) {
-                        "Turn on the floating pill now, or try the full pill and paper-swap flow safely in Sandbox first."
-                    } else {
-                        "You can search any token on Home, share tickers from other apps, or practice in Sandbox anytime."
+                    when {
+                        setup.pillOn && setup.hasScanner ->
+                            "Your floating pill is live. Start scouting, or try the full flow safely in Sandbox first."
+                        setup.pillOn ->
+                            "Your floating pill is live. Copy a ticker or use Share → Scouter from any app, or try Sandbox first."
+                        setup.grants.overlay && setup.hasScanner ->
+                            "Turn on the floating pill now, or try the full pill and paper-swap flow safely in Sandbox first."
+                        setup.grants.overlay ->
+                            "Turn on the floating pill now, or try the clipboard pill and paper-swap flow safely in Sandbox first."
+                        else ->
+                            "You can search any token on Home, share text to Scouter from any app, or practice in Sandbox anytime."
                     },
                     style = AppType.Lede,
                     color = TextSecondary,
@@ -530,13 +586,13 @@ private fun WalkthroughBottomBar(
     step: WalkthroughStep,
     setup: SetupState,
     wallet: WalletUiState,
-    showRestrictedHelp: Boolean,
+    unlockStage: UnlockStage,
     guidePageStep: Int,
     onNext: () -> Unit,
     onAllowOverlay: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenAppInfo: () -> Unit,
-    onToggleRestrictedHelp: () -> Unit,
+    onNormalSteps: () -> Unit,
     onAllowNotifications: () -> Unit,
     onConnectWallet: () -> Unit,
     onStartPillAndClose: () -> Unit,
@@ -561,6 +617,13 @@ private fun WalkthroughBottomBar(
             WalkthroughStep.OVERLAY -> {
                 if (setup.grants.overlay) {
                     PrimaryCta("Continue", onClick = onNext, accent = Mint)
+                } else if (unlockStage == UnlockStage.APP_INFO) {
+                    AppInfoButton(guidePageStep, onOpenAppInfo)
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        QuietAction("Back to the normal steps", onNormalSteps, color = TextSecondary)
+                        QuietAction("Skip for now", onNext, color = TextSecondary)
+                    }
                 } else {
                     PrimaryCta("Open Display over other apps", onClick = onAllowOverlay, accent = IrisMint)
                     Spacer(Modifier.height(4.dp))
@@ -571,18 +634,11 @@ private fun WalkthroughBottomBar(
             WalkthroughStep.SCANNER -> {
                 if (setup.grants.scanner) {
                     PrimaryCta("Continue", onClick = onNext, accent = Mint)
-                } else if (showRestrictedHelp) {
-                    // The guide above points down at this button, and a fingertip presses it as it does in the pictures.
-                    val cue = rememberGuideCue(active = guidePageStep == RestrictedAppInfoStep)
-                    PrimaryCta(
-                        "Open App info",
-                        onClick = onOpenAppInfo,
-                        modifier = Modifier.guideCue(cue, corner = 16.dp),
-                        accent = Amber,
-                    )
+                } else if (unlockStage == UnlockStage.APP_INFO) {
+                    AppInfoButton(guidePageStep, onOpenAppInfo)
                     Spacer(Modifier.height(4.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        QuietAction("Back to the normal steps", onToggleRestrictedHelp, color = TextSecondary)
+                        QuietAction("Back to the normal steps", onNormalSteps, color = TextSecondary)
                         QuietAction("Use clipboard mode", onNext, color = TextSecondary)
                     }
                 } else {
@@ -638,6 +694,29 @@ private fun StepBadge(label: String, granted: Boolean) {
             Text("Enabled ✓", style = HudType.Label, color = Mint)
         }
     }
+}
+
+/** The unlock's own button: the guide above points down at it, and a fingertip presses it as it does in the pictures. */
+@Composable
+private fun AppInfoButton(guidePageStep: Int, onClick: () -> Unit) {
+    val cue = rememberGuideCue(active = guidePageStep == RestrictedAppInfoStep)
+    PrimaryCta(
+        "Open App info",
+        onClick = onClick,
+        modifier = Modifier.guideCue(cue, corner = 16.dp),
+        accent = Amber,
+    )
+}
+
+/** What a locked switch's first try is for, on an install Android locks. */
+private const val FIRST_TRY_NOTE =
+    "Apps installed from a file get it in two goes: Android blocks the first try, then lets you unlock it once in App info."
+
+/** The unlock in App info: certain on a file install, a likely reason otherwise. */
+private fun unlockLede(setup: SetupState): String = if (setup.lock.fileInstall) {
+    "Android blocked the switch. Allow restricted settings for Scouter once in App info, then turn the switch on."
+} else {
+    "If Android said \"App was denied access\", allow restricted settings for Scouter once in App info, then turn the switch on."
 }
 
 @Composable

@@ -179,13 +179,13 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
         }
         if (needsOverlay || needsScanner) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                QuietAction(if (help) "Hide help" else "Restricted setting help", { help = !help }, color = TextMuted)
+                QuietAction(if (help) "Hide help" else "Switch blocked by Android?", { help = !help }, color = TextMuted)
             }
         }
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (rememberReducedMotion()) 0 else 190))) {
             if (help) {
                 Text(
-                    "If Android says access is restricted, open App info → ⋮ → Allow restricted settings, then retry. You can also search on Home or share text to Scouter from any app without permissions.",
+                    "Android locks this switch for apps installed from a file. Try it once and tap Close on \"App was denied access\". Then open App info → ⋮ → Allow restricted settings, confirm, and turn the switch on. The Visual guide shows each step. You can also search on Home or share text to Scouter from any app without permissions.",
                     style = AppType.Body,
                     color = TextSecondary,
                 )

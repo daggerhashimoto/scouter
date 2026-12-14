@@ -24,6 +24,9 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = app.settings
     private val grants = MutableStateFlow(readGrants())
 
+    /** How the app was installed does not change while it runs. */
+    private val lock = readSettingsLock(application)
+
     private data class PersistedSetup(
         val pillEnabled: Boolean,
         val scanEnabled: Boolean,
@@ -50,6 +53,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 onboardingDismissed = prefs.onboardingDismissed,
                 readXPosts = readXPosts,
                 walkthroughSeen = prefs.walkthroughSeen,
+                lock = lock,
             )
         }.onEach {
             // Once everything is set up the card is gone for good, even if the pill is stopped later.
@@ -65,6 +69,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 scanEnabled = false,
                 onboardingDismissed = true,
                 walkthroughSeen = true,
+                lock = lock,
             ),
         )
 

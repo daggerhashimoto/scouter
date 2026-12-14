@@ -216,7 +216,7 @@ private fun WalkthroughBanner(setup: SetupState, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!compactLayout()) {
-                ControlIcon(ControlGlyph.Scan)
+                ControlIcon(if (setup.hasScanner) ControlGlyph.Scan else ControlGlyph.Pill)
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f).padding(end = 12.dp)) {

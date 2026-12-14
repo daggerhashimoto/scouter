@@ -88,11 +88,18 @@ ov_listed = ov_listed.crop((0, 1588, 1200, 2988))     # the window the guide lea
 ov_listed.paste(bar, (0, 0))
 save(ov_listed, 'guide_ov_listed')
 
-for state, name in (('off', 'ov-03-detail-off'), ('on', 'ov-04-detail-on')):
+for state, name in (('off', 'ov-03-detail-off'), ('on', 'ov-04-detail-on'), ('locked', 'ovl-03-detail-locked')):
     page = crop(name, STATUS, 2010)
     bg = page.getpixel((100, 1040))
     page.paste(bg, (300, 1078 - STATUS, 900, 1132 - STATUS))  # version line: goes stale, differs per flavor
     save(page, f'guide_ov_{state}')
+
+# The same list while Android's lock on file installs is on (Android 16): Scouter reads "Disabled" and
+# its page has the switch greyed out. The later capture sits 11 px lower on screen; the rows above
+# Scouter are the same capture as guide_ov_list, so both guides share coordinates.
+ov_list_locked = ov_list.copy()
+ov_list_locked.paste(crop('ovl-02-list-scrolled', 1526 + 11, 2054 + 11), (0, top.height))
+save(ov_list_locked, 'guide_ov_list_locked')
 
 # Accessibility: list, service page off and on, and the full-control dialog.
 # The service page is only ever seen at its switch. The dialog (screen box 78,490 to 1122,2217) keeps
@@ -102,6 +109,9 @@ save(crop('ax-01-landing', STATUS, 1700), 'guide_ax_list')
 save(crop('ax-05-list-after', STATUS + 330, STATUS + 330 + 900), 'guide_ax_listed')
 save(crop('ax-02-service-off', STATUS, 1270), 'guide_ax_off')  # down to the Options heading
 save(crop('ax-04-service-on', STATUS, 1270), 'guide_ax_on')  # same cut as guide_ax_off
+# The same list while Android's lock on file installs is on: the scanner row greyed out, "Controlled by
+# Restricted Setting". Same cut as guide_ax_list, so the guides share coordinates.
+save(crop('rs-01-landing', STATUS, 1700), 'guide_ax_locked')
 save(isolated(crop('ax-03-dialog', STATUS, 2290), (78, 490 - STATUS, 1122, 2217 - STATUS), (11, 13, 14)), 'guide_ax_dialog')
 
 # Restricted setting: the denial dialog, App info, and its overflow menu.
@@ -125,3 +135,9 @@ save(crop('wl-05-x-post', STATUS, 1240), 'guide_wl_post')   # the pill announcin
 save(crop('wl-06-x-pill', STATUS, 1240), 'guide_wl_pill')   # the pill settled at the edge, with its count
 save(crop('wl-07-x-pick', STATUS, 1240), 'guide_wl_pick')   # the tokens on screen
 save(crop('wl-08-x-card', STATUS, 1240), 'guide_wl_card')   # one token's card
+
+# Welcome (Standard / non-scanner build): real clipboard flow on the same post with the quiet pill.
+save(crop('wl-cb-02-selected', STATUS, 1240), 'guide_wl_cb_select')  # post selected with Android's Copy toolbar
+save(crop('wl-cb-01-post', STATUS, 1240), 'guide_wl_cb_pill')        # quiet pill at the edge (no badge/callout)
+save(crop('wl-cb-03-pick', STATUS, 1240), 'guide_wl_cb_pick')        # "3 tokens in your clipboard" picker
+save(crop('wl-cb-04-card', STATUS, 1240), 'guide_wl_cb_card')        # one token's card matching picker price
