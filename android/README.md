@@ -21,7 +21,7 @@ Both release APKs use the application ID `trade.scouter.app` and the same signin
 
 | Flavor | What it has | Install |
 |---|---|---|
-| `store` | Quick install without the accessibility service or its controls | [Open on your phone](../docs/INSTALL.md#quick-install-on-your-phone) |
+| `store` | Standard (dApp Store) build without the accessibility service or its controls | [Open on your phone](../docs/INSTALL.md#standard-install-on-your-phone) |
 | `scanner` (default) | Full scanner with automatic detection in Telegram and X | [Install with ADB](../docs/INSTALL.md#install-or-update) |
 
 `BuildConfig.HAS_SCANNER` hides the scanner switch and onboarding step in `store`. `ScouterAccessibilityService` stays in `main` so shared code compiles, but only the scanner manifest declares it. The debug Lab (`src/debug`) builds in both flavors.
@@ -56,7 +56,7 @@ Release builds are shrunk with R8 (`proguard-rules.pro`), not debuggable, and sh
 
    Without `keystore.properties`, Gradle signs release builds with the debug key and prints a warning.
 2. **Build.** From the repo root, run `scripts/release.sh`. It requires `keystore.properties`, builds both flavors and prints the SHA-256 sums. Verify the signing certificate with `apksigner verify --print-certs` on both APKs.
-3. **Publish.** Attach `dist/scouter-<version>.apk` (Quick install), `dist/scouter-scanner-<version>.apk` (Full scanner) and `SHA256SUMS` to the same release. Update the [README](../README.md#install) and [install guide](../docs/INSTALL.md).
+3. **Publish.** Attach `dist/scouter-<version>.apk` (Standard / dApp Store), `dist/scouter-scanner-<version>.apk` (Full scanner) and `SHA256SUMS` to the same release. Update the [README](../README.md#install) and [install guide](../docs/INSTALL.md).
 
 The release key differs from the debug key, so uninstall a debug build before installing a release build. To decode a release stack trace, run `retrace` with `app/build/outputs/mapping/<variant>/mapping.txt` from the same build.
 
@@ -89,7 +89,7 @@ Use **Copy** to put the whole log on the clipboard.
 
 ### Restricted settings
 
-Android may restrict Accessibility for apps installed from a browser or file manager. Keep Play Protect enabled. Use the [Quick install APK](../docs/INSTALL.md#quick-install-on-your-phone) for manual lookup or follow the [ADB guide](../docs/INSTALL.md#install-or-update) for the full scanner.
+Android may restrict Accessibility for apps installed from a browser or file manager. Keep Play Protect enabled. Use the [Standard APK](../docs/INSTALL.md#standard-install-on-your-phone) for manual lookup or follow the [ADB guide](../docs/INSTALL.md#install-or-update) for the full scanner.
 
 ## Layout
 

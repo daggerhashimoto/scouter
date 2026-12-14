@@ -43,7 +43,7 @@ Open Scouter after updating. If you enabled USB debugging just for installation,
 ## Try either build without spending funds
 
 - **Wallet signing & portfolio.** Open **Home → Connect with Seeker → Sign in with Solana**. Review the message in your wallet. After approval, Home shows **Signed in**, your `.skr` domain / SGT badge (if held), and your live CoinGecko wallet portfolio. A live swap requires a separate transaction signature.
-- **Guided SKR comparison & simulated swap.** On **Home**, tap **Try the pill**. Tap the red SKR pill in the sample message. Compare the verified and fake addresses side-by-side, choose **Preview verified SKR → Practice swap**, scrub the interactive OHLCV chart, expand **Details** (Token-2022 security, 24h buy/sell flow, Top 5 Holders, Smart Money Top Traders), pick an amount, and tap **Simulate swap**. No funds move.
+- **Guided SKR comparison & simulated swap.** On **Home**, tap **Try the pill**. Tap the red SKR pill in the sample message. Compare the verified and fake addresses side-by-side, choose **Preview verified SKR → Practice swap**, scrub the interactive OHLCV chart, expand **Details** (24h buy/sell flow, GT Score, collapsible **Largest holders** and **Top traders · Smart money**; search `$TSLAx` to see Token-2022 `Permanent delegate`), pick an amount, and tap **Simulate swap**. No funds move.
 - **Check the quote.** Compare what you pay with the estimated amount you receive. The **Scouter fair-price check** row shows the USD leg value and whether the Jupiter quote is above, below, or near CoinGecko spot.
 - **Reopen & watch tokens.** In **Spotted**, check the source, time, `% since spotted`, and short mint. Tap **Alert ±10%** to receive background notifications on big moves, or **Remove** to prune entries. Sandbox entries reopen in simulation mode.
 
@@ -67,7 +67,7 @@ To keep regular scanning without window capture, turn off **Settings → Token d
 
 The reader waits for the post to settle. Older releases can miss tickers when X hides the text. In 0.5.7, if X updates the window during capture, Scouter discards that frame and can retry once for the same post. Keep the author and body visible together. Scouter skips focused reply fields and uncertain layouts, so it can miss symbols farther down long posts.
 
-Try [Scouter’s three-ticker reply](https://x.com/scoutertrade/status/2131752313320804684). If X shows the feed, tap the Scouter post to open it. Tap the pill to compare TSLAx, NVDAx and AAPLx. Recognition can confuse similar characters. Check the symbol and token details before trading. Scouter only accepts Solana addresses from its text scanner.
+Open any X post mentioning `$TICKER` symbols (such as `$TSLAx`, `$NVDAx`, or `$AAPLx`) and tap the pill to compare tokens. Recognition can confuse similar characters. Check the symbol and token details before trading. Scouter only accepts Solana addresses from its text scanner.
 
 ## Scanner privacy
 
