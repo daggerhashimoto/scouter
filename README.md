@@ -1,7 +1,7 @@
-<a href="https://www.youtube.com/watch?v=ymUD10fh3Tw"><img src="docs/readme/hero.png" width="100%" alt="Scouter. Trade from your feed on Solana Seeker. Watch the demo."></a>
+<a href="https://www.youtube.com/watch?v=T7Tt2ruNa4I"><img src="docs/readme/hero.png" width="100%" alt="Scouter. Trade from your feed on Solana Seeker. Watch the demo."></a>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=ymUD10fh3Tw"><strong>Demo (2:34)</strong></a> ·
+  <a href="https://www.youtube.com/watch?v=T7Tt2ruNa4I"><strong>Demo (2:47)</strong></a> ·
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#why-this-only-works-on-seeker"><strong>Seeker</strong></a> ·
   <a href="#for-judges"><strong>For judges</strong></a> ·
