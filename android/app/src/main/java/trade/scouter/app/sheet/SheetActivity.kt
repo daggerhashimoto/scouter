@@ -130,6 +130,7 @@ open class SheetActivity : ComponentActivity() {
                     hud = { HudContent(request, intel, list, hudActions, bag) },
                     sheet = { drag -> TradeSheetContent(request, intel, list, swap, wallet, intelActions, swapActions, drag, bag, exit, walletSkrDomain = walletSkr, watchingAlert = watchingAlert) },
                     dismissRequest = exitRequests.intValue,
+                    blurred = !request.practice && swap.confirming != null,
                 )
                 // Declared after the host's, so it wins: back from a token's details returns to its list.
                 BackHandler(enabled = (request.token != null && request.tokens.size > 1) || (request.listing && list.nested)) { vm.backToList() }

@@ -3,11 +3,13 @@ import { z } from "zod";
 import { combineStatus, type CacheCtx, type CacheStatus } from "./cache";
 import {
   DAILY_PAGE_LIMIT,
+  DAY_SEC,
   aggregateCandles,
   availableTimeframes,
   isLongTimeframe,
   isoToSec,
   mergePages,
+  periodChangePct,
   planHistoryPages,
   type LongTimeframe,
 } from "./candles";
@@ -261,6 +263,8 @@ app.get("/v1/resolve/batch", async (c) => {
 interface CandleResult {
   candles: number[][];
   statuses: CacheStatus[];
+  /** Fresh daily candles (ascending) when already fetched by the chart request, reused for 1w/1mo change. */
+  dailyPage0?: number[][];
 }
 
 const DAILY: OhlcvSpec = { timeframe: "day", aggregate: 1 };
@@ -284,10 +288,12 @@ async function longCandles(
     befores.length ? getDailyHistory(ctx, route, pool, mint, befores) : Promise.resolve(null),
   ]);
   if (!page0) return null;
-  const daily = mergePages([parseCandles(page0.value), history?.value ?? []]);
+  const page0Candles = parseCandles(page0.value);
+  const daily = mergePages([page0Candles, history?.value ?? []]);
   return {
     candles: aggregateCandles(daily, tf, createdAtSec, CANDLE_LIMIT),
     statuses: history ? [page0.status, history.status] : [page0.status],
+    dailyPage0: page0.status !== "STALE" ? page0Candles : undefined,
   };
 }
 
@@ -323,20 +329,47 @@ app.get("/v1/token/:mint", async (c) => {
 
   const nowSec = Math.floor(Date.now() / 1000);
   const createdAtSec = isoToSec(topPool?.createdAt);
+  const priceUsd = toNum(tok.price_usd);
   const candlesP: Promise<CandleResult | null> = !topPool
     ? Promise.resolve(null)
     : isLongTimeframe(tf)
       ? longCandles(ctx, route, topPool.address, mint, tf, createdAtSec, nowSec)
-      : getPoolOhlcv(ctx, route, topPool.address, TF_MAP[tf], mint, CANDLE_LIMIT).then(
-          (r) => ({ candles: parseCandles(r.value), statuses: [r.status] }),
-          () => null,
-        );
+      : tf === "1d"
+        ? getPoolOhlcv(ctx, route, topPool.address, DAILY, mint, DAILY_PAGE_LIMIT).then(
+            (r) => {
+              const parsed = parseCandles(r.value);
+              return {
+                candles: parsed.slice(-CANDLE_LIMIT),
+                statuses: [r.status],
+                dailyPage0: r.status !== "STALE" ? parsed : undefined,
+              };
+            },
+            () => null,
+          )
+        : getPoolOhlcv(ctx, route, topPool.address, TF_MAP[tf], mint, CANDLE_LIMIT).then(
+            (r) => ({ candles: parseCandles(r.value), statuses: [r.status] }),
+            () => null,
+          );
+  // Intraday timeframes fetch daily page 0 in parallel for 1w/1mo price change (sharing the same
+  // cache key as 1d/1w/1mo charts), skipped when the pool is too young (< 6d) or price is missing.
+  const poolHasWeek = createdAtSec === null || nowSec - createdAtSec >= 6 * DAY_SEC;
+  const needsDailyChange =
+    topPool !== null &&
+    tf !== "1d" &&
+    !isLongTimeframe(tf) &&
+    poolHasWeek &&
+    priceUsd !== null &&
+    priceUsd > 0;
+  const dailyChangeP = needsDailyChange
+    ? getPoolOhlcv(ctx, route, topPool.address, DAILY, mint, DAILY_PAGE_LIMIT).catch(() => null)
+    : Promise.resolve(null);
   // Pool price changes describe the pool's base token; when our token is the quote side
-  // (typical for SOL/USDC), fall back to simple token_price for h24 and leave the rest null.
+  // (typical for SOL/USDC), fall back to simple token_price for h24 and leave m5/h1/h6 null.
   const priceP =
     topPool && topPool.tokenIsBase ? Promise.resolve(null) : getPrices(ctx, route, [mint]).catch(() => null);
-  const [ohlcvRes, priceRes, infoRes, meta, topRes, tradersRes, extensions] = await Promise.all([
+  const [ohlcvRes, dailyChangeRes, priceRes, infoRes, meta, topRes, tradersRes, extensions] = await Promise.all([
     candlesP,
+    dailyChangeP,
     priceP,
     infoP,
     metaP,
@@ -345,10 +378,15 @@ app.get("/v1/token/:mint", async (c) => {
     extensionsP,
   ]);
   const info = (infoRes?.value as any)?.data?.attributes ?? {};
+  const dailyForChange =
+    ohlcvRes?.dailyPage0 ??
+    (dailyChangeRes && dailyChangeRes.status !== "STALE" ? parseCandles(dailyChangeRes.value) : []);
+  const w1 = periodChangePct(dailyForChange, priceUsd, 7, nowSec, createdAtSec);
+  const mo1 = periodChangePct(dailyForChange, priceUsd, 30, nowSec, createdAtSec);
 
   const change = topPool?.tokenIsBase
-    ? topPool.priceChange
-    : { m5: null, h1: null, h6: null, h24: priceRes?.value[mint]?.change24h ?? null };
+    ? { ...topPool.priceChange, w1, mo1 }
+    : { m5: null, h1: null, h6: null, h24: priceRes?.value[mint]?.change24h ?? null, w1, mo1 };
 
   const holders = parseHolders(infoRes?.value);
   const mintAuthority = parseAuthority(info.mint_authority);
@@ -374,7 +412,7 @@ app.get("/v1/token/:mint", async (c) => {
     image: typeof tok.image_url === "string" && tok.image_url !== "missing.png" ? tok.image_url : null,
     decimals: toNum(tok.decimals),
     coingeckoCoinId: typeof tok.coingecko_coin_id === "string" ? tok.coingecko_coin_id : null,
-    priceUsd: toNum(tok.price_usd),
+    priceUsd,
     change,
     volume24hUsd: toNum(tok.volume_usd?.h24),
     liquidityUsd,

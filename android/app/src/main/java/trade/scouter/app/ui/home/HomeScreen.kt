@@ -7,8 +7,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -171,14 +173,23 @@ private fun PillCard(setup: SetupState, actions: SetupActions) {
                 modifier = Modifier.semantics { contentDescription = "Floating pill" },
             )
         }
-        if (on && setup.hasScanner && !setup.scanOn) {
+        if (!setup.grants.overlay) {
+            Spacer(Modifier.height(12.dp))
+            SmallGlassButton("Open setup guide", actions.onOpenWalkthrough)
+        } else if (on && setup.hasScanner && !setup.scanOn) {
             Spacer(Modifier.height(12.dp))
             Text(SCANNER_PRIVACY_NOTE, style = HudType.Label, color = TextSecondary)
             Spacer(Modifier.height(10.dp))
-            if (setup.grants.scanner) {
-                SmallGlassButton("Enable scanning", { actions.onScanChange(true) })
-            } else {
-                SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (setup.grants.scanner) {
+                    SmallGlassButton("Enable scanning", { actions.onScanChange(true) })
+                } else {
+                    SmallGlassButton("Open Accessibility", { actions.onOpenAccessibility() })
+                    SmallGlassButton("Visual guide", actions.onOpenWalkthrough)
+                }
             }
         }
     }

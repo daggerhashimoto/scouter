@@ -27,4 +27,13 @@ class SignedPercentTest {
         assertEquals(TextMuted, changeTint(null))
         assertEquals("—", signedPercent(Double.NaN))
     }
+
+    @Test
+    fun `sheet percent formatting matches ScreenKit for flat and non-finite values`() {
+        assertEquals("+0.00%", trade.scouter.app.sheet.signedPercent(-0.004))
+        assertEquals("—", trade.scouter.app.sheet.signedPercent(Double.NaN))
+        assertEquals(TextMuted, trade.scouter.app.sheet.changeColor(-0.004))
+        assertEquals(TextMuted, trade.scouter.app.sheet.changeColor(Double.NaN))
+        assertEquals(TextMuted, trade.scouter.app.sheet.changeColor(Double.POSITIVE_INFINITY))
+    }
 }

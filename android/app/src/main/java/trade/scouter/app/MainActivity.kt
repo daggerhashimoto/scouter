@@ -15,11 +15,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -40,9 +52,13 @@ import trade.scouter.app.ui.components.GlassNavBar
 import trade.scouter.app.ui.components.NavGlyph
 import trade.scouter.app.ui.components.NavItem
 import trade.scouter.app.ui.components.obsidianBackdrop
+import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.home.HomeScreen
 import trade.scouter.app.ui.home.SetupActions
 import trade.scouter.app.ui.home.SetupViewModel
+import trade.scouter.app.ui.home.SetupWalkthroughScreen
+import trade.scouter.app.ui.home.WalkthroughStep
+import trade.scouter.app.ui.home.firstIncompleteWalkthroughStep
 import trade.scouter.app.ui.sandbox.SandboxScreen
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedScreen
@@ -80,41 +96,99 @@ class MainActivity : ComponentActivity() {
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
                 val setupState by setup.state.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+                var walkthroughOpen by rememberSaveable { mutableStateOf(false) }
+                var walkthroughInitialStep by rememberSaveable { mutableStateOf(WalkthroughStep.WELCOME) }
+                var autoShown by rememberSaveable { mutableStateOf(false) }
+                val reducedMotion = rememberReducedMotion()
 
-                BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
-                ScouterFrame(tab, onSelect = { tab = it }) { modifier ->
-                    when (tab) {
-                        Tab.Home -> HomeScreen(
-                            setup = setupState,
-                            setupActions = setupActions,
-                            wallet = wallet,
-                            onConnect = { viewModel.connect(this) },
-                            onSignIn = { viewModel.signIn(this) },
-                            onDisconnect = { viewModel.disconnect() },
-                            onSearch = { openSheet(searchQuery(it), SheetRequest.SOURCE_SEARCH) },
-                            onOpenSandbox = { tab = Tab.Sandbox },
-                            modifier = modifier,
-                        )
-                        Tab.Spotted -> SpottedScreen(
-                            onOpen = { entry ->
-                                openSheet(entry.mint, if (entry.isSandbox) SheetRequest.SOURCE_SANDBOX_HISTORY else SheetRequest.SOURCE_SPOTTED)
-                            },
-                            modifier = modifier,
-                            onOpenSandbox = { tab = Tab.Sandbox },
-                        )
-                        Tab.Sandbox -> SandboxScreen(
-                            onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
-                            onSample = { queries -> startActivity(SheetActivity.tokensIntent(this, queries, SheetRequest.SOURCE_SANDBOX)) },
-                            modifier = modifier,
-                        )
-                        Tab.Settings -> SettingsScreen(
-                            setup = setupState,
-                            actions = setupActions,
-                            onOpenLab = if (BuildConfig.DEBUG) ::openLab else null,
-                            modifier = modifier,
-                            onClearSpotted = { app.scope.launch { app.spotted.clear() } },
-                            onCheckAlertsNow = { lifecycleScope.launch { PriceAlertJobService.checkAlerts(this@MainActivity) } },
-                        )
+                LaunchedEffect(setupState.shouldAutoShowWalkthrough) {
+                    if (setupState.shouldAutoShowWalkthrough && !autoShown && !walkthroughOpen) {
+                        autoShown = true
+                        walkthroughInitialStep = WalkthroughStep.WELCOME
+                        walkthroughOpen = true
+                    }
+                }
+
+                val activeSetupActions = remember(setupActions, setupState, wallet.address) {
+                    setupActions.copyWithWalkthrough {
+                        walkthroughInitialStep = if (setupState.missingPermissionCount > 0) {
+                            firstIncompleteWalkthroughStep(setupState, wallet.address != null)
+                        } else {
+                            WalkthroughStep.WELCOME
+                        }
+                        walkthroughOpen = true
+                    }
+                }
+
+                val tabState = rememberSaveableStateHolder()
+                Box(Modifier.fillMaxSize()) {
+                    BackHandler(enabled = !walkthroughOpen && tab != Tab.Home) { tab = Tab.Home }
+                    AnimatedContent(
+                        targetState = walkthroughOpen,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                            }
+                        },
+                        label = "walkthroughHost",
+                    ) { showingWalkthrough ->
+                        if (showingWalkthrough) {
+                            SetupWalkthroughScreen(
+                                setup = setupState,
+                                actions = activeSetupActions,
+                                wallet = wallet,
+                                onConnectWallet = { viewModel.connect(this@MainActivity) },
+                                onClose = {
+                                    setup.markWalkthroughSeen()
+                                    walkthroughOpen = false
+                                },
+                                onFinishToSandbox = {
+                                    setup.markWalkthroughSeen()
+                                    walkthroughOpen = false
+                                    tab = Tab.Sandbox
+                                },
+                                initialStep = walkthroughInitialStep,
+                                readLiveGrants = setup::readLiveGrants,
+                            )
+                        } else {
+                            ScouterFrame(tab, onSelect = { tab = it }, tabState = tabState) { modifier ->
+                                when (tab) {
+                                    Tab.Home -> HomeScreen(
+                                        setup = setupState,
+                                        setupActions = activeSetupActions,
+                                        wallet = wallet,
+                                        onConnect = { viewModel.connect(this@MainActivity) },
+                                        onSignIn = { viewModel.signIn(this@MainActivity) },
+                                        onDisconnect = { viewModel.disconnect() },
+                                        onSearch = { openSheet(searchQuery(it), SheetRequest.SOURCE_SEARCH) },
+                                        onOpenSandbox = { tab = Tab.Sandbox },
+                                        modifier = modifier,
+                                    )
+                                    Tab.Spotted -> SpottedScreen(
+                                        onOpen = { entry ->
+                                            openSheet(entry.mint, if (entry.isSandbox) SheetRequest.SOURCE_SANDBOX_HISTORY else SheetRequest.SOURCE_SPOTTED)
+                                        },
+                                        modifier = modifier,
+                                        onOpenSandbox = { tab = Tab.Sandbox },
+                                    )
+                                    Tab.Sandbox -> SandboxScreen(
+                                        onScout = { openSheet(it, SheetRequest.SOURCE_SANDBOX, hud = true) },
+                                        onSample = { queries -> startActivity(SheetActivity.tokensIntent(this@MainActivity, queries, SheetRequest.SOURCE_SANDBOX)) },
+                                        modifier = modifier,
+                                    )
+                                    Tab.Settings -> SettingsScreen(
+                                        setup = setupState,
+                                        actions = activeSetupActions,
+                                        onOpenLab = if (BuildConfig.DEBUG) ::openLab else null,
+                                        modifier = modifier,
+                                        onClearSpotted = { app.scope.launch { app.spotted.clear() } },
+                                        onCheckAlertsNow = { lifecycleScope.launch { PriceAlertJobService.checkAlerts(this@MainActivity) } },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 SeekerConnectDialogs(app.walletDialogs, darkTheme = true)
@@ -132,7 +206,8 @@ class MainActivity : ComponentActivity() {
         SetupActions(
             onAllowOverlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
             onAllowNotifications = ::requestNotifications,
-            onOpenAccessibility = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            onOpenAccessibility = { if (BuildConfig.HAS_SCANNER) open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else false },
+            onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) },
             onPillChange = setup::setPill,
             onScanChange = setup::setScanEnabled,
             onReadXPostsChange = setup::setReadXPosts,
@@ -150,12 +225,12 @@ class MainActivity : ComponentActivity() {
         open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     }
 
-    private fun open(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            LabLog.error("Open ${intent.action}", e)
-        }
+    private fun open(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        LabLog.error("Open ${intent.action}", e)
+        false
     }
 
     /** Search and Spotted open the trade sheet directly; the Sandbox opens the HUD, like the pill. */
@@ -175,8 +250,12 @@ class MainActivity : ComponentActivity() {
 
 /** The tab chrome: obsidian backdrop and the glass tab bar. Debug fixtures reuse it for screenshots. */
 @Composable
-internal fun ScouterFrame(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable (Modifier) -> Unit) {
-    val tabState = rememberSaveableStateHolder()
+internal fun ScouterFrame(
+    selected: Tab,
+    onSelect: (Tab) -> Unit,
+    tabState: SaveableStateHolder = rememberSaveableStateHolder(),
+    content: @Composable (Modifier) -> Unit,
+) {
     Scaffold(
         modifier = Modifier.obsidianBackdrop(),
         containerColor = ComposeColor.Transparent,

@@ -28,16 +28,16 @@ function twitterArtwork(key,asset){
 
   let visual
   if(key==='twitter-scan')visual=phone('x-verified')
-  if(key==='twitter-receipt')visual=phone('nvdax-receipt')
+  if(key==='twitter-receipt')visual=phone('tslax-receipt')
   if(key==='twitter-copycat'){
     visual='<div class="hud verified">'+image('../02-seeker/x-verified.png')+'</div>'+
       '<div class="hud copycat">'+image('../02-seeker/sandbox-copycat.png')+'</div>'
   }
   if(key==='twitter-holders'){
-    // Share of the BAGWORKER supply held by the ten largest accounts at capture time.
+    // Share of the $BONK copycat (E1KA...pump) supply held by the top holder at capture time.
     const share=scouter.topTenShare
-    visual=`<div class="share" style="--share:${share}"><span>Top 10 holders</span>
-      <strong>${share}</strong><span>of supply</span></div><small>Snapshot · Data by CoinGecko API</small>`
+    visual=`<div class="share" style="--share:${share}"><span>Top holder</span>
+      <strong>${share}</strong><span>of supply</span></div><small>Snapshot · Powered by CoinGecko API</small>`
   }
   return trails(false)+app('scouter','logo')+
     `<h1>${asset.line1}<span>${asset.line2}</span></h1><p>${asset.sub}</p>`+visual
@@ -46,7 +46,7 @@ function twitterArtwork(key,asset){
 function telegramArtwork(key,asset){
   const panel=cls=>`<div class="hud ${cls}">${image('../02-seeker/'+asset.src+'.png')}</div>`
   const visual=key==='telegram-spotted'
-    ? panel('bagworker')+panel('tslax')+'<small>Data by CoinGecko API</small>'
+    ? panel('tslax')+panel('bonk')+'<small>Powered by CoinGecko API</small>'
     : panel('overlay')
   return light(innerWidth,innerHeight,asset.light)+app('scouter','logo')+
     `<h1>${asset.line1}<span>${asset.line2}</span></h1>`+visual

@@ -22,7 +22,7 @@ cp .dev.vars.example .dev.vars && chmod 600 .dev.vars   # then fill in the keys
 | Name | Required | Effect |
 |---|---|---|
 | `JUPITER_API_KEY` | yes | Sent as `x-api-key` to `api.jup.ag`. |
-| `COINGECKO_API_KEY` | no | When set (non-empty), the Worker switches to **analyst** mode: base URL `https://pro-api.coingecko.com/api/v3/onchain` with header `x-cg-pro-api-key`, and `topHolders` is filled. When unset, **public** mode uses `https://api.geckoterminal.com/api/v2` (same paths). No redeploy is needed; `wrangler secret put` takes effect at once. |
+| `COINGECKO_API_KEY` | no | When set (non-empty), the Worker switches to **analyst** mode: base URL `https://pro-api.coingecko.com/api/v3/onchain` with header `x-cg-pro-api-key`, and `topHolders` and `topTraders` (Smart Money) are filled. When unset, **public** mode uses `https://api.geckoterminal.com/api/v2` (same paths). No redeploy is needed; `wrangler secret put` takes effect at once. |
 | `SOLANA_RPC_URL` | recommended | Mainnet JSON-RPC endpoint for `/v1/identity/:addr` (SGT + `.skr` domain). Defaults to `https://api.mainnet-beta.solana.com` locally, which blocks Cloudflare Workers egress IPs; set a Helius, QuickNode or Alchemy URL when deployed. |
 
 For a separate deployment, change the Worker name and remove or replace the custom domain in `wrangler.jsonc` first. Set each secret you use in the Cloudflare CLI prompt.

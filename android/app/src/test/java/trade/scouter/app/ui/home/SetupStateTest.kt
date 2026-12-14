@@ -1,5 +1,6 @@
 package trade.scouter.app.ui.home
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,5 +79,64 @@ class SetupStateTest {
         assertTrue(state.shouldRestorePill)
         assertFalse(state.setupDone)
         assertTrue(state.copy(pillRunning = true).setupDone)
+    }
+
+    @Test
+    fun `walkthrough auto-shows only on unseen first run before setup is done or dismissed`() {
+        val fresh = SetupState(hasScanner = true, walkthroughSeen = false)
+        assertTrue(fresh.shouldAutoShowWalkthrough)
+        assertFalse(fresh.copy(walkthroughSeen = true).shouldAutoShowWalkthrough)
+        assertFalse(fresh.copy(onboardingDismissed = true).shouldAutoShowWalkthrough)
+        assertFalse(fresh.copy(grants = allGrants, pillRunning = true).shouldAutoShowWalkthrough)
+        assertFalse(fresh.copy(pillRunning = true).shouldAutoShowWalkthrough)
+    }
+
+    @Test
+    fun `walkthrough steps and missing permission count adapt to scanner vs store flavor`() {
+        assertEquals(
+            listOf(
+                WalkthroughStep.WELCOME,
+                WalkthroughStep.OVERLAY,
+                WalkthroughStep.SCANNER,
+                WalkthroughStep.NOTIFICATIONS,
+                WalkthroughStep.WALLET,
+                WalkthroughStep.READY,
+            ),
+            walkthroughSteps(hasScanner = true),
+        )
+        assertEquals(
+            listOf(
+                WalkthroughStep.WELCOME,
+                WalkthroughStep.OVERLAY,
+                WalkthroughStep.NOTIFICATIONS,
+                WalkthroughStep.WALLET,
+                WalkthroughStep.READY,
+            ),
+            walkthroughSteps(hasScanner = false),
+        )
+        assertEquals(3, SetupState(hasScanner = true).missingPermissionCount)
+        assertEquals(2, SetupState(hasScanner = false).missingPermissionCount)
+        assertEquals(0, SetupState(hasScanner = true, grants = allGrants).missingPermissionCount)
+    }
+
+    @Test
+    fun `first incomplete walkthrough step picks the next missing grant or Welcome when complete`() {
+        assertEquals(WalkthroughStep.OVERLAY, firstIncompleteWalkthroughStep(SetupState(hasScanner = true), walletConnected = false))
+        assertEquals(
+            WalkthroughStep.SCANNER,
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = true, grants = Grants(overlay = true)), walletConnected = false),
+        )
+        assertEquals(
+            WalkthroughStep.NOTIFICATIONS,
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = false, grants = Grants(overlay = true)), walletConnected = false),
+        )
+        assertEquals(
+            WalkthroughStep.WALLET,
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = true, grants = allGrants), walletConnected = false),
+        )
+        assertEquals(
+            WalkthroughStep.WELCOME,
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = true, grants = allGrants), walletConnected = true),
+        )
     }
 }

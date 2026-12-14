@@ -1,7 +1,10 @@
 package trade.scouter.app.sheet
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
@@ -76,6 +81,7 @@ fun SheetHost(
     hud: @Composable () -> Unit,
     sheet: @Composable (dragHandle: Modifier) -> Unit,
     dismissRequest: Int = 0,
+    blurred: Boolean = false,
 ) {
     val horizon = ImageBitmap.imageResource(R.drawable.scouter_horizon)
     val scope = rememberCoroutineScope()
@@ -124,7 +130,17 @@ fun SheetHost(
         },
     )
 
-    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+    val blurRadius by animateDpAsState(
+        targetValue = if (blurred && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 14.dp else 0.dp,
+        animationSpec = if (reducedMotion) snap() else tween(200, easing = Emphasized),
+        label = "sheetBlur",
+    )
+
+    SubcomposeLayout(
+        Modifier
+            .fillMaxSize()
+            .then(if (blurRadius > 0.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Rectangle) else Modifier),
+    ) { constraints ->
         val w = constraints.maxWidth
         val h = constraints.maxHeight
         val p = morph.value

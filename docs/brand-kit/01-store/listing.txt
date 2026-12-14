@@ -16,7 +16,7 @@ Try a simulated swap in Sandbox without a wallet, revisit tokens in Spotted to t
 You control scanning. Allow display over other apps for the pill and enable the accessibility service (full scanner build) to detect tokens. Scouter matches text on your phone and sends matched tickers and Solana addresses for lookup. Its checks cannot guarantee a token is safe.
 
 What’s new
-v0.5.8: Interactive touch-scrubbing candlestick charts, Smart Money top traders, 24h order flow, Token-2022 extension checks, live CoinGecko wallet portfolio on Home, in-sheet Seed Vault connect, Quick Settings pill tile, and background ±10% CoinGecko price alerts.
+v0.5.9: Full-screen animated Seeker setup walkthrough (including Android 16 file-install unlock guide), 1w and 1mo price changes in a single clean row, dimmed and blurred mainnet swap confirmation, plus interactive candlestick charts, Smart Money top traders, 24h order flow, Token-2022 extension checks, live CoinGecko wallet portfolio, Quick Settings pill tile, and ±10% price alerts.
 
 Package name
 trade.scouter.app

@@ -1,6 +1,6 @@
 # Scouter Worker API (v1)
 
-Production requests use `https://api.scouter.trade` (**analyst** mode, v0.5.8).
+Production requests use `https://api.scouter.trade` (**analyst** mode, v0.5.9).
 The examples below are real responses captured on 2026-12-10 from the same code running under
 `wrangler dev` in **public** mode (GeckoTerminal + live Jupiter), trimmed where marked. In analyst
 mode `topHolders` and `topTraders` are arrays instead of null.
@@ -320,7 +320,7 @@ The HUD payload for one token.
   image: string | null,                  // CoinGecko image URL
   decimals: number | null, coingeckoCoinId: string | null,
   priceUsd: number | null,
-  change: { m5: number|null, h1: number|null, h6: number|null, h24: number|null },  // percent
+  change: { m5: number|null, h1: number|null, h6: number|null, h24: number|null, w1: number|null, mo1: number|null },  // percent
   volume24hUsd: number | null,
   liquidityUsd: number | null,           // reserve of the top pool (see topPool)
   fdvUsd: number | null, marketCapUsd: number | null,
@@ -358,7 +358,9 @@ The HUD payload for one token.
 
 Notes:
 - `change.m5/h1/h6` come from the top pool and are only set when the token is that pool's base
-  token. Otherwise only `h24` is filled (from CoinGecko token_price).
+  token. Otherwise `h24` falls back to CoinGecko `token_price` while `m5/h1/h6` stay null.
+  `change.w1` (7d) and `change.mo1` (30d) are derived from daily pool OHLCV candles (for both base
+  and quote-side tokens) whenever sufficient pool history exists.
 - Top pool choice: the first GT top pool paired against SOL/USDC/USDT, preferring pools where the
   token is the base. SOL and USDC are pinned to the Orca SOL/USDC pool, because GT's top-pool list
   for them was full of junk pools claiming billions in reserves.

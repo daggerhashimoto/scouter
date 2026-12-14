@@ -154,3 +154,44 @@ export function aggregateCandles(
   const cutByWindow = out.length > 1 && firstDay > out[0][0] && (createdAtSec === null || createdAtSec < out[0][0]);
   return (cutByWindow ? out.slice(1) : out).slice(-limit);
 }
+
+/** Max tolerance (in days) when looking back for a reference daily candle on quiet/low-volume pools. */
+const PERIOD_CHANGE_GAP_DAYS = 3;
+
+/**
+ * Percentage price change over the last [daysAgo] days using daily OHLCV candles `[t, o, h, l, c, v]`.
+ * Finds the most recent daily candle at or before `dayStart(nowSec) - daysAgo * DAY_SEC` within a
+ * 3-day gap tolerance. Returns null when the pool is younger than the requested window, when no
+ * valid reference candle exists, or when [currentPriceUsd] is missing/non-positive.
+ */
+export function periodChangePct(
+  daily: number[][],
+  currentPriceUsd: number | null,
+  daysAgo: number,
+  nowSec: number,
+  createdAtSec: number | null = null,
+): number | null {
+  if (currentPriceUsd === null || !Number.isFinite(currentPriceUsd) || currentPriceUsd <= 0) return null;
+  if (!Number.isFinite(daysAgo) || daysAgo <= 0 || daily.length === 0) return null;
+  if (createdAtSec !== null && nowSec - createdAtSec < (daysAgo - 1) * DAY_SEC) return null;
+
+  const target = dayStart(nowSec) - daysAgo * DAY_SEC;
+  const minT = target - PERIOD_CHANGE_GAP_DAYS * DAY_SEC;
+  let bestT = -Infinity;
+  let refClose: number | null = null;
+  for (const row of daily) {
+    if (row.length < 5) continue;
+    const t = row[0];
+    const c = row[4];
+    if (!Number.isFinite(t) || !Number.isFinite(c) || c <= 0) continue;
+    if (t <= target && t >= minT && t > bestT) {
+      bestT = t;
+      refClose = c;
+    }
+  }
+  if (refClose === null) return null;
+  const pct = ((currentPriceUsd - refClose) / refClose) * 100;
+  if (!Number.isFinite(pct)) return null;
+  const rounded = Math.round(pct * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}

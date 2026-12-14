@@ -614,15 +614,17 @@ private fun ColumnScope.Footer(request: SheetRequest) {
 }
 
 /** Price and change describe the token. The comparison belongs with the actual quote. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubLine(hud: TokenHud) {
     val change = hud.change.h24
     val price = if (hud.priceUsd == null) AnnotatedString("Price unavailable") else hudPriceText(hud.priceUsd)
     val compact = compactLayout()
     val extras = listOfNotNull(
-        hud.change.m5?.takeIf { it.isFinite() }?.let { "5m" to it },
         hud.change.h1?.takeIf { it.isFinite() }?.let { "1h" to it },
         hud.change.h6?.takeIf { it.isFinite() }?.let { "6h" to it },
+        hud.change.w1?.takeIf { it.isFinite() }?.let { "1w" to it },
+        hud.change.mo1?.takeIf { it.isFinite() }?.let { "1mo" to it },
     )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -646,20 +648,24 @@ private fun SubLine(hud: TokenHud) {
         if (!compact) MintDisclosure(hud.mint, Modifier.weight(0.92f))
     }
     if (extras.isNotEmpty()) {
-        Spacer(Modifier.height(4.dp))
-        Text(
-            buildAnnotatedString {
-                extras.forEachIndexed { i, (label, pct) ->
-                    if (i > 0) withStyle(SpanStyle(color = TextFaint)) { append("  ·  ") }
-                    withStyle(SpanStyle(color = TextMuted)) { append("$label ") }
-                    withStyle(SpanStyle(color = changeColor(pct))) { append(signedPercent(pct)) }
-                }
-            },
-            style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
-            color = TextMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Spacer(Modifier.height(5.dp))
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            extras.forEach { (label, pct) ->
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = TextMuted)) { append("$label ") }
+                        withStyle(SpanStyle(color = changeColor(pct))) { append(signedPercent(pct)) }
+                    },
+                    style = HudType.Caption.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
     if (compact) MintDisclosure(hud.mint)
 }

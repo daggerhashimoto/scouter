@@ -12,9 +12,9 @@ Open [index.html](index.html) locally to preview the store listing, browse the [
 
 <p>
   <a href="01-store/previews/01-scan.png"><img src="01-store/previews/01-scan.png" width="24%" alt="Token overlay on X"></a>
-  <a href="01-store/previews/03-liquidity.png"><img src="01-store/previews/03-liquidity.png" width="24%" alt="Thin liquidity warning"></a>
-  <a href="01-store/previews/05-quote.png"><img src="01-store/previews/05-quote.png" width="24%" alt="Jupiter quote"></a>
-  <a href="01-store/previews/06-receipt.png"><img src="01-store/previews/06-receipt.png" width="24%" alt="NVDAx swap receipt"></a>
+  <a href="01-store/previews/04-quote.png"><img src="01-store/previews/04-quote.png" width="24%" alt="Jupiter quote and CoinGecko fair-price check"></a>
+  <a href="01-store/previews/05-details.png"><img src="01-store/previews/05-details.png" width="24%" alt="CoinGecko Analyst details and Smart Money top traders"></a>
+  <a href="01-store/previews/06-receipt.png"><img src="01-store/previews/06-receipt.png" width="24%" alt="TSLAx mainnet swap receipt"></a>
 </p>
 
 Upload `icon.png`, `banner.png` and the numbered PNGs from `01-store/previews` in order. Paste the matching fields from `listing.txt`. Scouter uses the application ID `trade.scouter.app`. Verify it against the release APK before creating the app entry.
@@ -23,7 +23,7 @@ The [official listing guidelines](https://docs.solanamobile.com/dapp-store/listi
 
 ## Before submitting
 
-- Compare the signed APK with the listing. Check the launcher icon, scanner setup and overlay. The example screens come from Scouter 0.5.3 on a Solana Seeker.
+- Compare the signed APK with the listing. Check the launcher icon, scanner setup and overlay. The example screens come from Scouter 0.5.9 on a Solana Seeker.
 - Review the release notes and support and contact emails. Confirm that the public website, terms of use and privacy policy each open over HTTPS. The kit includes no signed APK, account credentials or legal documents.
 - Follow [Submit a New App](https://docs.solanamobile.com/dapp-store/submit-new-app) in the [Publisher Portal](https://publish.solanamobile.com/). The portal handles publisher verification, wallet approval and the final listing preview.
 
@@ -66,12 +66,12 @@ Upload the square profile picture (400 × 400) and either banner (1500 × 500) i
 
 <p>
   <a href="06-twitter/twitter-scan.png"><img src="06-twitter/twitter-scan.png" width="48%" alt="Check tokens in your feed with the Scouter overlay"></a>
-  <a href="06-twitter/twitter-copycat.png"><img src="06-twitter/twitter-copycat.png" width="48%" alt="A verified TSLAx and a Sandbox copycat"></a>
-  <a href="06-twitter/twitter-holders.png"><img src="06-twitter/twitter-holders.png" width="48%" alt="The ten largest holders of one BAGWORKER token held 85.6% of the supply at capture time"></a>
-  <a href="06-twitter/twitter-receipt.png"><img src="06-twitter/twitter-receipt.png" width="48%" alt="Scouter receipt for a completed SOL to NVDAx swap over X"></a>
+  <a href="06-twitter/twitter-copycat.png"><img src="06-twitter/twitter-copycat.png" width="48%" alt="A verified TSLAx check alongside the Sandbox SKR copycat comparison"></a>
+  <a href="06-twitter/twitter-holders.png"><img src="06-twitter/twitter-holders.png" width="48%" alt="A single top holder owned 100% of a $BONK copycat token flagged in Telegram"></a>
+  <a href="06-twitter/twitter-receipt.png"><img src="06-twitter/twitter-receipt.png" width="48%" alt="Scouter receipt for a completed SOL to TSLAx swap over X"></a>
 </p>
 
-Each 1600 × 900 image is designed for a [single-image post](https://help.x.com/en/using-x/posting-gifs-and-pictures). Use **Copy alt text** in the gallery for a description of each image. The copycat is a Sandbox exercise, the holder chart shows the [BAGWORKER token flagged in Telegram](02-seeker/telegram-danger.png), and the [NVDAx receipt](02-seeker/nvdax-receipt.png) is a separate trade.
+Each 1600 × 900 image is designed for a [single-image post](https://help.x.com/en/using-x/posting-gifs-and-pictures). Use **Copy alt text** in the gallery for a description of each image. The copycat comparison is a Sandbox simulation, the holder chart shows the [$BONK copycat (E1KA...pump) flagged in Telegram](02-seeker/telegram-danger.png), and the [TSLAx receipt](02-seeker/tslax-receipt.png) records a real mainnet swap over X.
 
 ## Telegram assets
 
@@ -87,16 +87,16 @@ Use the 1024 × 1024 iris for the channel picture. Send the 1280 × 720 welcome 
 ### Channel posts
 
 <p>
-  <a href="07-telegram/telegram-picker.png"><img src="07-telegram/telegram-picker.png" width="32%" alt="Two different tokens share a ticker"></a>
-  <a href="07-telegram/telegram-liquidity.png"><img src="07-telegram/telegram-liquidity.png" width="32%" alt="Scouter flags a top pool with $3.2K in liquidity"></a>
-  <a href="07-telegram/telegram-spotted.png"><img src="07-telegram/telegram-spotted.png" width="32%" alt="Price changes for two tokens checked in Telegram"></a>
+  <a href="07-telegram/telegram-picker.png"><img src="07-telegram/telegram-picker.png" width="32%" alt="Verified $Bonk alongside two same-ticker $BONK copycats"></a>
+  <a href="07-telegram/telegram-liquidity.png"><img src="07-telegram/telegram-liquidity.png" width="32%" alt="Scouter flags a $BONK copycat with $3.3K in liquidity and 100% held by 1 wallet"></a>
+  <a href="07-telegram/telegram-spotted.png"><img src="07-telegram/telegram-spotted.png" width="32%" alt="Spotted tracking TSLAx with a ±10% alert alongside verified Bonk"></a>
 </p>
 
 The three 1200 × 1200 posts show how to compare token matches, check pool liquidity and revisit tokens in Spotted. Prices and risk labels reflect the original captures.
 
 ## What the captures show
 
-All nine [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts. Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The TSLAx screen shows a quote. The completed NVDAx swap is a separate user-approved transaction. The copycat in Sandbox is a planted exercise. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
+All twelve [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions from Scouter 0.5.9 on Solana Seeker. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts, flowing through [TSLAx quote](02-seeker/x-quote.png), [CoinGecko Analyst details](02-seeker/x-details.png), [dimmed swap confirmation](02-seeker/confirm-swap.png), and the completed mainnet [TSLAx swap receipt](02-seeker/tslax-receipt.png). Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The copycat comparison in Sandbox is a simulation. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Edit and reproduce
 

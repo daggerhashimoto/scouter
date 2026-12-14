@@ -7,6 +7,7 @@ import {
   historyStart,
   mergePages,
   monthStart,
+  periodChangePct,
   planHistoryPages,
   weekStart,
 } from "../src/candles";
@@ -187,5 +188,32 @@ describe("availableTimeframes", () => {
     expect(historyStart("analyst", sec("2019-01-01T00:00:00Z"), NOW)).toBe(ANALYST_HISTORY_START_SEC);
     expect(ANALYST_HISTORY_START_SEC).toBe(sec("2021-09-01T00:00:00Z"));
     expect(historyStart("public", sec("2019-01-01T00:00:00Z"), NOW)).toBe(TODAY - 180 * DAY_SEC);
+  });
+});
+
+describe("periodChangePct", () => {
+  it("computes 1w (7d) and 1mo (30d) percentage change from daily closes", () => {
+    const daily = [
+      d("2026-11-11", 100, 105, 95, 100, 10), // 30 days before 2026-12-11
+      d("2026-12-04", 120, 125, 118, 125, 10), // 7 days before 2026-12-11
+      d("2026-12-11", 148, 152, 145, 150, 10),
+    ];
+    expect(periodChangePct(daily, 150, 7, NOW, sec("2026-01-01T00:00:00Z"))).toBe(20);
+    expect(periodChangePct(daily, 150, 30, NOW, sec("2026-01-01T00:00:00Z"))).toBe(50);
+    expect(periodChangePct(daily, 100, 7, NOW, sec("2026-01-01T00:00:00Z"))).toBe(-20);
+  });
+
+  it("tolerates up to a 3-day gap on quiet pools and rejects wider gaps or young pools", () => {
+    // 2 days older than the 7d target (Dec 2 vs Dec 4) is within tolerance
+    const quiet = [d("2026-12-02", 80, 82, 79, 80, 1), d("2026-12-11", 95, 100, 94, 100, 1)];
+    expect(periodChangePct(quiet, 100, 7, NOW, sec("2026-01-01T00:00:00Z"))).toBe(25);
+    // 4 days older (Nov 30 vs Dec 4) exceeds tolerance → null
+    const staleGap = [d("2026-11-30", 80, 82, 79, 80, 1), d("2026-12-11", 95, 100, 94, 100, 1)];
+    expect(periodChangePct(staleGap, 100, 7, NOW, sec("2026-01-01T00:00:00Z"))).toBeNull();
+    // Pool younger than window → null even if candles exist
+    expect(periodChangePct(quiet, 100, 7, NOW, sec("2026-12-08T00:00:00Z"))).toBeNull();
+    // Missing/invalid current price → null
+    expect(periodChangePct(quiet, null, 7, NOW)).toBeNull();
+    expect(periodChangePct(quiet, 0, 7, NOW)).toBeNull();
   });
 });

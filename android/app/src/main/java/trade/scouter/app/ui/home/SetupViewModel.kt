@@ -24,20 +24,53 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = app.settings
     private val grants = MutableStateFlow(readGrants())
 
-    private val persisted = combine(settings.pillEnabled, settings.scanEnabled, settings.onboardingDismissed, ::Triple)
+    /** How the app was installed does not change while it runs. */
+    private val lock = readSettingsLock(application)
+
+    private data class PersistedSetup(
+        val pillEnabled: Boolean,
+        val scanEnabled: Boolean,
+        val onboardingDismissed: Boolean,
+        val walkthroughSeen: Boolean,
+    )
+
+    private val persisted = combine(
+        settings.pillEnabled,
+        settings.scanEnabled,
+        settings.onboardingDismissed,
+        settings.walkthroughSeen,
+        ::PersistedSetup,
+    )
 
     val state: StateFlow<SetupState> =
         combine(grants, app.overlay.running, persisted, settings.readXPosts) { grants, running, prefs, readXPosts ->
-            val (pillEnabled, scanEnabled, dismissed) = prefs
-            SetupState(BuildConfig.HAS_SCANNER, grants, pillEnabled, running, scanEnabled, dismissed, readXPosts)
+            SetupState(
+                hasScanner = BuildConfig.HAS_SCANNER,
+                grants = grants,
+                pillEnabled = prefs.pillEnabled,
+                pillRunning = running,
+                scanEnabled = prefs.scanEnabled,
+                onboardingDismissed = prefs.onboardingDismissed,
+                readXPosts = readXPosts,
+                walkthroughSeen = prefs.walkthroughSeen,
+                lock = lock,
+            )
         }.onEach {
             // Once everything is set up the card is gone for good, even if the pill is stopped later.
             if (it.setupDone && !it.onboardingDismissed) dismissOnboarding()
+            if (it.setupDone && !it.walkthroughSeen) markWalkthroughSeen()
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            // Hidden until DataStore answers, so a dismissed card never flashes on launch.
-            SetupState(BuildConfig.HAS_SCANNER, grants.value, scanEnabled = false, onboardingDismissed = true),
+            // Hidden until DataStore answers, so neither card nor walkthrough flashes on launch.
+            SetupState(
+                BuildConfig.HAS_SCANNER,
+                grants.value,
+                scanEnabled = false,
+                onboardingDismissed = true,
+                walkthroughSeen = true,
+                lock = lock,
+            ),
         )
 
     /** Re-reads grants and restarts the pill if it was left on. Call while the activity is visible. */
@@ -72,6 +105,13 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissOnboarding() {
         app.scope.launch { settings.setOnboardingDismissed() }
     }
+
+    fun markWalkthroughSeen() {
+        app.scope.launch { settings.setWalkthroughSeen() }
+    }
+
+    /** Synchronous grant read for ON_RESUME checks before Compose recomposes the refreshed StateFlow. */
+    fun readLiveGrants(): Grants = readGrants()
 
     private fun readGrants() = Grants(
         overlay = Settings.canDrawOverlays(app),

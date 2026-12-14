@@ -51,16 +51,30 @@ import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
 
-/** Grant and toggle callbacks shared by the Home setup card and Settings. */
+/** Grant and toggle callbacks shared by the Home setup card, walkthrough, and Settings. */
 class SetupActions(
-    val onAllowOverlay: () -> Unit = {},
+    val onAllowOverlay: () -> Boolean = { true },
     val onAllowNotifications: () -> Unit = {},
-    val onOpenAccessibility: () -> Unit = {},
+    val onOpenAccessibility: () -> Boolean = { true },
+    val onOpenAppInfo: () -> Boolean = { true },
+    val onOpenWalkthrough: () -> Unit = {},
     val onPillChange: (Boolean) -> Unit = {},
     val onScanChange: (Boolean) -> Unit = {},
     val onReadXPostsChange: (Boolean) -> Unit = {},
     val onDismiss: () -> Unit = {},
-)
+) {
+    fun copyWithWalkthrough(onOpenWalkthrough: () -> Unit) = SetupActions(
+        onAllowOverlay = onAllowOverlay,
+        onAllowNotifications = onAllowNotifications,
+        onOpenAccessibility = onOpenAccessibility,
+        onOpenAppInfo = onOpenAppInfo,
+        onOpenWalkthrough = onOpenWalkthrough,
+        onPillChange = onPillChange,
+        onScanChange = onScanChange,
+        onReadXPostsChange = onReadXPostsChange,
+        onDismiss = onDismiss,
+    )
+}
 
 val SCANNER_PRIVACY_NOTE = buildString {
     append("While the pill and detection are on, Scouter sends matched tickers and Solana addresses from X and Telegram to its server. It skips editable and password fields.")
@@ -136,8 +150,8 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
             }
         }
         val (button, onClick) = when {
-            needsOverlay -> (if (compact) "Allow overlay" else "Allow display over apps") to actions.onAllowOverlay
-            needsScanner -> "Open Accessibility" to actions.onOpenAccessibility
+            needsOverlay -> (if (compact) "Allow overlay" else "Allow display over apps") to { actions.onAllowOverlay(); Unit }
+            needsScanner -> "Open Accessibility" to { actions.onOpenAccessibility(); Unit }
             else -> "Turn on the pill" to { actions.requestPill(state, true) }
         }
         Box(
@@ -155,7 +169,7 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
             horizontalArrangement = if (needsOverlay || needsScanner) Arrangement.SpaceBetween else Arrangement.Center,
         ) {
             if (needsOverlay || needsScanner) {
-                QuietAction(if (help) "Hide help" else "Need help?", { help = !help }, color = TextMuted)
+                QuietAction("Visual guide", actions.onOpenWalkthrough, color = IrisMint)
             }
             if (!needsOverlay && needsScanner) {
                 QuietAction("Use clipboard", { actions.requestPill(state, true) }, color = TextSecondary)
@@ -163,10 +177,17 @@ fun SetupCard(state: SetupState, actions: SetupActions) {
                 QuietAction("Set up later", actions.onDismiss, color = TextSecondary)
             }
         }
+        val canBeBlocked = (needsOverlay && state.lock.canRestrict(WalkthroughStep.OVERLAY)) ||
+            (!needsOverlay && needsScanner && state.lock.canRestrict(WalkthroughStep.SCANNER))
+        if (canBeBlocked) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                QuietAction(if (help) "Hide help" else "Switch blocked by Android?", { help = !help }, color = TextMuted)
+            }
+        }
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (rememberReducedMotion()) 0 else 190))) {
             if (help) {
                 Text(
-                    "If Android says access is restricted, open App info → ⋮ → Allow restricted settings, then retry. You can also search on Home or share text to Scouter from any app without permissions.",
+                    "Android locks this switch for apps installed from a file. Try it once and tap Close on \"App was denied access\". Then open App info → ⋮ → Allow restricted settings, confirm, and turn the switch on. The Visual guide shows each step. You can also search on Home or share text to Scouter from any app without permissions.",
                     style = AppType.Body,
                     color = TextSecondary,
                 )

@@ -48,6 +48,7 @@ import trade.scouter.app.ui.home.SetupState
 import trade.scouter.app.ui.home.ToggleRow
 import trade.scouter.app.ui.theme.AppType
 import trade.scouter.app.ui.theme.HudType
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.ScouterTheme
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
@@ -69,6 +70,8 @@ fun SettingsScreen(
 ) {
     GlassScreen(modifier) {
         ScreenHeader("Settings", null)
+        WalkthroughBanner(setup, actions.onOpenWalkthrough)
+        Spacer(Modifier.height(14.dp))
         GlassPanel {
             ToggleRow(
                 icon = ControlGlyph.Pill,
@@ -84,7 +87,7 @@ fun SettingsScreen(
             )
             if (!setup.grants.overlay) {
                 Spacer(Modifier.height(14.dp))
-                SmallGlassButton("Allow display over apps", actions.onAllowOverlay)
+                SmallGlassButton("Allow display over apps", { actions.onAllowOverlay() })
             }
         }
 
@@ -108,7 +111,7 @@ fun SettingsScreen(
                 }
                 if (!setup.grants.scanner) {
                     Spacer(Modifier.height(10.dp))
-                    SmallGlassButton("Open Accessibility", actions.onOpenAccessibility)
+                    SmallGlassButton("Open Accessibility", { actions.onOpenAccessibility() })
                 }
                 ScannerPrivacy()
             }
@@ -197,6 +200,40 @@ fun SettingsScreen(
                     ChevronGlyph(TextFaint, Modifier.size(width = 6.dp, height = 11.dp), stroke = 1.6.dp)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WalkthroughBanner(setup: SetupState, onOpen: () -> Unit) {
+    val remaining = setup.missingPermissionCount
+    GlassPanel(padding = PaddingValues(0.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!compactLayout()) {
+                ControlIcon(if (setup.hasScanner) ControlGlyph.Scan else ControlGlyph.Pill)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Setup walkthrough", style = AppType.CardTitle, color = if (remaining > 0) IrisMint else TextPrimary)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    if (remaining == 0) {
+                        "All permissions enabled · Replay visual guide"
+                    } else {
+                        val noun = if (remaining == 1) "permission" else "permissions"
+                        "$remaining $noun remaining · Step-by-step guide"
+                    },
+                    style = AppType.Body,
+                    color = TextSecondary,
+                )
+            }
+            ChevronGlyph(if (remaining > 0) IrisMint else TextFaint, Modifier.size(width = 6.dp, height = 11.dp), stroke = 1.6.dp)
         }
     }
 }
