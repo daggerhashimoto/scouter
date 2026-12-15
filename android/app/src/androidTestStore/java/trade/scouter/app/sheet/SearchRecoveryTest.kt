@@ -1,5 +1,10 @@
 package trade.scouter.app.sheet
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -7,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +42,10 @@ class SearchRecoveryTest {
         field.performTextReplacement("just an example")
         field.performImeAction()
         compose.runOnIdle { assertEquals("", submitted) }
-        field.assertTextContains("just an example")
+        field.assertTextContains("just an example").assertHeightIsAtLeast(48.dp)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, InputIssue.TEXT.detail))
+        compose.onNodeWithText("Scout").assertHeightIsAtLeast(48.dp)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         val post = "Context ".repeat(12) + "Watch \$WIF"
         field.performTextReplacement(post)
         field.performImeAction()

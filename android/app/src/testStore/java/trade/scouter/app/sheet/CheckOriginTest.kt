@@ -29,6 +29,12 @@ class CheckOriginTest {
         assertFalse(ScouterJson.encodeToString(entry(unknown)).contains(unknown))
     }
 
+    @Test fun sampleDoesNotClaimItCameFromTheUsersMessages() {
+        assertEquals("Sample address", suppliedLabel(SheetRequest.SOURCE_SANDBOX))
+        assertEquals("From screenshot", suppliedLabel(SheetRequest.SOURCE_SCREENSHOT))
+        assertEquals("Shared address", suppliedLabel(SheetRequest.SOURCE_SHARE))
+    }
+
     @Test fun olderShareHasNoGuessedMethod() {
         val older = ScouterJson.decodeFromString<SpottedEntry>("""{"mint":"mint","firstSeenMillis":1,"source":"share"}""")
         assertNull(older.method)
