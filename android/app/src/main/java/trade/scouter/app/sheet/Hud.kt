@@ -251,7 +251,8 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
     if (BuildConfig.HAS_SCANNER) Spacer(Modifier.height(18.dp)) else ResultChecks(intel, request.practice)
     val loud = badge == BadgeKind.DANGER || badge == BadgeKind.COPYCAT_DANGER || badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION
     if (request.practice) {
-        PrimaryCta("Practice swap", actions.onExpand)
+        if (BuildConfig.HAS_SCANNER) PrimaryCta("Practice swap", actions.onExpand)
+        else PrimaryCta("Practice swap", actions.onExpand, accent = trade.scouter.app.ui.theme.VioletText)
     } else SwipeToTrade(
         label = if (!BuildConfig.HAS_SCANNER) "View chart & quote" else if (loud) "Swipe to review" else "Swipe to trade",
         tone = if (loud) badge.tone() else GlassTone.Verified,

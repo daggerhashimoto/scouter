@@ -1,6 +1,12 @@
 package trade.scouter.app.sheet
 
 import android.graphics.BitmapFactory
+import android.content.ComponentName
+import android.content.Intent
+import androidx.core.content.IntentCompat
+import trade.scouter.app.BuildConfig
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,6 +33,18 @@ class ReceiptSharingTest {
             }
             for (file in files) {
                 val uri = ReceiptImage.uri(context, file)
+                val sharing = ReceiptImage.shareIntent(uri, receiptShareText(receipt))
+                val outgoing = requireNotNull(IntentCompat.getParcelableExtra(sharing, Intent.EXTRA_INTENT, Intent::class.java))
+                assertTrue(outgoing.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+                assertEquals(uri, outgoing.clipData?.getItemAt(0)?.uri)
+                assertEquals(ReceiptImage.MIME, outgoing.type)
+                if (BuildConfig.HAS_SCANNER) {
+                    assertFalse(sharing.hasExtra(Intent.EXTRA_EXCLUDE_COMPONENTS))
+                } else {
+                    val excluded = IntentCompat.getParcelableArrayExtra(sharing, Intent.EXTRA_EXCLUDE_COMPONENTS, ComponentName::class.java)
+                    assertEquals(listOf(ComponentName(context.packageName, "trade.scouter.app.scout.ScreenshotActivity")), excluded?.toList())
+                    assertTrue(outgoing.getStringExtra(Intent.EXTRA_TEXT)!!.contains("Practice complete · no funds moved"))
+                }
                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, options) }
                 assertEquals(ReceiptImage.WIDTH, options.outWidth)

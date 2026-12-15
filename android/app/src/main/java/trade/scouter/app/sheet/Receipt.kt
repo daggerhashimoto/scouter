@@ -1,5 +1,8 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
+import trade.scouter.app.scout.rememberScreenshotPicker
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -78,6 +81,7 @@ fun receiptShareText(receipt: SwapReceipt): String {
     val trade = receiptCopy(receipt)
     val caption = "${trade.verb} ${trade.symbol} with Scouter"
     return when {
+        receipt.paper && !BuildConfig.HAS_SCANNER -> "$caption\n$PRACTICE_COMPLETE"
         receipt.paper -> "$caption\nSimulated paper trade. No funds moved."
         receipt.signature != null -> "$caption\n${solscanUrl(receipt.signature)}"
         else -> caption
@@ -123,12 +127,15 @@ fun SuccessReceipt(receipt: SwapReceipt, exit: ReceiptExit, actions: SwapActions
         }
     }
 
+    val practice = receipt.paper && !BuildConfig.HAS_SCANNER
     val got = receipt.outAmount.toBigIntegerOrNull()?.toUiAmount(receipt.output.decimals)
     Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CheckMark(accent, check.value, Modifier.size(34.dp))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            if (practice) {
+                Text(PRACTICE_COMPLETE, Modifier.weight(1f), style = HudType.BodyStrong, color = VioletText)
+            } else Column(Modifier.weight(1f)) {
                 Text(if (receipt.paper) "Swap simulated" else "Swapped", style = HudType.Title, color = TextPrimary)
                 Text(
                     if (receipt.paper) "No funds moved." else "Landed on Solana",
@@ -136,7 +143,7 @@ fun SuccessReceipt(receipt: SwapReceipt, exit: ReceiptExit, actions: SwapActions
                     color = if (receipt.paper) VioletText else Mint,
                 )
             }
-            QuietAction(if (receipt.paper) "Try again" else "New trade", actions.onDismissReceipt, color = TextSecondary)
+            if (!practice) QuietAction(if (receipt.paper) "Try again" else "New trade", actions.onDismissReceipt, color = TextSecondary)
         }
         Spacer(Modifier.height(16.dp))
         Text(if (receipt.paper) "Simulated output" else "You received", style = HudType.Caption, color = TextMuted)
@@ -165,13 +172,20 @@ fun SuccessReceipt(receipt: SwapReceipt, exit: ReceiptExit, actions: SwapActions
             ReceiptLine(if (receipt.paper) "Simulated input" else "Paid", receiptAmount(receipt.inAmount, receipt.input.decimals, receipt.input.symbol))
             ReceiptLine("Price", formatUsd(receipt.fillPriceUsd) + " / ${receipt.token.symbol}")
             ReceiptLine("Time", DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(receipt.timeMillis)))
-            receipt.signature?.let { sig -> SolscanRow(sig) { actions.onSolscan(sig) } }
+            if (!practice) receipt.signature?.let { sig -> SolscanRow(sig) { actions.onSolscan(sig) } }
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ShareButton { actions.onShare(receipt) }
             Spacer(Modifier.width(10.dp))
-            PrimaryCta(exit.label, actions.onExit, Modifier.weight(1f), accent = accent)
+            PrimaryCta(if (practice) "Done" else exit.label, actions.onExit, Modifier.weight(1f), accent = accent)
+        }
+        if (practice) {
+            val pick = rememberScreenshotPicker(actions.onScreenshotPicked)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                QuietAction("Check my screenshot", pick, color = Mint)
+                QuietAction("Try again", actions.onDismissReceipt, color = TextSecondary)
+            }
         }
     }
 }

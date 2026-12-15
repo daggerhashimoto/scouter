@@ -1,5 +1,7 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
+
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -239,7 +241,8 @@ private fun Canvas.detailsGrid(s: ReceiptScene, left: Float, right: Float, top: 
     } else if (s.paper) {
         val y = top + rowGap * 2 + 40f
         val p = textPaint(s.fonts.medium, 26f, VioletText.argb())
-        drawText(p.fit("Simulated fill at a live Jupiter quote · no funds moved", right - left, 18f), left, y, p)
+        val notice = if (BuildConfig.HAS_SCANNER) "Simulated fill at a live Jupiter quote · no funds moved" else PRACTICE_COMPLETE
+        drawText(p.fit(notice, right - left, 18f), left, y, p)
     }
     return height
 }
@@ -443,7 +446,8 @@ internal fun Canvas.drawTicket(s: ReceiptScene) {
         glowingLine(s.closes, lineRect, 760f, s.accent, lineWidth = 6f, fadeIn = 0.15f)
         dropLine(markerAt, 690f, s.accent)
         fillMarker(markerAt, s.accent, 1.15f)
-        markerTag(if (s.paper) "Paper fill here" else "Filled here", markerAt, s.accent, s.fonts, s.primary, right + 20f)
+        val tag = if (s.paper && !BuildConfig.HAS_SCANNER) "Practice swap" else if (s.paper) "Paper fill here" else "Filled here"
+        markerTag(tag, markerAt, s.accent, s.fonts, s.primary, right + 20f)
         chartLabel(s, left, 676f, (right - left) * 0.62f)
     } else {
         markerAt = PointF(W * 0.76f, 420f)

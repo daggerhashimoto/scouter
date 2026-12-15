@@ -1,5 +1,7 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,7 +50,8 @@ class ReceiptModelTest {
         assertEquals("Sold \$JUP with Scouter\nhttps://solscan.io/tx/${sell.signature}", receiptShareText(sell))
         assertEquals("Sold \$JUP with Scouter", receiptShareText(sell.copy(signature = null)))
         assertEquals(
-            "Paper buy \$BONK with Scouter\nSimulated paper trade. No funds moved.",
+            if (BuildConfig.HAS_SCANNER) "Paper buy \$BONK with Scouter\nSimulated paper trade. No funds moved."
+            else "Practice buy \$BONK with Scouter\nPractice complete · no funds moved",
             receiptShareText(paperBuy.copy(signature = sell.signature)),
         )
     }
@@ -136,8 +139,8 @@ class ReceiptModelTest {
     @Test
     fun `paper buy says so in the verb and the banner and has no transaction`() {
         val copy = receiptCopy(paperBuy)
-        assertEquals("Paper buy", copy.verb)
-        assertEquals("PAPER FILL · SIMULATED", copy.status)
+        assertEquals(if (BuildConfig.HAS_SCANNER) "Paper buy" else "Practice buy", copy.verb)
+        assertEquals(if (BuildConfig.HAS_SCANNER) "PAPER FILL · SIMULATED" else "PRACTICE · SIMULATED", copy.status)
         assertEquals("\$BONK", copy.symbol)
         assertEquals("538,560.94", copy.amount)
         assertEquals("BONK", copy.unit)
@@ -164,8 +167,8 @@ class ReceiptModelTest {
         val paperSell = sell.copy(paper = true, signature = null)
         assertEquals(listOf(true, "BOUGHT", "Bought here"), receiptCopy(onchainBuy).let { listOf(it.buy, it.direction, it.markerLabel) })
         assertEquals(listOf(false, "SOLD", "Sold here"), receiptCopy(sell).let { listOf(it.buy, it.direction, it.markerLabel) })
-        assertEquals(listOf(true, "PAPER BUY", "Paper buy here"), receiptCopy(paperBuy).let { listOf(it.buy, it.direction, it.markerLabel) })
-        assertEquals(listOf(false, "PAPER SELL", "Paper sell here"), receiptCopy(paperSell).let { listOf(it.buy, it.direction, it.markerLabel) })
+        assertEquals(if (BuildConfig.HAS_SCANNER) listOf(true, "PAPER BUY", "Paper buy here") else listOf(true, "PRACTICE BUY", "Practice buy here"), receiptCopy(paperBuy).let { listOf(it.buy, it.direction, it.markerLabel) })
+        assertEquals(if (BuildConfig.HAS_SCANNER) listOf(false, "PAPER SELL", "Paper sell here") else listOf(false, "PRACTICE SELL", "Practice sell here"), receiptCopy(paperSell).let { listOf(it.buy, it.direction, it.markerLabel) })
     }
 
     @Test

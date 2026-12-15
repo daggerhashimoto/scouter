@@ -1,5 +1,6 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.swap.Side
 import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.swap.toUiAmount
@@ -104,9 +105,11 @@ data class ReceiptCopy(
 )
 
 const val SIMULATED_TAG = "SIMULATED"
+internal const val PRACTICE_COMPLETE = "Practice complete · no funds moved"
 
 fun receiptCopy(receipt: SwapReceipt): ReceiptCopy {
     val buy = receipt.side == Side.BUY
+    val prefix = if (BuildConfig.HAS_SCANNER) "Paper" else "Practice"
     val tokenLeg = if (buy) receipt.outAmount to receipt.output else receipt.inAmount to receipt.input
     val otherLeg = if (buy) receipt.inAmount to receipt.input else receipt.outAmount to receipt.output
     val other = otherLeg.first.toBigIntegerOrNull()?.let { formatShortAmount(it.toUiAmount(otherLeg.second.decimals)) } ?: "—"
@@ -115,15 +118,15 @@ fun receiptCopy(receipt: SwapReceipt): ReceiptCopy {
         paper = receipt.paper,
         buy = buy,
         direction = when {
-            receipt.paper -> if (buy) "PAPER BUY" else "PAPER SELL"
+            receipt.paper -> if (buy) "${prefix.uppercase()} BUY" else "${prefix.uppercase()} SELL"
             else -> if (buy) "BOUGHT" else "SOLD"
         },
         markerLabel = when {
-            receipt.paper -> if (buy) "Paper buy here" else "Paper sell here"
+            receipt.paper -> if (buy) "$prefix buy here" else "$prefix sell here"
             else -> if (buy) "Bought here" else "Sold here"
         },
         verb = when {
-            receipt.paper -> if (buy) "Paper buy" else "Paper sell"
+            receipt.paper -> if (buy) "$prefix buy" else "$prefix sell"
             else -> if (buy) "Bought" else "Sold"
         },
         symbol = "\$${receipt.token.symbol}",
@@ -134,7 +137,11 @@ fun receiptCopy(receipt: SwapReceipt): ReceiptCopy {
         route = "Jupiter",
         time = receiptTime(receipt.timeMillis),
         tx = if (receipt.paper) null else receipt.signature?.shortAddress(),
-        status = if (receipt.paper) "PAPER FILL · $SIMULATED_TAG" else "SWAPPED ON SOLANA",
+        status = when {
+            !receipt.paper -> "SWAPPED ON SOLANA"
+            BuildConfig.HAS_SCANNER -> "PAPER FILL · $SIMULATED_TAG"
+            else -> "PRACTICE · $SIMULATED_TAG"
+        },
     )
 }
 

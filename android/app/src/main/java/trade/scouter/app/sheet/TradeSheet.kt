@@ -188,6 +188,7 @@ class SwapActions(
     val onShare: (SwapReceipt) -> Unit = {},
     /** The receipt's primary button: closes the sheet (back to the app underneath, or Done). */
     val onExit: () -> Unit = {},
+    val onScreenshotPicked: () -> Unit = onExit,
     /** Opens a transaction signature on Solscan. */
     val onSolscan: (String) -> Unit = {},
 )
@@ -299,7 +300,7 @@ private fun TradeSheetBody(
 
 @Composable
 internal fun PracticeLabel() {
-    Text("Sandbox · Simulation only", Modifier.padding(bottom = 10.dp), style = HudType.ValueStrong, color = VioletText)
+    Text(if (BuildConfig.HAS_SCANNER) "Sandbox · Simulation only" else "Practice mode", Modifier.padding(bottom = 10.dp), style = HudType.ValueStrong, color = VioletText)
 }
 
 @Composable
@@ -444,6 +445,9 @@ private fun TradeForm(
     }
     Spacer(Modifier.height(10.dp))
 
+    if (request.practice && !BuildConfig.HAS_SCANNER) {
+        Text("Simulation · no funds move", Modifier.padding(bottom = 8.dp), style = HudType.Label, color = VioletText)
+    }
     // Amount chips
     var customOpen by rememberSaveable { mutableStateOf(false) }
     val custom = customOpen || swap.customText.isNotEmpty()
@@ -524,7 +528,7 @@ private fun TradeForm(
         }
     } else if (request.practice) {
         PrimaryCta(
-            text = if (swap.filling) "Simulating…" else "Simulate swap",
+            text = if (swap.filling) "Simulating…" else if (BuildConfig.HAS_SCANNER) "Simulate swap" else "Practice swap",
             onClick = swapActions.onPaperFill,
             enabled = ready,
             accent = VioletText,
@@ -561,9 +565,10 @@ private fun TradeForm(
         if (paused) {
             Spacer(Modifier.weight(1f))
         } else if (request.practice) {
-            Text("No funds move", style = HudType.Label, color = TextSecondary, modifier = Modifier.weight(1f))
+            if (BuildConfig.HAS_SCANNER) Text("No funds move", style = HudType.Label, color = TextSecondary, modifier = Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
         } else {
-            QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
+            QuietAction(if (BuildConfig.HAS_SCANNER) "Paper fill" else "Practice swap", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
         }
         if (!request.practice && !paused) Spacer(Modifier.weight(1f))
         QuietAction("Details", { details = !details }, color = TextSecondary) {
@@ -1069,7 +1074,10 @@ private fun Details(
         }
         Text(
             if (request.practice) {
-                "Sandbox uses a live quote. The simulation stays on this phone."
+                if (BuildConfig.HAS_SCANNER) "Sandbox uses a live quote. The simulation stays on this phone."
+                else "Practice uses a live quote. No funds move."
+            } else if (!BuildConfig.HAS_SCANNER) {
+                "Practice swaps are simulations. Only signing a live swap in your wallet can move funds."
             } else if (walletAddress == null) {
                 "Paper fill records a simulated trade. Connect a wallet to sign real swaps."
             } else {

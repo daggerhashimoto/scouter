@@ -135,6 +135,11 @@ object ReceiptImage {
             .putExtra(Intent.EXTRA_TEXT, text)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri("Scouter receipt", uri)
-        return Intent.createChooser(send, "Share receipt")
+        return Intent.createChooser(send, "Share receipt").apply {
+            if (!BuildConfig.HAS_SCANNER) {
+                val ownReview = android.content.ComponentName(BuildConfig.APPLICATION_ID, "trade.scouter.app.scout.ScreenshotActivity")
+                putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ownReview))
+            }
+        }
     }
 }

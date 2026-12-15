@@ -115,6 +115,7 @@ open class SheetActivity : ComponentActivity() {
             onMax = vm::setMax,
             onShare = ::shareReceipt,
             onExit = { exitRequests.intValue++ },
+            onScreenshotPicked = ::finish,
             onSolscan = ::openSolscan,
         )
         setContent {

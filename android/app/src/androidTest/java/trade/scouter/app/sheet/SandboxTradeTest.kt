@@ -1,5 +1,6 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -77,13 +78,21 @@ class SandboxTradeTest {
         for (label in listOf("Not enough", "MAX", "Paper fill", "Mainnet", "Sign with", "Hold to swap")) {
             compose.onNodeWithText(label, substring = true, ignoreCase = true).assertDoesNotExist()
         }
-        compose.onNodeWithText("Sandbox · Simulation only").assertIsDisplayed()
+        compose.onNodeWithText(if (BuildConfig.HAS_SCANNER) "Sandbox · Simulation only" else "Practice mode").assertIsDisplayed()
         compose.onNodeWithText("You pay").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("0.01 SOL").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("100 SKR").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Simulate swap").performScrollTo().performClick()
-        compose.onNodeWithText("No funds moved.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Sandbox · Simulation only").assertIsDisplayed()
+        if (BuildConfig.HAS_SCANNER) {
+            compose.onNodeWithText("Simulate swap").performScrollTo().performClick()
+            compose.onNodeWithText("No funds moved.").performScrollTo().assertIsDisplayed()
+        } else {
+            compose.onNodeWithText("Simulation · no funds move").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Practice swap").performScrollTo().performClick()
+            compose.onNodeWithText("Practice complete · no funds moved").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Check my screenshot").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Done").performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText(if (BuildConfig.HAS_SCANNER) "Sandbox · Simulation only" else "Practice mode").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, liveCalls) }
     }
 }
