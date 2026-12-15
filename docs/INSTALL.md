@@ -25,7 +25,9 @@ Compare the SHA-256 of your file with the [published checksums](https://github.c
 
 ## Standard 0.6.0
 
-[Standard walkthrough (0:49 MP4)](readme/standard-0.6.0.mp4?raw=1) · [Sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png) · [All eight screens](brand-kit/01-store/standard-0.6.0/#store-previews)
+[Download the walkthrough (0:49 MP4)](readme/standard-0.6.0.mp4?raw=1)
+
+[Sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png) · [All eight screens](brand-kit/01-store/standard-0.6.0/#store-previews)
 
 - **Screenshot to Scout** — Share a screenshot to Scouter from Android or select one image on Home. Review the matches and tap the preview to zoom. Mint addresses start unchecked. Verify every character against the original before selecting an address. Tap **Scout** to look up the checked tokens. If an address is hard to read, copy it from the original post and use Quick Scout.
 - **Quick Scout** — On Home, expand **Quick Scout** and tap **Add tile**. If Android doesn’t offer the button, edit Quick Settings and add the tile manually. Copy `$WIF` and tap the tile. **Check clipboard** on Home works too. Clips marked sensitive are skipped.

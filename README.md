@@ -1,23 +1,21 @@
 <a href="https://www.youtube.com/watch?v=T7Tt2ruNa4I"><img src="docs/readme/hero.png" width="100%" alt="Scouter. Trade from your feed on Solana Seeker. Watch the Full Scanner demo."></a>
 
 <p align="center">
-  <a href="#install"><strong>Install 0.6.0</strong></a> ·
-  <a href="docs/readme/standard-0.6.0.mp4?raw=1"><strong>Standard (0:49 MP4)</strong></a> ·
-  <a href="https://www.youtube.com/watch?v=T7Tt2ruNa4I"><strong>Full Scanner (2:47)</strong></a> ·
-  <a href="#for-judges"><strong>For judges</strong></a> ·
-  <a href="#how-coingecko-api-is-used"><strong>CoinGecko API</strong></a>
+  <a href="#install"><strong>Install&nbsp;0.6.0</strong></a> ·
+  <a href="#for-judges"><strong>For&nbsp;judges</strong></a> ·
+  <a href="#how-coingecko-api-is-used"><strong>CoinGecko</strong></a>
 </p>
 
-**Two tokens can share a ticker. Check the mint before you swap.** Scouter finds Solana tokens in screenshots, posts and chats on Android. Compare matching addresses, inspect liquidity and holders, then check a Jupiter quote against CoinGecko’s spot price.
+**Two tokens can share a ticker. Check the mint before you swap.** Scouter finds Solana tokens in screenshots, posts and chats on Android. Compare mints, inspect liquidity and check Jupiter quotes against CoinGecko prices.
 
 ## Install
 
-Choose one signed **0.6.0** APK for an ARM64 phone running Android 8.0 or later. Both editions include search, charts, price alerts, Sandbox and wallet-approved swaps. Installing one edition replaces the other.
+Choose one signed **0.6.0** APK for Android 8.0 or later (ARM64). Both include charts, alerts, Sandbox and wallet-approved swaps. Installing one replaces the other.
 
-| Download | How to use it |
+| Get APK | Setup and demo |
 | --- | --- |
-| [**Standard APK**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) | [Install on your phone](docs/INSTALL.md#standard-install-on-your-phone). [Check a screenshot, copied text or a selection](#standard-on-android). No overlay permission or Accessibility service. |
-| [**Full Scanner APK**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-scanner-0.6.0.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update). Enable the floating pill and automatic detection in X and Telegram, as shown in the [Full Scanner demo](https://www.youtube.com/watch?v=T7Tt2ruNa4I). |
+| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) | [Install on your phone](docs/INSTALL.md#standard-install-on-your-phone). Check a screenshot, copied text or a selection. No overlay or Accessibility service.<br>[Download MP4 (0:49)](docs/readme/standard-0.6.0.mp4?raw=1) |
+| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-scanner-0.6.0.apk) | [Install with ADB](docs/INSTALL.md#install-or-update). Enable the floating pill and automatic detection in X and Telegram.<br>[Watch demo (2:47)](https://www.youtube.com/watch?v=T7Tt2ruNa4I) |
 
 [Install guide](docs/INSTALL.md) · [SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/SHA256SUMS) · [Release notes](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.0) · [0.6.0 source](https://github.com/daggerhashimoto/scouter/tree/v0.6.0)
 

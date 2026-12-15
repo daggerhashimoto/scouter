@@ -17,7 +17,7 @@ Open [index.html](index.html) locally to preview the store listing, browse the [
   <a href="01-store/standard-0.6.0/previews/08-comparison.png"><img src="01-store/standard-0.6.0/previews/08-comparison.png" width="23%" alt="Comparing SKR mints in Sandbox"></a>
 </p>
 
-Use the numbered previews in order with the [Standard APK](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) and the [512 px app icon](01-store/icon.png). The previews show the signed build on an Android 16 emulator with sample content. [Watch the three actions and Sandbox (0:49 MP4)](../readme/standard-0.6.0.mp4?raw=1).
+Use the numbered previews in order with the [Standard APK](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) and the [512 px app icon](01-store/icon.png). The previews show the signed build on an Android 16 emulator with sample content. [Download the Standard demo (0:49 MP4)](../readme/standard-0.6.0.mp4?raw=1).
 
 ### Full Scanner archive · 0.5.9
 
