@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                 val viewModel: MainViewModel = viewModel()
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
                 val setupState by setup.state.collectAsStateWithLifecycle()
+                if (!setupState.ready) return@ScouterSession
                 var tab by rememberSaveable { mutableStateOf(Tab.Home) }
                 var walkthroughOpen by rememberSaveable { mutableStateOf(false) }
                 var walkthroughInitialStep by rememberSaveable { mutableStateOf(WalkthroughStep.WELCOME) }
@@ -120,11 +121,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val welcome = walkthroughOpen || (!BuildConfig.HAS_SCANNER && setupState.shouldAutoShowWalkthrough && !autoShown)
                 val tabState = rememberSaveableStateHolder()
                 Box(Modifier.fillMaxSize()) {
-                    BackHandler(enabled = !walkthroughOpen && tab != Tab.Home) { tab = Tab.Home }
+                    BackHandler(enabled = !welcome && tab != Tab.Home) { tab = Tab.Home }
                     AnimatedContent(
-                        targetState = walkthroughOpen,
+                        targetState = welcome,
                         transitionSpec = {
                             if (reducedMotion) {
                                 EnterTransition.None togetherWith ExitTransition.None
@@ -147,7 +149,13 @@ class MainActivity : ComponentActivity() {
                                 onFinishToSandbox = {
                                     setup.markWalkthroughSeen()
                                     walkthroughOpen = false
-                                    tab = Tab.Sandbox
+                                    if (BuildConfig.HAS_SCANNER) {
+                                        tab = Tab.Sandbox
+                                    } else {
+                                        tab = Tab.Home
+                                        startActivity(SheetActivity.textIntent(this@MainActivity,
+                                            trade.scouter.app.ui.sandbox.SAMPLE_MESSAGE, SheetRequest.SOURCE_SANDBOX))
+                                    }
                                 },
                                 initialStep = walkthroughInitialStep,
                                 readLiveGrants = setup::readLiveGrants,

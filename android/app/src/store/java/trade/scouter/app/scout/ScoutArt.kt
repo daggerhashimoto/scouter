@@ -99,3 +99,26 @@ internal fun Viewfinder(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** A clipped note with a price trace. The lightning tile is reserved for Quick Settings. */
+@Composable
+internal fun ClipboardIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(36.dp)) {
+        val ink = ScoutTool.Quick.tint
+        val pen = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        scale(size.minDimension / 36f, pivot = Offset.Zero) {
+            drawRoundRect(ink.copy(.1f), Offset(6f, 6f), Size(24f, 26f), CornerRadius(5f))
+            drawPath(Path().apply {
+                moveTo(12f, 6f); lineTo(10f, 6f); quadraticTo(6f, 6f, 6f, 10f)
+                lineTo(6f, 27f); quadraticTo(6f, 32f, 11f, 32f)
+                lineTo(25f, 32f); quadraticTo(30f, 32f, 30f, 27f)
+                lineTo(30f, 10f); quadraticTo(30f, 6f, 26f, 6f); lineTo(24f, 6f)
+            }, ink.copy(.8f), style = pen)
+            drawRoundRect(ink, Offset(12f, 3f), Size(12f, 6f), CornerRadius(2.5f), style = pen)
+            drawPath(Path().apply {
+                moveTo(10f, 23f); lineTo(15f, 18f); lineTo(19f, 21f); lineTo(25f, 15f)
+            }, ink, style = pen)
+            drawCircle(ink, 1.9f, Offset(25f, 15f))
+        }
+    }
+}

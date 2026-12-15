@@ -108,21 +108,34 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenSandbox: (() -> Unit)? = null,
 ) {
+    var showWallet by rememberSaveable { mutableStateOf(false) }
     GlassScreen(modifier) {
         Column(Modifier.fillMaxWidth().horizon(home = true)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ScouterLogo(Modifier.height(32.dp))
                 Spacer(Modifier.weight(1f))
-                if (onOpenSandbox != null) {
-                    SmallGlassButton(if (BuildConfig.HAS_SCANNER) "Try the pill" else "Sandbox", onOpenSandbox)
+                if (BuildConfig.HAS_SCANNER && onOpenSandbox != null) {
+                    SmallGlassButton("Try the pill", onOpenSandbox)
+                } else if (!BuildConfig.HAS_SCANNER) {
+                    val label = when {
+                        showWallet -> "Hide wallet"
+                        wallet.address != null -> wallet.address.shortAddress()
+                        else -> "Wallet"
+                    }
+                    SmallGlassButton(label, { showWallet = !showWallet },
+                        spokenLabel = if (wallet.address != null) "Connected wallet, $label" else null)
                 }
             }
             Spacer(Modifier.height(26.dp))
             SearchCard(onSearch)
             Spacer(Modifier.height(22.dp))
         }
-        EditionHome(setup, setupActions) {
+        if (!BuildConfig.HAS_SCANNER && showWallet) {
             WalletCard(wallet, onConnect, onSignIn, onDisconnect)
+            Spacer(Modifier.height(18.dp))
+        }
+        EditionHome(setup, setupActions) {
+            if (BuildConfig.HAS_SCANNER) WalletCard(wallet, onConnect, onSignIn, onDisconnect)
         }
     }
 }

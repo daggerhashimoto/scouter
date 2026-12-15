@@ -26,6 +26,8 @@ data class SetupState(
     val walkthroughSeen: Boolean = true,
     /** Whether Android locks some of the grants above until "Allow restricted settings" (see [SettingsLock]). */
     val lock: SettingsLock = SettingsLock(),
+    /** False during Standard’s initial preferences read. */
+    val ready: Boolean = true,
 ) {
     /** Toggles show what is running, never a wish that a missing grant blocks. */
     val pillOn: Boolean get() = pillRunning

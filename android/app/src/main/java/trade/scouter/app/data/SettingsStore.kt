@@ -87,6 +87,10 @@ class SettingsStore(context: Context) {
         setFlag(WALKTHROUGH_SEEN, true)
     }
 
+    /** Opt-in only. The shortcut reads Spotted directly so clearing history removes it too. */
+    val recentOnHome: Flow<Boolean> = data.map { it[RECENT_ON_HOME] ?: false }
+    suspend fun setRecentOnHome(enabled: Boolean) = setFlag(RECENT_ON_HOME, enabled)
+
     /** Last connected wallet address, for the Home chip; null after disconnect. */
     val walletAddress: Flow<String?> = data.map { it[WALLET_ADDRESS] }
 
@@ -151,6 +155,7 @@ class SettingsStore(context: Context) {
         val PILL_ENABLED = booleanPreferencesKey("pill_enabled")
         val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
         val WALKTHROUGH_SEEN = booleanPreferencesKey("walkthrough_seen")
+        val RECENT_ON_HOME = booleanPreferencesKey("recent_on_home")
         val WALLET_ADDRESS = stringPreferencesKey("wallet_address")
         val SIGNED_IN = booleanPreferencesKey("wallet_signed_in")
         val WALLET_HAS_SGT = booleanPreferencesKey("wallet_has_sgt")

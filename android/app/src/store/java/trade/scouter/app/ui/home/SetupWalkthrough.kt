@@ -2,6 +2,10 @@ package trade.scouter.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import trade.scouter.app.scout.rememberScreenshotPicker
+import trade.scouter.app.ui.theme.VioletText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +30,8 @@ import trade.scouter.app.WalletUiState
 import trade.scouter.app.scout.ScoutIcon
 import trade.scouter.app.scout.ScoutTool
 import trade.scouter.app.scout.Viewfinder
-import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.PrimaryCta
-import trade.scouter.app.ui.components.QuietAction
 import trade.scouter.app.ui.components.ScouterLogo
 import trade.scouter.app.ui.components.SmallGlassButton
 import trade.scouter.app.ui.components.horizon
@@ -55,6 +57,7 @@ fun SetupWalkthroughScreen(
     readLiveGrants: () -> Grants = { setup.grants },
 ) {
     BackHandler(onBack = onClose)
+    val pick = rememberScreenshotPicker(onClose)
     GlassScreen(Modifier.obsidianBackdrop().safeDrawingPadding()) {
         Column(Modifier.fillMaxWidth().horizon(home = true)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -66,39 +69,34 @@ fun SetupWalkthroughScreen(
             Text("Spot a ticker.", style = AppType.ScreenTitle, color = TextPrimary)
             Text("Check the mint.", style = AppType.ScreenTitle, color = IrisMint)
             Spacer(Modifier.height(22.dp))
-            SampleChart()
+            Text("Two tokens can use the same symbol. Compare the addresses before you swap.",
+                style = AppType.Lede, color = TextSecondary)
+            Spacer(Modifier.height(22.dp))
+            SampleChart(onFinishToSandbox)
         }
-        Spacer(Modifier.height(10.dp))
-        ScoutTool.entries.forEachIndexed { index, tool ->
-            if (index != 0) GlassDivider(Modifier.padding(start = 54.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScoutIcon(tool)
-                Spacer(Modifier.width(18.dp))
-                Column {
-                    Text(tool.title, style = AppType.Symbol, color = TextPrimary)
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        when (tool) {
-                            ScoutTool.Screenshot -> "Share an image to Scouter. Review the matches found on your phone."
-                            ScoutTool.Quick -> "Copy a ticker or address, then tap the Quick Scout tile in Quick Settings."
-                            ScoutTool.Select -> "Highlight a ticker in another app and choose Select to Scout in the text menu."
-                        },
-                        style = AppType.Body, color = TextSecondary,
-                    )
-                }
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        Text("Simulation · no funds move", style = HudType.Label, color = VioletText)
+        Spacer(Modifier.height(26.dp))
+        PrimaryCta("Choose my screenshot", pick, accent = IrisMint)
         Spacer(Modifier.height(12.dp))
-        PrimaryCta("Open Scouter", onClose, accent = IrisMint)
-        QuietAction("Try the Sandbox", onFinishToSandbox, Modifier.align(Alignment.CenterHorizontally))
+        Text("Your image stays on this phone. You choose which matches to look up.",
+            style = AppType.Body, color = TextSecondary)
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScoutIcon(ScoutTool.Select)
+            Spacer(Modifier.width(14.dp))
+            Text("You can also select text in another app or check a copied ticker from Home.",
+                style = AppType.Body, color = TextSecondary)
+        }
     }
 }
 
 /** A framed, illustrative cashtag. The chart has no prices or market-data claims. */
 @Composable
-private fun SampleChart() {
+private fun SampleChart(start: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = start)
             .background(Brush.horizontalGradient(listOf(IrisMint.copy(0.11f), IrisMint.copy(0.025f)))),
     ) {
         Canvas(Modifier.matchParentSize()) {
@@ -108,7 +106,7 @@ private fun SampleChart() {
             }
             val closes = listOf(64, 58, 61, 49, 38, 46, 43, 57, 51, 36, 31, 38, 28, 19, 27, 23)
             closes.zipWithNext().forEachIndexed { i, (a, b) ->
-                val x = size.width - (16 - i) * step
+                val x = size.width - (15.5f - i) * step
                 val from = Offset(x, a * size.height / 88f)
                 val to = Offset(x, b * size.height / 88f)
                 val tint = if (b < a) IrisMint else Coral
@@ -119,7 +117,11 @@ private fun SampleChart() {
                 drawLine(tint, from, to, step * 0.55f, StrokeCap.Butt)
             }
         }
-        Text("\$SKR", Modifier.padding(horizontal = 26.dp, vertical = 34.dp), style = HudType.Price, color = IrisMint)
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
+            Text("\$SKR", style = HudType.Price, color = IrisMint)
+            Spacer(Modifier.height(10.dp))
+            Text("Try a sample", style = AppType.BodyStrong, color = TextPrimary)
+        }
         Viewfinder(Modifier.matchParentSize().padding(12.dp))
     }
 }

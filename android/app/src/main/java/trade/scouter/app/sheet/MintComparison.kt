@@ -3,6 +3,11 @@ package trade.scouter.app.sheet
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import trade.scouter.app.BuildConfig
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -120,6 +125,16 @@ internal fun ColumnScope.CompareTokens(pair: MintComparison, request: SheetReque
     }
     Text("Same symbol, different mints", style = HudType.Title, color = TextPrimary)
     Text("Scouter check · Possible copycat", Modifier.padding(top = 4.dp), style = HudType.Label, color = Coral)
+    if (request.practice && !BuildConfig.HAS_SCANNER) {
+        var why by rememberSaveable(pair.supplied.mint) { mutableStateOf(false) }
+        QuietAction(if (why) "Hide explanation" else "Show me why", { why = !why }, color = Mint)
+        if (why) {
+            val source = if (pair.verified.isCanonical) "Scouter’s reference list" else "Jupiter"
+            Text("Both use ${pair.symbol}. The address in the sample ends in ${pair.supplied.mint.takeLast(4)}. " +
+                "The mint from $source ends in ${pair.verified.mint.takeLast(4)}. Tap each mint to compare the full addresses.",
+                style = HudType.Body, color = TextSecondary)
+        }
+    }
     list.holding?.let { Text(it, Modifier.padding(top = 10.dp), style = HudType.Body, color = TextPrimary) }
     pair.candidates.forEachIndexed { i, candidate ->
         Spacer(Modifier.height(12.dp))

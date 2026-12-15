@@ -1,6 +1,13 @@
 package trade.scouter.app.alerts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import trade.scouter.app.ui.components.GlassSwitch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -93,6 +100,19 @@ internal fun WatchSettings(controls: WatchControls) {
         Text("Spotted history", style = AppType.CardTitle, color = TextPrimary)
         Spacer(Modifier.height(6.dp))
         Text("Your checks stay on this phone. You choose whether to keep saved watches.", style = AppType.Body, color = TextSecondary)
+        val showRecent by app.settings.recentOnHome.collectAsStateWithLifecycle(false)
+        Row(Modifier.fillMaxWidth().toggleable(showRecent, role = Role.Switch) { enabled ->
+            app.scope.launch {
+                try {
+                    app.settings.setRecentOnHome(enabled)
+                } catch (_: IOException) {
+                    historyResult = "Couldn’t update the Home shortcut."
+                }
+            }
+        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Show last check on Home", Modifier.weight(1f).padding(end = 8.dp), style = AppType.BodyStrong, color = TextPrimary)
+            GlassSwitch(checked = showRecent, enabled = true, onCheckedChange = null)
+        }
         GlassDivider()
         QuietAction("Clear Spotted", { clearing = true }, enabled = !saving && !checking, color = Coral)
         historyResult?.let { Text(it, style = HudType.Label, color = TextSecondary) }

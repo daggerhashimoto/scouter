@@ -70,6 +70,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 onboardingDismissed = true,
                 walkthroughSeen = true,
                 lock = lock,
+                ready = BuildConfig.HAS_SCANNER,
             ),
         )
 

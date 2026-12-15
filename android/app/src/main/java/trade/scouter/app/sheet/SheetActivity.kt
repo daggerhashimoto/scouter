@@ -214,7 +214,8 @@ open class SheetActivity : ComponentActivity() {
 
     private fun readClipboardText(): CharSequence? = try {
         val clipboard = getSystemService(ClipboardManager::class.java)
-        if (clipboard == null || !canReadScoutClip(clipboard.primaryClipDescription)) {
+        val locked = !BuildConfig.HAS_SCANNER && getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+        if (locked || clipboard == null || !canReadScoutClip(clipboard.primaryClipDescription)) {
             null
         } else {
             // A second app could replace the clip between the metadata and content calls.
