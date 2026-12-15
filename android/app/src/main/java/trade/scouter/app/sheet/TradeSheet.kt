@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,11 +61,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -97,6 +109,7 @@ import trade.scouter.app.swap.SOL_MINT
 import trade.scouter.app.swap.Side
 import trade.scouter.app.swap.SwapProblem
 import trade.scouter.app.swap.SwapReceipt
+import trade.scouter.app.swap.parseUsd
 import trade.scouter.app.swap.planSwap
 import trade.scouter.app.swap.spendAsset
 import trade.scouter.app.swap.toUiAmount
@@ -228,11 +241,11 @@ private fun TradeSheetBody(
     initialDetails: Boolean,
 ) {
     val reducedMotion = rememberReducedMotion()
+    // Relocation must measure the part of the sheet above the keyboard as its viewport.
+    val bars = Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+    val scroll = Modifier.verticalScroll(rememberScrollState())
     Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+        Modifier.fillMaxWidth().then(if (BuildConfig.HAS_SCANNER) scroll.then(bars) else bars.then(scroll))
             .padding(horizontal = 20.dp),
     ) {
         val hudActions = HudActions(
@@ -426,6 +439,7 @@ private fun TradeForm(
     // Amount chips
     var customOpen by rememberSaveable { mutableStateOf(false) }
     val custom = customOpen || swap.customText.isNotEmpty()
+    var focusRequest by remember { mutableStateOf(0) }
     // MAX only with a connected wallet and a known balance to spend (see maxSpend).
     AmountChips(
         swap, custom, showMax = maxSpend(walletAddress, bag, swap.side, token, pay) != null,
@@ -437,6 +451,7 @@ private fun TradeForm(
             if (!swap.busy) {
                 if (!custom) swapActions.onCustomText("")
                 customOpen = true
+                if (!BuildConfig.HAS_SCANNER) focusRequest++
             }
         },
         onMax = {
@@ -446,11 +461,18 @@ private fun TradeForm(
     )
     if (custom) {
         Spacer(Modifier.height(8.dp))
-        CustomAmount(swap.customText, swapActions)
+        if (BuildConfig.HAS_SCANNER) CustomAmount(swap.customText, swapActions)
+        else StandardAmount(swap, swapActions, focusRequest)
     }
     Spacer(Modifier.height(10.dp))
 
-    QuoteStrip(swap, pay)
+    if (!BuildConfig.HAS_SCANNER && custom) {
+        if (swap.usd != null) {
+            val quote = remember { BringIntoViewRequester() }
+            LaunchedEffect(swap.quoting, swap.ticket, swap.unavailable) { quote.bringIntoView() }
+            Box(Modifier.bringIntoViewRequester(quote)) { QuoteStrip(swap, pay) }
+        }
+    } else QuoteStrip(swap, pay)
     if (swap.max && spendAsset(swap.side, token, pay).mint == SOL_MINT) {
         Note("MAX keeps ${SOL_FEE_RESERVE_LAMPORTS.toUiAmount(9).toPlainString()} SOL for network fees and account rent.", TextMuted)
     }
@@ -543,7 +565,14 @@ private fun TradeForm(
     val reduced = rememberReducedMotion()
     AnimatedVisibility(details, enter = if (reduced) EnterTransition.None else expandVertically() + fadeIn(),
         exit = if (reduced) ExitTransition.None else shrinkVertically() + fadeOut()) {
-        Details(request, intel, hud, walletAddress, walletSkrDomain, watchingAlert, intelActions, bag)
+        val start = remember { BringIntoViewRequester() }
+        if (!BuildConfig.HAS_SCANNER && !initialDetails && transition.currentState == androidx.compose.animation.EnterExitState.Visible) {
+            val height = with(LocalDensity.current) { 110.dp.toPx() }
+            LaunchedEffect(Unit) { start.bringIntoView(Rect(0f, 0f, 1f, height)) }
+        }
+        Box(Modifier.bringIntoViewRequester(start)) {
+            Details(request, intel, hud, walletAddress, walletSkrDomain, watchingAlert, intelActions, bag)
+        }
     }
     Spacer(Modifier.height(6.dp))
 }
@@ -684,7 +713,51 @@ private fun SubLine(hud: TokenHud) {
 }
 
 @Composable
-private fun CustomAmount(text: String, actions: SwapActions) {
+private fun StandardAmount(swap: SwapUiState, actions: SwapActions, focusRequest: Int) {
+    val field = remember { FocusRequester() }
+    val group = remember { BringIntoViewRequester() }
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+    var editing by remember { mutableStateOf(false) }
+    val issue = swap.unavailable.takeIf { swap.usd == null }
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) {
+            field.requestFocus()
+            keyboard?.show()
+        }
+    }
+    LaunchedEffect(editing, ime, issue) {
+        if (editing) group.bringIntoView()
+    }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(group).padding(vertical = 4.dp)) {
+        CustomAmount(
+            swap.customText, actions,
+            Modifier.focusRequester(field).onFocusChanged { editing = it.isFocused }
+                .semantics { if (issue != null) error(issue) },
+        ) {
+            if (parseUsd(swap.customText) != null && !swap.busy) {
+                keyboard?.hide()
+                focus.clearFocus()
+            } else {
+                field.requestFocus()
+            }
+            actions.onSubmitCustom()
+        }
+        if (issue != null) {
+            Text(issue, Modifier.padding(start = 10.dp, top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = HudType.Label, color = Amber)
+        }
+    }
+}
+
+@Composable
+private fun CustomAmount(
+    text: String,
+    actions: SwapActions,
+    field: Modifier = Modifier,
+    submit: () -> Unit = actions.onSubmitCustom,
+) {
     Row(
         Modifier.fillMaxWidth().glassInset(RoundedCornerShape(18.dp)).padding(start = 16.dp, end = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -700,11 +773,11 @@ private fun CustomAmount(text: String, actions: SwapActions) {
                 textStyle = HudType.Value.copy(color = TextPrimary),
                 cursorBrush = SolidColor(Mint),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { actions.onSubmitCustom() }),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = field.fillMaxWidth(),
             )
         }
-        GlassChip("Quote", selected = text.isNotBlank(), onClick = actions.onSubmitCustom, modifier = Modifier.width(78.dp))
+        GlassChip("Quote", selected = text.isNotBlank(), onClick = submit, modifier = Modifier.width(if (!BuildConfig.HAS_SCANNER && compactLayout()) 94.dp else 78.dp))
     }
 }
 
