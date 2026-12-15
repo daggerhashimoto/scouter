@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The sender grants temporary read access to one image. No photo library permission. -->
+        <activity
+            android:name=".scout.ScreenshotActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="trade.scouter.screenshot">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".scout.SelectionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/select_to_scout"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <!-- Same component as the original tile, so a pinned shortcut survives an upgrade. -->
+        <service
+            android:name=".overlay.ScouterTileService"
+            android:label="@string/quick_scout"
+            android:icon="@drawable/ic_scouter_notification"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

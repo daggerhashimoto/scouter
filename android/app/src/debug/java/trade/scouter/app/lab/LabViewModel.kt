@@ -20,8 +20,6 @@ import kotlinx.coroutines.launch
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.data.SwapOrder
-import trade.scouter.app.overlay.PillService
-import trade.scouter.app.scanner.ScouterAccessibilityService
 import trade.scouter.app.sheet.DefaultAffinitySheetActivity
 import trade.scouter.app.sheet.SheetActivity
 import java.time.Instant
@@ -49,12 +47,12 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(
         LabUiState(
-            defaultAffinitySheet = app.overlay.sheetActivity == DefaultAffinitySheetActivity::class.java,
+            defaultAffinitySheet = app.scanner?.sheetActivity == DefaultAffinitySheetActivity::class.java,
         ),
     )
     val state: StateFlow<LabUiState> = _state.asStateFlow()
     val authorization: StateFlow<StoredAuthorization?> = seekerConnect.authorization
-    val overlayRunning: StateFlow<Boolean> = app.overlay.running
+    val overlayRunning: StateFlow<Boolean> = app.scanner?.running ?: MutableStateFlow(false)
     private val address: String? get() = authorization.value?.accounts?.firstOrNull()?.address
 
     init {
@@ -67,9 +65,9 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
         val facts = DeviceFacts(
             summary = "SDK ${Build.VERSION.SDK_INT} (Android ${Build.VERSION.RELEASE}), " +
                 "${Build.MANUFACTURER} ${Build.MODEL}, wallet=${seekerConnect.walletAvailability()}",
-            overlayGranted = Settings.canDrawOverlays(app),
-            accessibilityEnabled = ScouterAccessibilityService.isEnabled(app),
-            accessibilityConnected = app.accessibilityService.value != null,
+            overlayGranted = BuildConfig.HAS_SCANNER && Settings.canDrawOverlays(app),
+            accessibilityEnabled = app.scanner?.accessibilityEnabled == true,
+            accessibilityConnected = app.scanner?.accessibilityConnected == true,
         )
         _state.update { it.copy(facts = facts) }
         LabLog.log(
@@ -179,26 +177,28 @@ class LabViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- 4. Overlay spike ---
 
-    /** Starts or stops [PillService], the pill's only host, and saves it as the "Start pill" setting. */
+    /** Starts or stops the scanner service, the pill's only host, and saves it as the "Start pill" setting. */
     fun setOverlay(on: Boolean) {
+        val scanner = app.scanner ?: return
         app.scope.launch { app.settings.setPillEnabled(on) }
         if (on) {
-            if (!PillService.start(app)) LabLog.log("PillService not started: overlay permission missing or start refused")
+            if (!scanner.startPill()) LabLog.log("PillService not started: overlay permission missing or start refused")
         } else {
-            PillService.stop(app)
+            scanner.stopPill()
         }
     }
 
     fun setDefaultAffinitySheet(on: Boolean) {
-        app.overlay.sheetActivity = if (on) DefaultAffinitySheetActivity::class.java else SheetActivity::class.java
+        val scanner = app.scanner ?: return
+        scanner.sheetActivity = if (on) DefaultAffinitySheetActivity::class.java else SheetActivity::class.java
         _state.update { it.copy(defaultAffinitySheet = on) }
-        LabLog.log("Pill opens ${app.overlay.sheetActivity.simpleName}")
+        LabLog.log("Pill opens ${scanner.sheetActivity.simpleName}")
     }
 
     // --- 5. Accessibility spike ---
 
     fun dumpTrees() {
-        ScouterAccessibilityService.treeDumpsRemaining.set(TREE_DUMPS)
+        app.scanner?.dumpTrees(TREE_DUMPS) ?: return
         LabLog.log("Dumping the next $TREE_DUMPS scanned trees (structure and lengths only)")
     }
 

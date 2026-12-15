@@ -30,14 +30,15 @@ android {
         applicationId = "trade.scouter.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "0.5.9"
+        // Editions share a package and version code so switching never requires a downgrade.
+        versionCode = 16
+        versionName = "0.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
     }
 
-    // The phone install uses Share and paste. Only the scanner includes Accessibility.
+    // Standard uses Android share and selection actions. Only Full Scanner hosts an overlay.
     flavorDimensions += "distribution"
     productFlavors {
         create("store") {
@@ -45,7 +46,6 @@ android {
             buildConfigField("boolean", "HAS_SCANNER", "false")
         }
         create("scanner") {
-            proguardFile("proguard-scanner.pro")
             dimension = "distribution"
             isDefault = true
             versionNameSuffix = "-scanner"
@@ -76,7 +76,8 @@ android {
             ndk { abiFilters += "arm64-v8a" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-mlkit.pro",
             )
         }
     }
@@ -91,7 +92,8 @@ android {
 }
 
 dependencies {
-    "scannerImplementation"(libs.mlkit.text)
+    implementation(libs.mlkit.text)
+    "storeImplementation"(libs.androidx.exifinterface)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

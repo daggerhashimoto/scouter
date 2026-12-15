@@ -1,0 +1,5 @@
+<resources>
+    <string name="quick_scout">Quick Scout</string>
+    <string name="select_to_scout">Select to Scout</string>
+    <string name="scout_selection_example" translatable="false">SKR</string>
+</resources>

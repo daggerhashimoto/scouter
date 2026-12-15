@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.data.PricesResponse
 import trade.scouter.app.data.TokenPrice
 import trade.scouter.app.overlay.EdgeHandle
@@ -58,6 +59,7 @@ import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.GlassPanel
+import trade.scouter.app.ui.components.PrimaryCta
 import trade.scouter.app.ui.components.GlassScreen
 import trade.scouter.app.ui.components.GroupLabel
 import trade.scouter.app.ui.components.QuietAction
@@ -160,6 +162,10 @@ private fun SampleChat(onSample: (List<String>) -> Unit) {
             Text(SAMPLE_ADDRESS, style = HudType.Value, color = TextSecondary)
         }
         Spacer(Modifier.height(14.dp))
+        if (!BuildConfig.HAS_SCANNER) {
+            PrimaryCta("Compare SKR mints", { onSample(queries) }, Modifier.padding(horizontal = 16.dp), accent = IrisMint)
+            return@GlassPanel
+        }
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Compare SKR mints") { onSample(queries) },
             verticalAlignment = Alignment.CenterVertically) {
             Text("Tap the pill to compare mints", Modifier.weight(1f).padding(horizontal = 18.dp), style = HudType.Label, color = TextSecondary)

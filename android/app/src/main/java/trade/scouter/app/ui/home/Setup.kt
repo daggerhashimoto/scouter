@@ -37,28 +37,59 @@ data class SetupState(
     val xPostsOn: Boolean get() = scanOn && readXPosts
 
     val setupDone: Boolean
-        get() = grants.overlay && (!hasScanner || grants.scanner) && pillOn
+        get() = !hasScanner || (grants.overlay && grants.scanner && pillOn)
 
     /** A running pill always needs a visible stop switch, including clipboard-only use. */
-    val showOnboarding: Boolean get() = !onboardingDismissed && !pillOn
+    val showOnboarding: Boolean get() = hasScanner && !onboardingDismissed && !pillOn
 
     /** First-run only: show the full-screen visual walkthrough before setup is completed or dismissed. */
     val shouldAutoShowWalkthrough: Boolean
-        get() = !walkthroughSeen && !onboardingDismissed && !setupDone && !pillOn
+        get() = !walkthroughSeen && !onboardingDismissed && (!hasScanner || (!setupDone && !pillOn))
 
     /** A locked setting that is granted shows the lock on a file install has been cleared already. */
     val lockCleared: Boolean get() = grants.scanner || (lock.coversOverlay && grants.overlay)
 
     /** Count of ungranted permissions covered by the guided walkthrough. */
     val missingPermissionCount: Int
-        get() = (if (!grants.overlay) 1 else 0) +
-            (if (hasScanner && !grants.scanner) 1 else 0) +
+        get() = if (!hasScanner) 0 else (if (!grants.overlay) 1 else 0) +
+            (if (!grants.scanner) 1 else 0) +
             (if (!grants.notifications) 1 else 0)
 
     /** On app start or resume: bring the pill back if the user left it on and the grant is still there. */
-    val shouldRestorePill: Boolean get() = pillEnabled && grants.overlay && !pillRunning
+    val shouldRestorePill: Boolean get() = hasScanner && pillEnabled && grants.overlay && !pillRunning
 
     /** A foreground notification first posted without permission needs posting again on grant. */
     fun shouldRefreshNotification(previous: Grants): Boolean =
-        pillEnabled && pillRunning && grants.overlay && !previous.notifications && grants.notifications
+        hasScanner && pillEnabled && pillRunning && grants.overlay && !previous.notifications && grants.notifications
+}
+
+/** Ordered beats of the full-screen visual setup walkthrough. */
+enum class WalkthroughStep {
+    WELCOME,
+    OVERLAY,
+    SCANNER,
+    NOTIFICATIONS,
+    WALLET,
+    READY,
+}
+
+/** Standard has a single introduction. Permission steps belong to Full Scanner. */
+fun walkthroughSteps(hasScanner: Boolean): List<WalkthroughStep> = buildList {
+    add(WalkthroughStep.WELCOME)
+    if (!hasScanner) return@buildList
+    add(WalkthroughStep.OVERLAY)
+    add(WalkthroughStep.SCANNER)
+    add(WalkthroughStep.NOTIFICATIONS)
+    add(WalkthroughStep.WALLET)
+    add(WalkthroughStep.READY)
+}
+
+/** First missing setup step for jumping straight to what still needs attention; Welcome when complete. */
+fun firstIncompleteWalkthroughStep(setup: SetupState, walletConnected: Boolean): WalkthroughStep = when {
+    !setup.hasScanner -> WalkthroughStep.WELCOME
+    !setup.grants.overlay -> WalkthroughStep.OVERLAY
+    !setup.grants.scanner -> WalkthroughStep.SCANNER
+    !setup.grants.notifications -> WalkthroughStep.NOTIFICATIONS
+    !walletConnected -> WalkthroughStep.WALLET
+    else -> WalkthroughStep.WELCOME
 }

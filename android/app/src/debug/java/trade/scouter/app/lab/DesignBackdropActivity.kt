@@ -45,7 +45,7 @@ import trade.scouter.app.scanner.TokenExtractor
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
 import trade.scouter.app.sheet.SheetRequest
-import trade.scouter.app.overlay.PillService
+import trade.scouter.app.scouterApp
 import trade.scouter.app.sheet.HudActions
 import trade.scouter.app.sheet.HudContent
 import trade.scouter.app.sheet.IntelState
@@ -110,7 +110,7 @@ class DesignBackdropActivity : ComponentActivity() {
 
     private fun schedule(intent: Intent) {
         // The pill service isn't exported; this lets the harness start it from adb.
-        if (intent.getBooleanExtra(EXTRA_PILL, false)) PillService.start(this)
+        if (intent.getBooleanExtra(EXTRA_PILL, false)) scouterApp.scanner?.startPill()
         when (intent.getStringExtra(EXTRA_COPY)) {
             "ca" -> copy(TEST_CA)
             "message" -> copy(TEST_MESSAGE)

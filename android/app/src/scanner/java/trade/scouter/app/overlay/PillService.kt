@@ -22,7 +22,7 @@ import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
 
 /**
- * Foreground service that hosts the edge pill in both flavors. Start it only from a visible
+ * Foreground service that hosts the Full Scanner edge pill. Start it only from a visible
  * activity: Android 12+ refuses background foreground-service starts. Its notification says the
  * pill is on and has a Stop action, which also turns the persisted "Start pill" setting off.
  */

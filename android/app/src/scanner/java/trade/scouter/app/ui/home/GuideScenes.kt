@@ -3,7 +3,7 @@ package trade.scouter.app.ui.home
 import trade.scouter.app.R
 
 /*
- * Shared walkthrough guides (flavor-specific Welcome and Accessibility scenes live in FlavorGuides.kt).
+ * Full Scanner setup guides. Welcome and Accessibility scenes live in FlavorGuides.kt.
  * Every frame is a capture from a Seeker (Android 16, 1200 x 2670, dark), cut by
  * scripts/guide_frames.py: the status bar is cropped, so y here is the screen's y minus 110 unless
  * a screen says otherwise. Tap points and outlines come from the UI hierarchy of each capture.

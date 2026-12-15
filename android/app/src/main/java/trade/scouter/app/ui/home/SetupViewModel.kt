@@ -15,8 +15,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.ScouterApp
-import trade.scouter.app.overlay.PillService
-import trade.scouter.app.scanner.ScouterAccessibilityService
 
 /** Grants, the pill toggle and the setup card. [refresh] runs on every MainActivity resume. */
 class SetupViewModel(application: Application) : AndroidViewModel(application) {
@@ -25,7 +23,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val grants = MutableStateFlow(readGrants())
 
     /** How the app was installed does not change while it runs. */
-    private val lock = readSettingsLock(application)
+    private val lock = if (BuildConfig.HAS_SCANNER) readSettingsLock(application) else SettingsLock()
 
     private data class PersistedSetup(
         val pillEnabled: Boolean,
@@ -42,8 +40,10 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         ::PersistedSetup,
     )
 
+    private val running = app.scanner?.running ?: MutableStateFlow(false)
+
     val state: StateFlow<SetupState> =
-        combine(grants, app.overlay.running, persisted, settings.readXPosts) { grants, running, prefs, readXPosts ->
+        combine(grants, running, persisted, settings.readXPosts) { grants, running, prefs, readXPosts ->
             SetupState(
                 hasScanner = BuildConfig.HAS_SCANNER,
                 grants = grants,
@@ -57,8 +57,8 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
             )
         }.onEach {
             // Once everything is set up the card is gone for good, even if the pill is stopped later.
-            if (it.setupDone && !it.onboardingDismissed) dismissOnboarding()
-            if (it.setupDone && !it.walkthroughSeen) markWalkthroughSeen()
+            if (it.hasScanner && it.setupDone && !it.onboardingDismissed) dismissOnboarding()
+            if (it.hasScanner && it.setupDone && !it.walkthroughSeen) markWalkthroughSeen()
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
@@ -77,21 +77,23 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     fun refresh() {
         val previous = grants.value
         grants.value = readGrants()
+        if (!BuildConfig.HAS_SCANNER) return
         if (!previous.scanner && grants.value.scanner) app.scope.launch { settings.onScannerGranted() }
         viewModelScope.launch {
             val current = SetupState(
                 hasScanner = BuildConfig.HAS_SCANNER,
                 grants = grants.value,
                 pillEnabled = settings.pillEnabled.first(),
-                pillRunning = app.overlay.running.value,
+                pillRunning = running.value,
             )
-            if (current.shouldRestorePill || current.shouldRefreshNotification(previous)) PillService.start(app)
+            if (current.shouldRestorePill || current.shouldRefreshNotification(previous)) app.scanner?.startPill()
         }
     }
 
     fun setPill(on: Boolean) {
+        if (!BuildConfig.HAS_SCANNER) return
         app.scope.launch { settings.setPillEnabled(on) }
-        if (on) PillService.start(app) else PillService.stop(app)
+        if (on) app.scanner?.startPill() else app.scanner?.stopPill()
     }
 
     fun setScanEnabled(on: Boolean) {
@@ -114,8 +116,8 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     fun readLiveGrants(): Grants = readGrants()
 
     private fun readGrants() = Grants(
-        overlay = Settings.canDrawOverlays(app),
+        overlay = BuildConfig.HAS_SCANNER && Settings.canDrawOverlays(app),
         notifications = NotificationManagerCompat.from(app).areNotificationsEnabled(),
-        scanner = BuildConfig.HAS_SCANNER && ScouterAccessibilityService.isEnabled(app),
+        scanner = app.scanner?.accessibilityEnabled == true,
     )
 }

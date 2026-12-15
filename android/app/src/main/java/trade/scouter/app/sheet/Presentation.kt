@@ -201,6 +201,8 @@ fun sourceAppName(source: String): String? = when (trade.scouter.app.data.Spotte
 
 /** "4 tokens in your clipboard" and the like. */
 fun listHeader(count: Int, source: String): String = when {
+    source == SheetRequest.SOURCE_SCREENSHOT -> "$count tokens in your screenshot"
+    source == SheetRequest.SOURCE_SELECTION -> "$count tokens in your selection"
     source == SheetRequest.SOURCE_CLIPBOARD -> "$count tokens in your clipboard"
     sourceAppName(source) != null -> "$count tokens on screen"
     else -> "$count tokens in this message"

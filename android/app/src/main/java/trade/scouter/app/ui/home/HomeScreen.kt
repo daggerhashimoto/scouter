@@ -56,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.R
 import trade.scouter.app.WalletUiState
 import trade.scouter.app.ui.components.ArrowGlyph
@@ -110,34 +111,22 @@ fun HomeScreen(
                 ScouterLogo(Modifier.height(32.dp))
                 Spacer(Modifier.weight(1f))
                 if (onOpenSandbox != null) {
-                    SmallGlassButton("Try the pill", onOpenSandbox)
+                    SmallGlassButton(if (BuildConfig.HAS_SCANNER) "Try the pill" else "Sandbox", onOpenSandbox)
                 }
             }
             Spacer(Modifier.height(26.dp))
             SearchCard(onSearch)
             Spacer(Modifier.height(22.dp))
         }
-        WalletCard(wallet, onConnect, onSignIn, onDisconnect)
-        Spacer(Modifier.height(16.dp))
-        if (setup.showOnboarding) {
-            SetupCard(setup, setupActions)
-        } else {
-            PillCard(setup, setupActions)
-        }
-        if (!setup.hasScanner) {
-            Text(
-                "In another app, select text and choose Share → Scouter, or copy a ticker or address and tap the floating pill.",
-                Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
-                style = HudType.Label,
-                color = TextSecondary,
-            )
+        EditionHome(setup, setupActions) {
+            WalletCard(wallet, onConnect, onSignIn, onDisconnect)
         }
     }
 }
 
 /** The pill's live state with its switch. Toggles show what is running, never a blocked wish. */
 @Composable
-private fun PillCard(setup: SetupState, actions: SetupActions) {
+internal fun PillCard(setup: SetupState, actions: SetupActions) {
     val on = setup.pillOn
     GlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {

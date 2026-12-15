@@ -35,15 +35,13 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * Each throttled scan publishes the tokens visible on screen, in screen order, to
  * [ScreenTokensHub] when that list changes (see [ScreenTokenTracker]). It also still emits new
- * tokens to `ScouterApp.detections` with the 60 s dedupe, for the older pill path.
+ * tokens to `ScouterApp.overlay.detections` with the 60 s dedupe, for the older pill path.
  *
  * The allowlist means no events arrive from other apps, so leaving a watched app is detected by
  * a light check of the active window's package every [PRESENCE_MS] while tokens are published,
  * plus a screen-off receiver.
  *
- * Declared only in the scanner flavor's manifest (`src/scanner`): Play Protect blocks
- * tap-installs of any APK that declares an accessibility service. The class stays in `main`
- * so shared code can reference it; in the store flavor it is never bound.
+ * Only Full Scanner compiles and declares this service.
  */
 class ScouterAccessibilityService : AccessibilityService() {
     private val gate = DetectionGate(SystemClock::elapsedRealtime)
@@ -116,7 +114,7 @@ class ScouterAccessibilityService : AccessibilityService() {
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        scouterApp.accessibilityService.value = this
+        scouterApp.overlay.accessibilityService.value = this
         scouterApp.settings.scanEnabled.distinctUntilChanged().onEach { enabled ->
             scanEnabled = enabled
             updateScanning()
@@ -151,7 +149,7 @@ class ScouterAccessibilityService : AccessibilityService() {
         scope.cancel()
         runCatching { unregisterReceiver(screenChanges) }
         val app = scouterApp
-        if (app.accessibilityService.value === this) app.accessibilityService.value = null
+        if (app.overlay.accessibilityService.value === this) app.overlay.accessibilityService.value = null
         LabLog.log("A11y service destroyed")
         super.onDestroy()
     }
@@ -192,7 +190,7 @@ class ScouterAccessibilityService : AccessibilityService() {
         if (dump) LabLog.log("Tree dump for $pkg:")
 
         val screen = ScreenMatches(pkg)
-        val all = if (scouterApp.detections.subscriptionCount.value > 0) ArrayList<Detected>() else null
+        val all = if (scouterApp.overlay.detections.subscriptionCount.value > 0) ArrayList<Detected>() else null
         val layout = postLayout(root, pkg)
         // Always check the focused input node so a 1,500-node tree cap can never miss an active reply/password field.
         if (layout != null) {
@@ -233,7 +231,7 @@ class ScouterAccessibilityService : AccessibilityService() {
         val found = gate.fresh(all)
         if (found.isEmpty()) return
         LabLog.log("Detected in $pkg: ${found.joinToString { it.query }}")
-        found.forEach { scouterApp.detections.tryEmit(Detection(it, pkg)) }
+        found.forEach { scouterApp.overlay.detections.tryEmit(Detection(it, pkg)) }
     }
 
     private fun publishCleared(reason: String) {

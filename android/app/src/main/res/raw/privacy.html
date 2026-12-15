@@ -1,11 +1,19 @@
-<time datetime="2026-12-14">Updated December 14, 2026</time>
+<time datetime="2026-12-15">Updated December 15, 2026</time>
 <p>Scouter finds tokens on your phone. It sends matched tickers and Solana addresses to its server for lookup. A match can include a wallet address. Screen captures and surrounding post or chat text stay on your phone.</p>
 
-<h2>When you use the scanner</h2>
+<h2>Standard for the dApp Store</h2>
+<p>From version 0.6.0, Standard has no floating pill or automatic scanning. Earlier Standard releases offered an optional clipboard pill. Standard does not use Android Accessibility.</p>
+<p><strong>Screenshot to Scout</strong> reads a single image you share or pick. Text recognition runs on this phone. Review the matches before looking them up. Scouter sends only the checked tickers and addresses for lookup. It does not save a copy of the image or recognized post text. Your original image stays where you saved it.</p>
+<p><strong>Quick Scout</strong> reads the clipboard once, when you tap its Quick Settings tile or Check clipboard and Scouter comes into focus. Scouter skips clips marked sensitive. It does not monitor clipboard changes.</p>
+<p><strong>Select to Scout</strong> checks the text you highlight. You can also share text directly to Scouter. A single word can be treated as a ticker. Surrounding messages stay on your phone.</p>
+
+<h2>Full Scanner</h2>
 <p>The full scanner uses Android Accessibility to check text and descriptions that Android marks as visible in X (including X Lite) and Telegram (including Telegram Web, Telegram X, Telegram Beta, Forkgram, Nekogram, Nicegram, and iMe). It skips fields marked editable or password. It checks which app is in front and which keyboard is the default so it knows when to clear matches.</p>
 <p>In version 0.5.6 and later, automatic scanning requires both <strong>Floating pill</strong> and <strong>Token detection</strong>. Turning either off stops matching, X window captures and automatic lookups. In older versions, local matching can continue with the pill off. Turn off Token detection to stop it.</p>
-<p>While scanning, Scouter automatically looks up matched tickers and Solana addresses so the pill can flag a possible copycat before you tap. The standard build omits the accessibility service. With either build you can search, share text or tap the pill to check your clipboard.</p>
+<p>While scanning, Scouter automatically looks up matched tickers and Solana addresses so the pill can flag a possible copycat before you tap. In Full Scanner you can also search, share text or tap the pill to check your clipboard.</p>
 <p>On Android 14 and later, turning on detection also enables <strong>Read open X posts</strong> by default. When X hides a post’s text, Scouter can take a temporary image of the X window. Other parts of X may be visible in that image. Scouter crops the post for on-device recognition and discards the image and surrounding text.</p>
+
+<h2>On-device text recognition</h2>
 <p><a href="https://developers.google.com/ml-kit/terms">Google ML Kit</a> sends usage and performance metrics to Google. These metrics exclude the image, post text and recognition results.</p>
 
 <h2>Lookups and wallet activity</h2>
@@ -17,5 +25,5 @@
 <p>Cloudflare hosts this site and the Scouter API. It processes connection details such as IP addresses to deliver requests and limit traffic. The API temporarily caches lookup results, including wallet data. It does not cache swap orders or executions. Per-request invocation logs are disabled. Error logs omit wallet addresses from wallet and identity paths.</p>
 
 <h2>Your controls</h2>
-<p>In Settings, turn off <strong>Read open X posts</strong> to stop captures or <strong>Token detection</strong> to stop scanning. Revoke Accessibility in Android settings to remove access. Disconnect your wallet in Scouter to end the connection. Clear the app’s storage to remove local settings, wallet authorization, Spotted history and paper fills.</p>
+<p>In Standard you can remove Quick Scout from Quick Settings. In Full Scanner, turn off <strong>Read open X posts</strong> to stop captures or <strong>Token detection</strong> to stop scanning. Revoke Accessibility in Android settings to remove access. Disconnect your wallet in Scouter to end the connection. Clear the app’s storage to remove local settings, wallet authorization, Spotted history and paper fills.</p>
 <p>For privacy questions, contact <a href="https://x.com/scoutertrade">@scoutertrade on X</a>. Keep personal details out of public posts and <a href="https://github.com/daggerhashimoto/scouter/issues">GitHub Issues</a>.</p>

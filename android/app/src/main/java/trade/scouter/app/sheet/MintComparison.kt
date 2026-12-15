@@ -51,6 +51,8 @@ internal fun comparisonForRows(rows: List<TokenRow>): MintComparison? {
 internal fun suppliedLabel(source: String) = when (source) {
     SheetRequest.SOURCE_SANDBOX -> "In this message"
     SheetRequest.SOURCE_CLIPBOARD -> "From clipboard"
+    SheetRequest.SOURCE_SCREENSHOT -> "From screenshot"
+    SheetRequest.SOURCE_SELECTION -> "From selection"
     SheetRequest.SOURCE_SHARE -> "Shared address"
     SheetRequest.SOURCE_SEARCH -> "Your search"
     SheetRequest.SOURCE_SPOTTED, SheetRequest.SOURCE_SANDBOX_HISTORY -> "From Spotted"

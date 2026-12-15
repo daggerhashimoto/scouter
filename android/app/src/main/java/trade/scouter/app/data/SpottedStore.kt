@@ -49,7 +49,7 @@ enum class SpottedSource {
             "com.twitter.android", "com.twitter.android.lite" -> X
             "clipboard" -> CLIPBOARD
             "search" -> SEARCH
-            "share" -> SHARE
+            "share", "selection", "screenshot" -> SHARE
             "sandbox" -> SANDBOX
             else -> OTHER
         }

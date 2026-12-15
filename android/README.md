@@ -17,20 +17,21 @@ adb install -r app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 
 ### Android build variants
 
-Both release APKs use the application ID `trade.scouter.app` and the same signing key. Installing one over the other keeps local data. Both support the clipboard pill, search, sharing, Sandbox, wallet signing and swaps.
+Both release APKs use the application ID `trade.scouter.app` and the same signing key. Installing one over the other keeps local data. Both support search, sharing, Sandbox, wallet signing and swaps.
 
 | Flavor | What it has | Install |
 |---|---|---|
-| `store` | Standard (dApp Store) build without the accessibility service or its controls | [Open on your phone](../docs/INSTALL.md#standard-install-on-your-phone) |
+| `store` | Screenshot review with bundled OCR, Quick Scout tile and Select to Scout | [Standard 0.6.0](../docs/INSTALL.md#standard-060) |
 | `scanner` (default) | Full scanner with automatic detection in Telegram and X | [Install with ADB](../docs/INSTALL.md#install-or-update) |
 
-`BuildConfig.HAS_SCANNER` hides the scanner switch and onboarding step in `store`. `ScouterAccessibilityService` stays in `main` so shared code compiles, but only the scanner manifest declares it. The debug Lab (`src/debug`) builds in both flavors.
+Only `src/scanner` includes the foreground pill service, overlay window, accessibility reader and permission walkthrough. Only `src/store` registers image shares (`ACTION_SEND`, `image/*`) and selection (`ACTION_PROCESS_TEXT`, `text/plain`). The tile keeps the same component name in both editions. The private sheet consumes a one-shot clipboard request after it gains focus.
 
-Check a build's manifest (the store APK must print nothing):
+Run the same compiled manifest check as the release script from the Android directory.
 
 ```sh
-$ANDROID_HOME/build-tools/36.1.0/aapt2 dump xmltree --file AndroidManifest.xml \
-  app/build/outputs/apk/store/debug/app-store-debug.apk | grep -i accessibilityservice
+../scripts/check-editions.sh \
+  app/build/outputs/apk/store/debug/app-store-debug.apk \
+  app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
 
 ### Worker URL
@@ -76,12 +77,12 @@ Use **Copy** to put the whole log on the clipboard.
    - **Sign only** fetches `/v1/swap/order`, has the wallet sign, and stops. Nothing is sent.
    - **Order → sign → execute** also posts to `/v1/swap/execute` and spends real funds.
    - The go/no-go is whether the wallet signs. A Jupiter route error is not a no-go.
-4. **Overlay spike.** Grant **Overlay permission**, then turn on **Pill running**. It starts and stops `PillService` and saves the "Start pill" setting, like the Home toggle.
+4. **Overlay spike** (scanner flavor only). Grant **Overlay permission**, then turn on **Pill running**. It starts and stops `PillService` and saves the "Start pill" setting, like the Home toggle.
    - Open Telegram and tap the pill. The sheet should open over Telegram, and dismissing it should return you to Telegram.
    - Run it once with Scouter in recents and once without. Run it again with **Pill opens default-affinity sheet** turned on.
    - Close the sheet by dismissing it, not by pressing Home. A sheet left open hides the pill until you turn **Pill running** off and on again.
    - The log records the task id and `isTaskRoot` for every sheet, and each "Overlay attached" line records the window `type=`. Note the type with each result. "Background launch likely blocked" means no sheet appeared within 2 s of a tap.
-   - With no fresh detection (always, in `store`), the tap opens the sheet in clipboard mode. Copy a mint or `$TICKER` first.
+   - With no fresh detection, the tap opens the sheet in clipboard mode. Copy a mint or `$TICKER` first.
    - For the share-sheet path, share a message from Telegram or X to **Scouter** or to **Scouter (default affinity)**.
 5. **Accessibility spike** (scanner flavor only). Enable "Scouter token scanner" under **Accessibility settings**, then scroll a Telegram chat or the X feed.
    - Matches show up in the log and on the pill.
@@ -95,11 +96,12 @@ Android may restrict Accessibility for apps installed from a browser or file man
 
 | Path | What |
 |---|---|
-| `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity `Scouter` / `https://scouter.trade`), the Ktor client, `ScouterApi`, settings, detections flow, overlay controller, `PriceAlertStore` |
+| `ScouterApp` | App singletons: one `SeekerConnect` (mainnet, identity `Scouter` / `https://scouter.trade`), the Ktor client, `ScouterApi`, settings, optional scanner controls and `PriceAlertStore` |
 | `MainActivity`, `ui/` | The Home (with live CoinGecko wallet portfolio), Spotted (with ±10% alerts and removal), Sandbox and Settings tabs, and the "Obsidian Glass" theme (`ui/theme/Glass.kt`, `ui/components/GlassKit.kt`) |
 | `sheet/` | `SheetActivity` (non-exported): compact **HUD** card (`Hud.kt`) and full **trade sheet** (`TradeSheet.kt`) with interactive scrubbable OHLCV chart, Token-2022 security, 24h order flow, Top 5 Holders, and Top Traders (Smart Money). `ShareActivity` (exported) receives `ACTION_SEND` text shares |
 | `scanner/` | `TokenExtractor` (cashtags, Solana mints, Telegram bot deep links), `DetectionGate`, `ScouterAccessibilityService` (declared only in `src/scanner`, covers X, X Lite, Telegram, Telegram X/Beta/Web, Forkgram, Nekogram, Nicegram, iMe) |
-| `overlay/` | `PillService` (host), `OverlayController`, `PillState`, draggable edge pill with gesture exclusion, and `ScouterTileService` (Quick Settings tile) |
+| `src/scanner/.../overlay/` | `PillService`, `OverlayController`, draggable edge pill and its Quick Settings switch |
+| `src/store/.../scout/`, `src/store/.../overlay/` | Single-image review, read-only selection action and momentary Quick Scout tile |
 | `alerts/` | `PriceAlertStore` and `PriceAlertJobService` (`JobScheduler` periodic 15-min CoinGecko `/v1/prices` watcher with one-tap trade notifications) |
 | `ui/home/` | Home (Seeker Genesis Token badge, `.skr` domain, live CoinGecko portfolio summary), full-screen animated visual setup walkthrough (`SetupWalkthrough.kt`, `GuidePlayer.kt`, `Unlock.kt`), plus the setup card and `SetupViewModel` shared with Settings |
 | `data/` | Worker client and its models, corruption-safe DataStore settings, and `fsync`-backed atomic JSON stores |
@@ -108,9 +110,9 @@ Android may restrict Accessibility for apps installed from a browser or file man
 | `wallet/` | `walletMessage()`: maps a Seeker Connect failure to a user message, with a `cancelled` flag |
 | `src/debug/` | The Lab, `DefaultAffinitySheetActivity` and `DesignBackdropActivity`. None is in release builds |
 
-### The pill
+### The pill in Full Scanner
 
-`PillService` hosts the pill in both flavors. It is a `specialUse` foreground service with a "Scouter pill is on" notification and a Stop action; Stop also turns the saved "Start pill" setting off. The window is a `TYPE_APPLICATION_OVERLAY`, so the overlay permission is the only grant the pill needs. Notifications are optional: the service runs without them.
+`PillService` hosts the pill in Full Scanner. It is a `specialUse` foreground service with a "Scouter pill is on" notification and a Stop action; Stop also turns the saved "Start pill" setting off. The window is a `TYPE_APPLICATION_OVERLAY`, so the overlay permission is the only grant the pill needs. Notifications are optional: the service runs without them.
 
 - **Start:** only from a visible activity (the Home or Settings toggle, or the Lab). `MainActivity.onResume` restarts it if "Start pill" is on and the overlay grant is present. After a reboot it stays off until Scouter is opened.
 - **Label:** the pill follows `ScreenTokensHub.state`, the tokens on screen now (up to 8). New tokens extend the label (`$JUP`, or `$JUP +2` for several) for 8 s, then it tucks to an edge handle with a count. It hides while the HUD or sheet is open.
@@ -123,7 +125,7 @@ Clipboard mode: the sheet reads the clipboard once, in `onWindowFocusChanged` (p
 
 The accessibility service checks Telegram and X only while the screen is on, the pill is running and token detection is enabled. Stopping the pill clears current matches, cancels automatic lookups and discards pending recognition results. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
 
-Both builds show the full privacy policy and terms offline in Settings. Keep the [bundled HTML](app/src/main/res/raw/) in sync with the website’s privacy and terms fragments. Use one block per line and absolute HTTPS links.
+Both builds show the full privacy policy and terms offline in Settings. The [common HTML](app/src/main/res/raw/) covers both editions for the website. [Standard’s local policy](app/src/store/res/raw/privacy.html) covers its manual actions. Keep the shared disclosures in sync. Use one block per line and absolute HTTPS links.
 
 ## Design harness (debug)
 

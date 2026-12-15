@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.ui.home.SetupActions
 import trade.scouter.app.ui.home.SetupState
 import trade.scouter.app.ui.theme.ScouterTheme
@@ -17,13 +18,14 @@ class LegalLinksTest {
     @Test fun settingsOpensBothLocalDocumentsAndReturnsToTheSamePosition() {
         compose.setContent {
             ScouterTheme {
-                SettingsScreen(SetupState(hasScanner = true), SetupActions(), onOpenLab = null)
+                SettingsScreen(SetupState(hasScanner = BuildConfig.HAS_SCANNER), SetupActions(), onOpenLab = null)
             }
         }
         compose.onNodeWithText("Privacy").performScrollTo().performClick()
         compose.onNodeWithText("Privacy policy").assertIsDisplayed()
         compose.onNodeWithText("View on scouter.trade").assertIsDisplayed()
-        compose.onNodeWithText("automatic scanning requires both", substring = true).performScrollTo().assertIsDisplayed()
+        val privacyDetail = if (BuildConfig.HAS_SCANNER) "automatic scanning requires both" else "reads a single image you share or pick"
+        compose.onNodeWithText(privacyDetail, substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("For privacy questions", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Terms").assertIsDisplayed().performClick()

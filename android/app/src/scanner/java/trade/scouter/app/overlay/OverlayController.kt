@@ -14,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,8 @@ import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.Detection
+import trade.scouter.app.scanner.ScouterAccessibilityService
 import trade.scouter.app.scanner.ScreenTokensHub
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.SheetActivity
@@ -29,24 +33,34 @@ import trade.scouter.app.sheet.SheetRequest
 import trade.scouter.app.sheet.copycatsOnScreen
 import trade.scouter.app.sheet.knownMints
 
+internal fun createOverlay(app: ScouterApp) = OverlayController(app)
+
 /**
- * Owns the edge pill: state, window and taps. [PillService] is its only host in both flavors:
+ * Owns the edge pill: state, window and taps. [PillService] is its only host:
  * the foreground service keeps the process alive, and the window is a `TYPE_APPLICATION_OVERLAY`
  * (needs the overlay permission, which is also the background-activity-launch exemption the
  * tap relies on). The pill follows [ScreenTokensHub]: the scanner flavor's accessibility service
- * publishes the tokens on screen there; in `store` only the debug Lab does. Main thread only.
+ * publishes the tokens on screen there. Main thread only.
  *
  * Copycat warning: once a set has settled for [SETTLE_MS], the tokens without a cached verdict are
  * looked up in one `/v1/resolve/batch` call through [ScouterApp.resolves] (which also spaces the
  * batches). A token judged COPYCAT, as the sheet's list would badge it, turns the pill red.
  */
-class OverlayController(private val app: ScouterApp) {
+internal class OverlayController(private val app: ScouterApp) : ScannerControls {
+    val detections = MutableSharedFlow<Detection>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val accessibilityService = MutableStateFlow<ScouterAccessibilityService?>(null)
+
+    override val accessibilityEnabled get() = ScouterAccessibilityService.isEnabled(app)
+    override val accessibilityConnected get() = accessibilityService.value != null
+    override fun dumpTrees(count: Int) = ScouterAccessibilityService.treeDumpsRemaining.set(count)
+    override fun startPill() = PillService.start(app)
+    override fun stopPill() = PillService.stop(app)
 
     /** Activity the pill opens; the Lab swaps in a default-affinity variant to compare task behavior. */
-    var sheetActivity: Class<out Activity> = SheetActivity::class.java
+    override var sheetActivity: Class<out Activity> = SheetActivity::class.java
 
     private val _running = MutableStateFlow(false)
-    val running: StateFlow<Boolean> = _running.asStateFlow()
+    override val running: StateFlow<Boolean> = _running.asStateFlow()
 
     private val state = PillState()
     private var label by mutableStateOf<String?>(null)
@@ -101,7 +115,7 @@ class OverlayController(private val app: ScouterApp) {
             }
         }
         if (openSheets == 0 && walletHolds == 0) attach()
-        if (_running.value) app.accessibilityService.value?.updateScanning()
+        if (_running.value) accessibilityService.value?.updateScanning()
         return _running.value
     }
 
@@ -111,7 +125,7 @@ class OverlayController(private val app: ScouterApp) {
         clearLaunch()
         tokensJob?.cancel()
         lookupJob?.cancel()
-        app.accessibilityService.value?.updateScanning()
+        accessibilityService.value?.updateScanning()
         handler.removeCallbacks(tuck)
         handler.removeCallbacks(reattach)
         detach()
@@ -129,7 +143,7 @@ class OverlayController(private val app: ScouterApp) {
      * on screen. Counted by visibility, not lifetime, so a sheet left alive behind another app (a
      * receipt shared into Telegram, Solscan, Home) gives the pill back to that app.
      */
-    fun onSheetShown() {
+    override fun onSheetShown() {
         openSheets++
         clearLaunch()
         lookupJob?.cancel()
@@ -143,7 +157,7 @@ class OverlayController(private val app: ScouterApp) {
     }
 
     /** From the sheet's `onStop`. */
-    fun onSheetHidden() {
+    override fun onSheetHidden() {
         openSheets = (openSheets - 1).coerceAtLeast(0)
         scheduleReattach()
     }
@@ -152,7 +166,7 @@ class OverlayController(private val app: ScouterApp) {
      * Held by a sheet while a wallet request is in flight, even if the wallet's own screen stops
      * the sheet: the pill never sits over the wallet or Seed Vault prompt.
      */
-    fun holdForWallet(hold: Boolean) {
+    override fun holdForWallet(hold: Boolean) {
         walletHolds = if (hold) walletHolds + 1 else (walletHolds - 1).coerceAtLeast(0)
         if (hold) {
             handler.removeCallbacks(reattach)

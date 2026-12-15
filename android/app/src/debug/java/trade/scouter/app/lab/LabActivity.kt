@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.scouterApp
 import trade.scouter.app.ui.theme.ScouterTheme
 
@@ -36,9 +37,9 @@ class LabActivity : ComponentActivity() {
                         signMessage = { viewModel.signMessage(this) },
                         swap = { execute -> viewModel.swap(this, execute) },
                         openOverlaySettings = {
-                            open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
+                            if (BuildConfig.HAS_SCANNER) open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
                         },
-                        openAccessibilitySettings = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        openAccessibilitySettings = { if (BuildConfig.HAS_SCANNER) open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                         openAppInfo = {
                             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
                         },

@@ -2,11 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The edge pill drawn over Telegram and X; also a background-activity-launch exemption. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- PillService keeps the pill alive while Scouter is in the background. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- No backups or device transfers: wallet authorization, settings, Spotted and paper fills
@@ -34,7 +29,7 @@
         </activity>
 
         <!-- Own taskAffinity: a NEW_TASK launch from the pill or share sheet must not bring
-             Scouter's main task forward over Telegram. Non-exported: external apps only enter via ShareActivity. -->
+             Scouter's main task forward over Telegram. Only the public share and text actions can forward into this private sheet. -->
         <activity
             android:name=".sheet.SheetActivity"
             android:excludeFromRecents="true"
@@ -71,29 +66,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- Hosts the edge pill in both flavors. The scanner flavor's accessibility service
-             (src/scanner) only feeds detections; it never hosts a window. -->
-        <service
-            android:name=".overlay.PillService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating edge pill over other apps; tapping it opens the token sheet" />
-        </service>
-
-        <!-- Quick Settings tile to toggle the floating pill directly from the notification shade. -->
-        <service
-            android:name=".overlay.ScouterTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_scouter_notification"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
         <!-- Periodic background job checking watched tokens against CoinGecko /v1/prices. -->
         <service

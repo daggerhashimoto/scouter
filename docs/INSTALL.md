@@ -1,11 +1,28 @@
 # Install Scouter on Android
 
+## Standard 0.6.0
+
+This branch builds `dist/scouter-0.6.0.apk` for the dApp Store. Use the [Android build instructions](../android/README.md#build) or install the signed file with `adb install -r dist/scouter-0.6.0.apk` from the project root. Switching editions replaces the installed app because they share a package name. Use the same signing key and an equal or higher version code to preserve local data.
+
+If you switch back to Full Scanner, Android may ask you to re-enable **Display over other apps** and token detection. Check both in Full Scanner’s setup before starting the pill.
+
+- **Screenshot to Scout** — Share a screenshot to Scouter from Android or select one image on Home. Review the tickers and addresses found on the phone. Tap the preview to zoom. Verify the full address before checking a mint and tap **Scout**. A partial or misread address can be missed. Copy the original if in doubt.
+- **Quick Scout** — On Home, expand **Quick Scout** and tap **Add tile**. If Android doesn’t offer the button, edit Quick Settings and add the tile manually. Copy `$WIF` and tap the tile. **Check clipboard** on Home works too. Clips marked sensitive are skipped.
+- **Select to Scout** — Highlight `SKR` in a supported app, open the text toolbar’s **⋮** menu and tap **Select to Scout**. Try the selectable example on Home. If the app only offers **Share**, send the selected text to Scouter.
+- **Practice** — Open **Sandbox → Compare SKR mints** to compare the verified token with a lookalike. Simulated swaps use no funds.
+
+No overlay, accessibility service or photo library access is needed. Notifications are optional for watched-token price alerts. Replay the guide from **Settings → How to scout**.
+
+## Published downloads for 0.5.9
+
 [Scouter 0.5.9](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.9) has two signed APKs for the same Android app. Install one. Both include wallet signing, mainnet swaps, Sandbox, interactive charts, background ±10% price alerts, Quick Settings pill tile, visual setup walkthrough, search, sharing, and a clipboard pill.
 
 - [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-scanner-0.5.9.apk) adds automatic detection in X (including X Lite) and Telegram (including Telegram X, Beta, Web, Forkgram, Nekogram, Nicegram, and iMe). For the demo, [install it with ADB](#install-or-update).
 - [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-0.5.9.apk) omits the Accessibility service and works without a computer. Use it if Android blocks the full APK in your browser.
 
 ## Standard install on your phone
+
+These steps apply to the published 0.5.9 build only.
 
 1. Open `scouter-0.5.9.apk` in Chrome Downloads. If Play Protect recommends a scan, tap **Scan app**. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed Chrome to install apps, turn that permission off again afterward.
 2. Open Scouter. Follow the visual setup walkthrough — or tap **Skip** (or **Explore Sandbox first**) to test the wallet or Sandbox without display or accessibility permissions.
@@ -43,7 +60,7 @@ Open Scouter after updating. If you enabled USB debugging just for installation,
 ## Try either build without spending funds
 
 - **Wallet signing & portfolio.** Open **Home → Connect with Seeker → Sign in with Solana**. Review the message in your wallet. After approval, Home shows **Signed in**, your `.skr` domain / SGT badge (if held), and your live CoinGecko wallet portfolio. A live swap requires a separate transaction signature.
-- **Guided SKR comparison & simulated swap.** On **Home**, tap **Try the pill**. Tap the red SKR pill in the sample message. Compare the verified and fake addresses side-by-side, choose **Preview verified SKR → Practice swap**, scrub the interactive OHLCV chart, expand **Details** (24h buy/sell flow, GT Score, collapsible **Largest holders** and **Top traders · Smart money**; search `$TSLAx` to see Token-2022 `Permanent delegate`), pick an amount, and tap **Simulate swap**. No funds move.
+- **Guided SKR comparison & simulated swap.** In Standard 0.6.0, tap **Sandbox → Compare SKR mints**. In Full Scanner or 0.5.9, tap **Try the pill** on Home and tap the red SKR pill. Compare the verified and fake addresses side-by-side, choose **Preview verified SKR → Practice swap**, scrub the interactive OHLCV chart, expand **Details** (24h buy/sell flow, GT Score, collapsible **Largest holders** and **Top traders · Smart money**; search `$TSLAx` to see Token-2022 `Permanent delegate`), pick an amount, and tap **Simulate swap**. No funds move.
 - **Check the quote.** Compare what you pay with the estimated amount you receive. The **Scouter fair-price check** row shows the USD leg value and whether the Jupiter quote is above, below, or near CoinGecko spot.
 - **Reopen & watch tokens.** In **Spotted**, check the source, time, `% since spotted`, and short mint. Tap **Alert ±10%** to receive background notifications on big moves, or **Remove** to prune entries. Sandbox entries reopen in simulation mode.
 

@@ -8,6 +8,19 @@ Open [index.html](index.html) locally to preview the store listing, browse the [
 
 ## Solana dApp Store
 
+**Standard 0.6.0** · [Listing copy](01-store/standard-0.6.0/listing.txt) · [Eight previews](01-store/standard-0.6.0/previews/) · [Review instructions](01-store/standard-0.6.0/reviewer-notes.md)
+
+<p>
+  <a href="01-store/standard-0.6.0/previews/02-screenshot.png"><img src="01-store/standard-0.6.0/previews/02-screenshot.png" width="24%" alt="Reviewing three tickers in a shared screenshot"></a>
+  <a href="01-store/standard-0.6.0/previews/03-quick.png"><img src="01-store/standard-0.6.0/previews/03-quick.png" width="24%" alt="Adding Quick Scout from Home"></a>
+  <a href="01-store/standard-0.6.0/previews/04-selection.png"><img src="01-store/standard-0.6.0/previews/04-selection.png" width="24%" alt="Select to Scout in the Android text menu"></a>
+  <a href="01-store/standard-0.6.0/previews/08-comparison.png"><img src="01-store/standard-0.6.0/previews/08-comparison.png" width="24%" alt="Comparing SKR mints in Sandbox"></a>
+</p>
+
+For the dApp Store update, use the numbered PNGs in `01-store/standard-0.6.0/previews` in order. They show the signed Standard build on an Android 16 emulator with sample content. Check the banner and public privacy page for outdated references to the pill before submitting.
+
+### Previous gallery · 0.5.9
+
 [Store files](01-store/) · [Listing copy](01-store/listing.txt) · [Eight previews](01-store/previews/)
 
 <p>
@@ -17,13 +30,13 @@ Open [index.html](index.html) locally to preview the store listing, browse the [
   <a href="01-store/previews/06-receipt.png"><img src="01-store/previews/06-receipt.png" width="24%" alt="TSLAx mainnet swap receipt"></a>
 </p>
 
-Upload `icon.png`, `banner.png` and the numbered PNGs from `01-store/previews` in order. Paste the matching fields from `listing.txt`. Scouter uses the application ID `trade.scouter.app`. Verify it against the release APK before creating the app entry.
+These images show Full Scanner and the previous pill setup. Both editions use the application ID `trade.scouter.app`.
 
 The [official listing guidelines](https://docs.solanamobile.com/dapp-store/listing-page-guidelines) specify an opaque 512 × 512 icon, a 1200 × 600 banner and four to eight previews of equal size. The previews here are 1080 × 1920 portrait PNGs. Each is under the 3 MB limit. The app name fits 25 characters and the subtitle fits 50. Only use the campaign artwork outside the preview gallery.
 
 ## Before submitting
 
-- Compare the signed APK with the listing. Check the launcher icon, scanner setup and overlay. The example screens come from Scouter 0.5.9 on a Solana Seeker.
+- Compare the signed APK with the listing. Check the launcher icon and test the three actions in the review instructions.
 - Review the release notes and support and contact emails. Confirm that the public website, terms of use and privacy policy each open over HTTPS. The kit includes no signed APK, account credentials or legal documents.
 - Follow [Submit a New App](https://docs.solanamobile.com/dapp-store/submit-new-app) in the [Publisher Portal](https://publish.solanamobile.com/). The portal handles publisher verification, wallet approval and the final listing preview.
 

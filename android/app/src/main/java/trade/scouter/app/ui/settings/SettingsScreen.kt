@@ -70,28 +70,38 @@ fun SettingsScreen(
 ) {
     GlassScreen(modifier) {
         ScreenHeader("Settings", null)
-        WalkthroughBanner(setup, actions.onOpenWalkthrough)
-        Spacer(Modifier.height(14.dp))
-        GlassPanel {
-            ToggleRow(
-                icon = ControlGlyph.Pill,
-                title = "Floating pill",
-                body = if (setup.grants.overlay) {
-                    "Tap to check a token."
-                } else {
-                    "Display over other apps."
-                },
-                checked = setup.pillOn,
-                enabled = setup.grants.overlay,
-                onCheckedChange = actions.onPillChange,
-            )
-            if (!setup.grants.overlay) {
-                Spacer(Modifier.height(14.dp))
-                SmallGlassButton("Allow display over apps", { actions.onAllowOverlay() })
+        if (!BuildConfig.HAS_SCANNER) {
+            GlassPanel {
+                Text("How to scout", style = AppType.CardTitle, color = TextPrimary)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Share a screenshot, select text or tap Quick Scout. Scouter only checks what you ask it to.",
+                    style = AppType.Body, color = TextSecondary,
+                )
+                Spacer(Modifier.height(12.dp))
+                SmallGlassButton("Show guide", actions.onOpenWalkthrough)
             }
-        }
-
-        if (setup.hasScanner) {
+        } else {
+            WalkthroughBanner(setup, actions.onOpenWalkthrough)
+            Spacer(Modifier.height(14.dp))
+            GlassPanel {
+                ToggleRow(
+                    icon = ControlGlyph.Pill,
+                    title = "Floating pill",
+                    body = if (setup.grants.overlay) {
+                        "Tap to check a token."
+                    } else {
+                        "Display over other apps."
+                    },
+                    checked = setup.pillOn,
+                    enabled = setup.grants.overlay,
+                    onCheckedChange = actions.onPillChange,
+                )
+                if (!setup.grants.overlay) {
+                    Spacer(Modifier.height(14.dp))
+                    SmallGlassButton("Allow display over apps", { actions.onAllowOverlay() })
+                }
+            }
             Spacer(Modifier.height(14.dp))
             GlassPanel(padding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
                 ToggleRow(
@@ -128,7 +138,11 @@ fun SettingsScreen(
                     Text("Notifications", style = AppType.CardTitle, color = TextPrimary)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (setup.grants.notifications) "Stop the pill from the notification." else "Show a stop button while the pill is on.",
+                        when {
+                            !BuildConfig.HAS_SCANNER -> "Get price alerts for tokens you watch."
+                            setup.grants.notifications -> "Stop the pill from the notification."
+                            else -> "Show a stop button while the pill is on."
+                        },
                         style = AppType.Body,
                         color = TextMuted,
                     )

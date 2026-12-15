@@ -17,9 +17,9 @@ class UnlockStageTest {
         unlockStage(step, setup, progress)
 
     @Test
-    fun `store build from a file on Android 16 starts the pill step with the first try`() {
+    fun `store has no restricted settings even on Android 16 file installs`() {
         val store = SetupState(hasScanner = false, lock = android16File)
-        assertEquals(UnlockStage.TRY, stage(WalkthroughStep.OVERLAY, store))
+        assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, store))
         assertEquals(UnlockStage.NONE, stage(WalkthroughStep.SCANNER, store))
     }
 
@@ -83,32 +83,29 @@ class UnlockStageTest {
 
     @Test
     fun `adb and app store installs on Android 16 show normal steps until that switch is blocked`() {
-        for (hasScanner in listOf(false, true)) {
-            val setup = SetupState(hasScanner = hasScanner, lock = android16Store)
-            assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, setup))
-            assertEquals(
-                UnlockStage.APP_INFO,
-                stage(WalkthroughStep.OVERLAY, setup, UnlockProgress(blockedStep = WalkthroughStep.OVERLAY)),
-            )
-            assertEquals(
-                UnlockStage.APP_INFO,
-                stage(WalkthroughStep.OVERLAY, setup, UnlockProgress(askedStep = WalkthroughStep.OVERLAY)),
-            )
+        val setup = SetupState(hasScanner = true, lock = android16Store)
+        assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, setup))
+        for (progress in listOf(
+            UnlockProgress(blockedStep = WalkthroughStep.OVERLAY),
+            UnlockProgress(askedStep = WalkthroughStep.OVERLAY),
+        )) {
+            assertEquals(UnlockStage.APP_INFO, stage(WalkthroughStep.OVERLAY, setup, progress))
+            assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, setup.copy(hasScanner = false), progress))
         }
     }
 
     @Test
     fun `a blocked first try leads to App info, and coming back from App info to the switch`() {
-        val store = SetupState(hasScanner = false, lock = android16File)
+        val scanner = SetupState(hasScanner = true, lock = android16File)
         assertEquals(
             UnlockStage.APP_INFO,
-            stage(WalkthroughStep.OVERLAY, store, UnlockProgress(blockedStep = WalkthroughStep.OVERLAY)),
+            stage(WalkthroughStep.OVERLAY, scanner, UnlockProgress(blockedStep = WalkthroughStep.OVERLAY)),
         )
-        assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, store, UnlockProgress(unlocked = true)))
+        assertEquals(UnlockStage.NONE, stage(WalkthroughStep.OVERLAY, scanner, UnlockProgress(unlocked = true)))
         // Still blocked after App info: the unlock again.
         assertEquals(
             UnlockStage.APP_INFO,
-            stage(WalkthroughStep.OVERLAY, store, UnlockProgress(blockedStep = WalkthroughStep.OVERLAY, unlocked = true)),
+            stage(WalkthroughStep.OVERLAY, scanner, UnlockProgress(blockedStep = WalkthroughStep.OVERLAY, unlocked = true)),
         )
     }
 
@@ -128,13 +125,7 @@ class UnlockStageTest {
     @Test
     fun `each build keeps its own steps`() {
         assertEquals(
-            listOf(
-                WalkthroughStep.WELCOME,
-                WalkthroughStep.OVERLAY,
-                WalkthroughStep.NOTIFICATIONS,
-                WalkthroughStep.WALLET,
-                WalkthroughStep.READY,
-            ),
+            listOf(WalkthroughStep.WELCOME),
             walkthroughSteps(hasScanner = false),
         )
         assertEquals(

@@ -13,7 +13,7 @@ import trade.scouter.app.scouterApp
 
 /**
  * Android Quick Settings tile so Seeker users can toggle the Scouter floating pill directly
- * from the notification shade without switching apps. Works in both `store` and `scanner` APKs.
+ * from the notification shade without switching apps. Standard uses the same tile slot for Quick Scout.
  */
 class ScouterTileService : TileService() {
 

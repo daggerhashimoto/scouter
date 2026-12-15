@@ -12,7 +12,9 @@
 
 ## Install
 
-Choose one signed `0.5.9` APK — both support wallet signing, mainnet swaps, Sandbox, interactive charts, Quick Settings, and price alerts. Scouter `0.5.6` has been submitted to the Solana Mobile dApp Store.
+**Standard 0.6.0 on this branch** adds [Screenshot to Scout, Quick Scout and Select to Scout](docs/INSTALL.md#standard-060). You choose an image, copy a token or highlight text. Full Scanner keeps the floating pill and automatic detection shown in the demo.
+
+The published downloads below are `0.5.9`. Both support wallet signing, mainnet swaps, Sandbox, interactive charts, Quick Settings, and price alerts.
 
 | Download | How to try Scouter 0.5.9 |
 | --- | --- |
@@ -89,9 +91,9 @@ Scouter assigns the risk labels. Verification doesn’t guarantee safety. [Data 
 
 ## Architecture and privacy
 
-Scouter matches tokens on your phone. With the pill on, it sends matched tickers and Solana addresses, including wallet addresses, to a Cloudflare Worker. Images and surrounding text stay on the device.
+Scouter matches tokens on your phone. Standard 0.6.0 reads a single shared or selected image, asks you to check the matches, and looks up only the tokens you approve. Quick Scout reads copied text once on tap. Select to Scout uses the highlighted text. Images and surrounding text stay on the device. Token lookups send matched tickers and Solana addresses, which can include wallet addresses, to a Cloudflare Worker.
 
-On Android 14 and later, detection includes [temporary X window captures](docs/INSTALL.md#optional-reading-for-open-x-posts) by default. You can turn them off separately.
+In Full Scanner, detection on Android 14 and later includes [temporary X window captures](docs/INSTALL.md#optional-reading-for-open-x-posts) by default. You can turn them off separately.
 
 [Privacy policy](https://scouter.trade/privacy/) · [Scanner permissions](docs/INSTALL.md#scanner-privacy) · [How it works](docs/how-it-works.png)
 

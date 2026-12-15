@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
 import trade.scouter.app.swap.SwapReceipt
@@ -61,7 +62,7 @@ open class SheetActivity : ComponentActivity() {
         }
         viewModel.start(request) // no-op on recreation unless the process was lost
         // While a fill is in flight (the Seed Vault prompt may stop this sheet), the pill stays away.
-        lifecycleScope.launch {
+        if (BuildConfig.HAS_SCANNER) lifecycleScope.launch {
             viewModel.swap.map { it.filling }.distinctUntilChanged().collect(::holdPillForWallet)
         }
         // Where the receipt's primary button goes: decided by how this sheet was opened, not by later searches.
@@ -193,7 +194,7 @@ open class SheetActivity : ComponentActivity() {
         if (hasFocus && viewModel.request.value.readClipboard) {
             // Post once so Android 10-12 focus propagation finishes before reading primaryClip.
             window.decorView.post {
-                if (!isFinishing && viewModel.request.value.readClipboard) {
+                if (!isFinishing && !isDestroyed && hasWindowFocus() && viewModel.request.value.readClipboard) {
                     viewModel.onClipboard(readClipboardText())
                 }
             }
@@ -202,19 +203,17 @@ open class SheetActivity : ComponentActivity() {
 
     private fun readClipboardText(): CharSequence? = try {
         val clipboard = getSystemService(ClipboardManager::class.java)
-        val description = clipboard?.primaryClipDescription
-        // Skip anything the source app marked sensitive (passwords, OTPs; Android 13+)
-        // or non-text clips (avoiding an unnecessary Android 12+ paste toast on images).
-        val hasTextLike = description != null && (
-            description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) ||
-                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
-            )
-        if (!hasTextLike || description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) {
+        if (clipboard == null || !canReadScoutClip(clipboard.primaryClipDescription)) {
             null
         } else {
-            val item = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-            (item?.text ?: item?.uri?.toString() ?: item?.coerceToText(this))?.take(MAX_SCOUT_TEXT)
+            // A second app could replace the clip between the metadata and content calls.
+            val item = clipboard.primaryClip?.takeIf { it.itemCount > 0 && canReadScoutClip(it.description) }?.getItemAt(0)
+            if (BuildConfig.HAS_SCANNER) {
+                (item?.text ?: item?.uri?.toString() ?: item?.coerceToText(this))?.take(MAX_SCOUT_TEXT)
+            } else {
+                // Never dereference a clipboard URI or parse a truncated mint as a new address.
+                item?.text?.takeIf { it.length <= MAX_SCOUT_TEXT }
+            }
         }
     } catch (e: SecurityException) { // no focus after all, or a restricted profile
         LabLog.log("Clipboard read refused: ${e::class.simpleName}")
@@ -224,21 +223,21 @@ open class SheetActivity : ComponentActivity() {
     /** The pill hides while a sheet is on screen and comes back when none is (see [OverlayController.onSheetShown]). */
     override fun onStart() {
         super.onStart()
-        scouterApp.overlay.onSheetShown()
+        scouterApp.scanner?.onSheetShown()
         viewModel.refreshBalanceIfNeeded()
     }
 
     override fun onStop() {
         super.onStop()
-        scouterApp.overlay.onSheetHidden()
+        scouterApp.scanner?.onSheetHidden()
     }
 
     private var pillHeld = false
 
     private fun holdPillForWallet(hold: Boolean) {
-        if (hold == pillHeld) return
+        if (!BuildConfig.HAS_SCANNER || hold == pillHeld) return
         pillHeld = hold
-        scouterApp.overlay.holdForWallet(hold)
+        scouterApp.scanner?.holdForWallet(hold)
     }
 
     override fun onDestroy() {
@@ -273,11 +272,19 @@ open class SheetActivity : ComponentActivity() {
             .putExtra(SheetPresentation.EXTRA_PRESENTATION, SheetPresentation.HUD)
             .apply { anchorY?.let { putExtra(SheetPresentation.EXTRA_ANCHOR_Y, it) } }
 
-        /** The pill with nothing on screen: the HUD scouts the clipboard. Arm it with [trade.scouter.app.ScouterApp.armClipboardScout]. */
+        /** Quick Scout or the empty pill. Arm once with [trade.scouter.app.ScouterApp.armClipboardScout]. */
         fun clipboardIntent(context: Context, activity: Class<out Activity> = SheetActivity::class.java, anchorY: Int? = null): Intent =
             Intent(context, activity)
                 .putExtra(SheetRequest.EXTRA_SOURCE, SheetRequest.SOURCE_CLIPBOARD)
                 .putExtra(SheetPresentation.EXTRA_PRESENTATION, SheetPresentation.HUD)
                 .apply { anchorY?.let { putExtra(SheetPresentation.EXTRA_ANCHOR_Y, it) } }
     }
+}
+
+/** Check metadata first. Standard accepts direct text and never loads clipboard URIs. */
+internal fun canReadScoutClip(description: ClipDescription?): Boolean {
+    if (description == null || description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return false
+    return description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+        description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML) ||
+        (BuildConfig.HAS_SCANNER && description.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
 }

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.Verification
@@ -459,7 +460,10 @@ private fun NothingToScout(source: String, onSearch: (String) -> Unit) {
     Spacer(Modifier.height(6.dp))
     Text(
         when {
+            isClipboard && !BuildConfig.HAS_SCANNER ->
+                "Copy a ticker or mint, then tap Quick Scout again. Clips marked sensitive are skipped."
             isClipboard -> "Copy a contract address or \$TICKER, then tap the handle."
+            source == SheetRequest.SOURCE_SELECTION -> "Select a ticker or a full Solana address. You can also search here."
             isSearch -> "Enter a Solana mint address (32–44 base58 characters) or a ticker like \$BONK or \$TSLAx."
             else -> "A post link doesn’t include its text. Share selected text to Scouter or paste a \$TICKER or token address here."
         },

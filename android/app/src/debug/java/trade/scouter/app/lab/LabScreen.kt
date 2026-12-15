@@ -96,9 +96,11 @@ private fun LabBody(
 
             Section("1 · Device") {
                 Text(state.facts.summary, style = MaterialTheme.typography.bodyMedium)
-                Flag("Overlay permission", state.facts.overlayGranted)
-                Flag("Accessibility enabled", state.facts.accessibilityEnabled)
-                Flag("Accessibility connected", state.facts.accessibilityConnected)
+                if (BuildConfig.HAS_SCANNER) {
+                    Flag("Overlay permission", state.facts.overlayGranted)
+                    Flag("Accessibility enabled", state.facts.accessibilityEnabled)
+                    Flag("Accessibility connected", state.facts.accessibilityConnected)
+                }
                 Buttons {
                     OutlinedButton(onClick = viewModel::refreshDeviceFacts) { Text("Refresh") }
                     OutlinedButton(onClick = viewModel::pingWorker) { Text("Ping Worker") }
@@ -135,15 +137,18 @@ private fun LabBody(
                 }
             }
 
-            Section("4 · Overlay spike") {
-                Buttons { OutlinedButton(onClick = actions.openOverlaySettings) { Text("Overlay permission") } }
-                Toggle("Pill running", overlayRunning, viewModel::setOverlay)
-                Toggle("Pill opens default-affinity sheet", state.defaultAffinitySheet, viewModel::setDefaultAffinitySheet)
+            if (BuildConfig.HAS_SCANNER) {
+                Section("4 · Overlay spike") {
+                    Buttons { OutlinedButton(onClick = actions.openOverlaySettings) { Text("Overlay permission") } }
+                    Toggle("Pill running", overlayRunning, viewModel::setOverlay)
+                    Toggle("Pill opens default-affinity sheet", state.defaultAffinitySheet, viewModel::setDefaultAffinitySheet)
+                }
             }
 
             Section("6 · Design harness") {
                 Text(
-                    "Generic chat backdrops for judging the pill, HUD and sheet. Turn the pill on first to see it react.",
+                    if (BuildConfig.HAS_SCANNER) "Generic chat backdrops for judging the pill, HUD and sheet. Turn the pill on first to see it react."
+                    else "Generic chat backdrops for judging the HUD and sheet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMuted,
                 )
@@ -151,10 +156,12 @@ private fun LabBody(
                 Buttons {
                     OutlinedButton(onClick = { actions.backdrop(false, null, null) }) { Text("Backdrop dark") }
                     OutlinedButton(onClick = { actions.backdrop(true, null, null) }) { Text("Backdrop light") }
-                    OutlinedButton(onClick = { actions.backdrop(false, "jup", null) }) { Text("Fake detection \$JUP") }
-                    OutlinedButton(onClick = { actions.backdrop(false, "set", null) }) { Text("Fake on-screen set") }
-                    OutlinedButton(onClick = { actions.backdrop(false, "copycat", null) }) { Text("Fake copycat set") }
-                    OutlinedButton(onClick = { actions.backdrop(false, "clear", null) }) { Text("Clear on-screen set") }
+                    if (BuildConfig.HAS_SCANNER) {
+                        OutlinedButton(onClick = { actions.backdrop(false, "jup", null) }) { Text("Fake detection \$JUP") }
+                        OutlinedButton(onClick = { actions.backdrop(false, "set", null) }) { Text("Fake on-screen set") }
+                        OutlinedButton(onClick = { actions.backdrop(false, "copycat", null) }) { Text("Fake copycat set") }
+                        OutlinedButton(onClick = { actions.backdrop(false, "clear", null) }) { Text("Clear on-screen set") }
+                    }
                     OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_CA) }) { Text("Copy test CA") }
                     OutlinedButton(onClick = { actions.copy(DesignBackdropActivity.TEST_MESSAGE) }) { Text("Copy test message") }
                 }

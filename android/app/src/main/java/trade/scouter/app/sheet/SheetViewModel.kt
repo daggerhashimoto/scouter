@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.ScouterApp
 import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.data.Candidate
@@ -287,11 +288,11 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Clipboard mode: called once, with the clipboard text, after the window gets focus.
-     * The text is only passed to [clipboardTokens] and never kept or logged.
+     * The text is only parsed for tokens and never kept or logged.
      */
     fun onClipboard(text: CharSequence?) {
         if (!_request.value.readClipboard) return
-        val tokens = clipboardTokens(text)
+        val tokens = if (BuildConfig.HAS_SCANNER) clipboardTokens(text) else selectedTokens(text)
         LabLog.log("Clipboard scout: ${if (tokens.isEmpty()) "nothing found" else "${tokens.size} token(s)"}")
         val next = SheetRequest.of(tokens, _request.value.source)
         _request.value = next

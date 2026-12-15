@@ -1,9 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scanner flavor only. The store manifest must never declare an accessibility service:
-     Play Protect blocks tap-installs of any APK that does. -->
+<!-- Automatic detection and the overlay belong exclusively to Full Scanner. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application>
+        <service
+            android:name=".overlay.PillService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating edge pill over other apps; tapping it opens the token sheet" />
+        </service>
+
+        <!-- Quick Settings tile to toggle the floating pill directly from the notification shade. -->
+        <service
+            android:name=".overlay.ScouterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_scouter_notification"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".scanner.ScouterAccessibilityService"
             android:exported="true"

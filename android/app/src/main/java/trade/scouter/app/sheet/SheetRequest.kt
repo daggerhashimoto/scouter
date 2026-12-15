@@ -6,14 +6,14 @@ import trade.scouter.app.scanner.ScreenTokens
 import trade.scouter.app.scanner.TokenExtractor
 
 /**
- * What the sheet was opened for. The sheet is exported (share target), so every input is
+ * What the sheet was opened for. The exported entry points forward sanitized data. Every input is
  * untrusted: tokens come only from [TokenExtractor] and the source is sanitized.
  *
  * [tokens]: every token found, in text or screen order, at most [ScreenTokens.MAX_TOKENS].
  * [token]: the one being shown. With a single token it is that token; with several it is null
  * until the user picks one from the list.
  *
- * [readClipboard]: a pill tap with no tokens on screen. The sheet reads the clipboard once, when
+ * [readClipboard]: an explicit pill or Quick Scout tap. The sheet reads the clipboard once, when
  * its window gets focus, and replaces this request with the tokens it finds (or none).
  */
 data class SheetRequest(
@@ -38,6 +38,8 @@ data class SheetRequest(
         const val SOURCE_SANDBOX = "sandbox"
         const val SOURCE_SANDBOX_HISTORY = "sandbox-history"
         const val SOURCE_SHARE = "share"
+        const val SOURCE_SCREENSHOT = "screenshot"
+        const val SOURCE_SELECTION = "selection"
         const val SOURCE_SEARCH = "search"
         const val SOURCE_CLIPBOARD = "clipboard"
 
@@ -48,7 +50,7 @@ data class SheetRequest(
 
         /**
          * [consumeClipboardArm] is asked only for a clipboard-source intent; it returns true once
-         * per pill tap, so an intent from another app never makes the sheet read the clipboard.
+         * per pill or Quick Scout tap, so an intent from another app never makes the sheet read the clipboard.
          */
         fun from(intent: Intent, consumeClipboardArm: () -> Boolean = { false }): SheetRequest =
             if (intent.action == Intent.ACTION_SEND) {

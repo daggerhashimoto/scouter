@@ -147,6 +147,16 @@ fun searchQuery(input: String): String {
     return if (trimmed.startsWith("$") || TokenExtractor.isAddress(trimmed)) trimmed else "$$trimmed"
 }
 
+private val bareTicker = Regex("[A-Za-z][A-Za-z0-9]{1,11}")
+
+/** Accept a bare symbol only for a deliberate selection or a Quick Scout tap. */
+internal fun selectedTokens(raw: CharSequence?): List<Detected> {
+    if (raw == null || raw.length > MAX_SCOUT_TEXT) return emptyList()
+    val text = raw.toString().trim()
+    val query = if (bareTicker.matches(text)) "$" + text else text
+    return TokenExtractor.extract(query).take(ScreenTokens.MAX_TOKENS)
+}
+
 /** Cap on untrusted text (share extras, clipboard) handed to [TokenExtractor]. */
 const val MAX_SCOUT_TEXT = 10_000
 

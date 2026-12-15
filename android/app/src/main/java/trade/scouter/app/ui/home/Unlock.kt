@@ -76,9 +76,10 @@ data class UnlockProgress(
 
 /** The guide [step] shows. Only Display over other apps (Android 16+) and Accessibility (Android 13+) can be locked. */
 fun unlockStage(step: WalkthroughStep, setup: SetupState, progress: UnlockProgress): UnlockStage {
+    if (!setup.hasScanner) return UnlockStage.NONE
     val lockable = when (step) {
         WalkthroughStep.OVERLAY -> !setup.grants.overlay && setup.lock.canRestrict(step)
-        WalkthroughStep.SCANNER -> setup.hasScanner && !setup.grants.scanner && setup.lock.canRestrict(step)
+        WalkthroughStep.SCANNER -> !setup.grants.scanner && setup.lock.canRestrict(step)
         else -> false
     }
     if (!lockable) return UnlockStage.NONE

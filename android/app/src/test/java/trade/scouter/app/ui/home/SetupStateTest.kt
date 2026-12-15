@@ -20,10 +20,16 @@ class SetupStateTest {
     }
 
     @Test
-    fun `store setup is done without the scanner grant`() {
-        val state = SetupState(hasScanner = false, grants = allGrants.copy(scanner = false), pillEnabled = true, pillRunning = true)
-        assertTrue(state.setupDone)
-        assertFalse(state.showOnboarding)
+    fun `store starts ready with no grants and ignores saved pill settings on upgrade`() {
+        val fresh = SetupState(hasScanner = false, walkthroughSeen = false)
+        assertTrue(fresh.setupDone)
+        assertFalse(fresh.showOnboarding)
+        assertTrue(fresh.shouldAutoShowWalkthrough)
+        assertFalse(fresh.copy(walkthroughSeen = true).shouldAutoShowWalkthrough)
+        val upgrade = fresh.copy(grants = allGrants, pillEnabled = true)
+        assertFalse(upgrade.shouldRestorePill)
+        assertFalse(upgrade.copy(pillRunning = true).shouldRefreshNotification(Grants()))
+        assertEquals(0, upgrade.missingPermissionCount)
     }
 
     @Test
@@ -36,7 +42,7 @@ class SetupStateTest {
 
     @Test
     fun `setup is not done until the pill actually runs`() {
-        val state = SetupState(hasScanner = false, grants = allGrants, pillEnabled = true, pillRunning = false)
+        val state = SetupState(hasScanner = true, grants = allGrants, pillEnabled = true, pillRunning = false)
         assertFalse(state.setupDone)
         assertFalse(state.pillOn)
     }
@@ -48,11 +54,11 @@ class SetupStateTest {
 
     @Test
     fun `the pill restores only when wanted, granted and not already running`() {
-        assertTrue(SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = true).shouldRestorePill)
-        assertFalse(SetupState(hasScanner = false, grants = Grants(overlay = false), pillEnabled = true).shouldRestorePill)
-        assertFalse(SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = false).shouldRestorePill)
+        assertTrue(SetupState(hasScanner = true, grants = Grants(overlay = true), pillEnabled = true).shouldRestorePill)
+        assertFalse(SetupState(hasScanner = true, grants = Grants(overlay = false), pillEnabled = true).shouldRestorePill)
+        assertFalse(SetupState(hasScanner = true, grants = Grants(overlay = true), pillEnabled = false).shouldRestorePill)
         assertFalse(
-            SetupState(hasScanner = false, grants = Grants(overlay = true), pillEnabled = true, pillRunning = true).shouldRestorePill,
+            SetupState(hasScanner = true, grants = Grants(overlay = true), pillEnabled = true, pillRunning = true).shouldRestorePill,
         )
     }
 
@@ -105,17 +111,11 @@ class SetupStateTest {
             walkthroughSteps(hasScanner = true),
         )
         assertEquals(
-            listOf(
-                WalkthroughStep.WELCOME,
-                WalkthroughStep.OVERLAY,
-                WalkthroughStep.NOTIFICATIONS,
-                WalkthroughStep.WALLET,
-                WalkthroughStep.READY,
-            ),
+            listOf(WalkthroughStep.WELCOME),
             walkthroughSteps(hasScanner = false),
         )
         assertEquals(3, SetupState(hasScanner = true).missingPermissionCount)
-        assertEquals(2, SetupState(hasScanner = false).missingPermissionCount)
+        assertEquals(0, SetupState(hasScanner = false).missingPermissionCount)
         assertEquals(0, SetupState(hasScanner = true, grants = allGrants).missingPermissionCount)
     }
 
@@ -128,7 +128,11 @@ class SetupStateTest {
         )
         assertEquals(
             WalkthroughStep.NOTIFICATIONS,
-            firstIncompleteWalkthroughStep(SetupState(hasScanner = false, grants = Grants(overlay = true)), walletConnected = false),
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = true, grants = Grants(overlay = true, scanner = true)), walletConnected = false),
+        )
+        assertEquals(
+            WalkthroughStep.WELCOME,
+            firstIncompleteWalkthroughStep(SetupState(hasScanner = false), walletConnected = false),
         )
         assertEquals(
             WalkthroughStep.WALLET,

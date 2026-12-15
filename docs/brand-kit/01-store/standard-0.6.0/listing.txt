@@ -1,0 +1,19 @@
+App name
+Scouter
+
+Short description
+Check Solana tokens from screenshots and text
+
+Long description
+Two tokens can share a ticker. Check the mint before you swap.
+
+Share a screenshot to Scouter and review the tickers and Solana addresses it finds on your phone. You can also highlight a ticker in a supported app and choose Select to Scout, or copy it and tap Quick Scout in Android Quick Settings.
+
+Compare matching tokens side by side. Check liquidity, holders, trading activity and mint controls. Follow the price on interactive charts powered by CoinGecko. Save tokens in Spotted and turn on price alerts for the ones you watch.
+
+Practice in the Sandbox without moving funds. For a live swap, review the Jupiter quote and confirm the transaction in your wallet. On Solana Seeker, sign with Seed Vault.
+
+The screenshot stays on your phone. Only the tokens you confirm in the image review are sent for lookup. Always check the full address against the original. A match does not guarantee a token is safe.
+
+What’s new
+Three ways to check a token on Android. Share an image with Screenshot to Scout, tap Quick Scout for copied text, or use Select to Scout in a supported text menu. The dApp Store edition no longer requires permission to display over other apps.

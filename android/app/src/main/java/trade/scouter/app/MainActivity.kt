@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
 
     private val setupActions by lazy {
         SetupActions(
-            onAllowOverlay = { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
+            onAllowOverlay = { BuildConfig.HAS_SCANNER && open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())) },
             onAllowNotifications = ::requestNotifications,
             onOpenAccessibility = { if (BuildConfig.HAS_SCANNER) open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else false },
             onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) },

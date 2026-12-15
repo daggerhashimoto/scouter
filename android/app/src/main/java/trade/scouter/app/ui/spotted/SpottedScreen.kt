@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.abs
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.R
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
@@ -206,7 +207,8 @@ private fun EmptyState(onOpenSandbox: (() -> Unit)?) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Search on Home or tap the floating pill to start tracking a token.",
+            if (BuildConfig.HAS_SCANNER) "Search on Home or tap the floating pill to start tracking a token."
+            else "Search on Home or share a screenshot to Scouter to start tracking a token.",
             Modifier.fillMaxWidth(),
             style = AppType.Lede,
             color = TextSecondary,

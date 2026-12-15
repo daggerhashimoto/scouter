@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts raw Seeker captures into the setup walkthrough's guide frames (res/drawable-nodpi/guide_*.webp).
+"""Cuts raw Seeker captures into Full Scanner’s walkthrough guide frames (res/drawable-nodpi/guide_*.webp).
 
 Usage, from the repo root:  python3 scripts/guide_frames.py [raw_dir] [preview_dir]
 Needs Pillow. Raw captures are full screenshots of a personal phone (status bar, wallet, other apps),
@@ -18,13 +18,11 @@ from PIL import Image, ImageDraw
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else 'cook/raw'
 PREVIEW = sys.argv[2] if len(sys.argv) > 2 else 'cook/frames'
-OUT_MAIN = 'android/app/src/main/res/drawable-nodpi'
 OUT_SCANNER = 'android/app/src/scanner/res/drawable-nodpi'
-OUT_STORE = 'android/app/src/store/res/drawable-nodpi'
 STATUS = 110  # status bar height in px: cropped from every frame
 SHIP_W = 1080
 
-for _d in (PREVIEW, OUT_MAIN, OUT_SCANNER, OUT_STORE):
+for _d in (PREVIEW, OUT_SCANNER):
     os.makedirs(_d, exist_ok=True)
 
 
@@ -32,7 +30,7 @@ def load(name):
     return Image.open(f'{RAW}/{name}.png').convert('RGB')
 
 
-def save(img, name, out_dir=OUT_MAIN):
+def save(img, name, out_dir=OUT_SCANNER):
     img.save(f'{PREVIEW}/{name}.png')
     h = round(img.height * SHIP_W / img.width)
     img.resize((SHIP_W, h), Image.LANCZOS).save(f'{out_dir}/{name}.webp', 'WEBP', quality=88, method=6)
@@ -144,15 +142,3 @@ save(wl_post, 'guide_wl_post', OUT_SCANNER)                         # the pill a
 save(crop('wl-06-x-pill', STATUS, 1240), 'guide_wl_pill', OUT_SCANNER)  # the pill settled at the edge, with its count
 save(crop('wl-07-x-pick', STATUS, 1240), 'guide_wl_pick', OUT_SCANNER)  # the tokens on screen
 save(crop('wl-08-x-card', STATUS, 1240), 'guide_wl_card', OUT_SCANNER)  # one token's card
-
-# Welcome (store / Standard flavor): real clipboard flow on the same post. After tapping Copy, the pill
-# pops out with "$TSLAX +2" (pixel-aligned real pill composited onto the identical post capture), then
-# retracts to the edge pill before opening "3 tokens in your clipboard".
-wl_cb_pill = crop('wl-cb-01-post', STATUS, 1240)
-wl_cb_popup = wl_cb_pill.copy()
-wl_cb_popup.paste(wl_post.crop((718, 396, 1200, 572)), (718, 396))
-save(crop('wl-cb-02-selected', STATUS, 1240), 'guide_wl_cb_select', OUT_STORE)  # post selected + Copy toolbar
-save(wl_cb_popup, 'guide_wl_cb_popup', OUT_STORE)                               # pill popping up with "$TSLAX +2"
-save(wl_cb_pill, 'guide_wl_cb_pill', OUT_STORE)                                 # quiet pill at the edge
-save(crop('wl-cb-03-pick', STATUS, 1240), 'guide_wl_cb_pick', OUT_STORE)        # "3 tokens in your clipboard" picker
-save(crop('wl-cb-04-card', STATUS, 1240), 'guide_wl_cb_card', OUT_STORE)        # one token's card matching picker price

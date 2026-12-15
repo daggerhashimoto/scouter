@@ -89,34 +89,6 @@ import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.wallet.LocalWalletKind
 import trade.scouter.app.wallet.WalletKind
 
-/** Ordered beats of the full-screen visual setup walkthrough. */
-enum class WalkthroughStep {
-    WELCOME,
-    OVERLAY,
-    SCANNER,
-    NOTIFICATIONS,
-    WALLET,
-    READY,
-}
-
-/** Steps shown for the active build flavor (Standard omits Accessibility scanning). */
-fun walkthroughSteps(hasScanner: Boolean): List<WalkthroughStep> = buildList {
-    add(WalkthroughStep.WELCOME)
-    add(WalkthroughStep.OVERLAY)
-    if (hasScanner) add(WalkthroughStep.SCANNER)
-    add(WalkthroughStep.NOTIFICATIONS)
-    add(WalkthroughStep.WALLET)
-    add(WalkthroughStep.READY)
-}
-
-/** First missing setup step for jumping straight to what still needs attention; Welcome when complete. */
-fun firstIncompleteWalkthroughStep(setup: SetupState, walletConnected: Boolean): WalkthroughStep = when {
-    !setup.grants.overlay -> WalkthroughStep.OVERLAY
-    setup.hasScanner && !setup.grants.scanner -> WalkthroughStep.SCANNER
-    !setup.grants.notifications -> WalkthroughStep.NOTIFICATIONS
-    !walletConnected -> WalkthroughStep.WALLET
-    else -> WalkthroughStep.WELCOME
-}
 
 /**
  * Full-screen visual setup walkthrough shown on first install (skippable anytime) and replayable
