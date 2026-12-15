@@ -162,7 +162,10 @@ class MainActivity : ComponentActivity() {
                                         onConnect = { viewModel.connect(this@MainActivity) },
                                         onSignIn = { viewModel.signIn(this@MainActivity) },
                                         onDisconnect = { viewModel.disconnect() },
-                                        onSearch = { openSheet(searchQuery(it), SheetRequest.SOURCE_SEARCH) },
+                                        onSearch = { input ->
+                                            if (BuildConfig.HAS_SCANNER) openSheet(searchQuery(input), SheetRequest.SOURCE_SEARCH)
+                                            else startActivity(SheetActivity.textIntent(this@MainActivity, input, SheetRequest.SOURCE_SEARCH))
+                                        },
                                         onOpenSandbox = { tab = Tab.Sandbox },
                                         modifier = modifier,
                                     )

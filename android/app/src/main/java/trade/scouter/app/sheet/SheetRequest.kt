@@ -21,6 +21,7 @@ data class SheetRequest(
     val source: String,
     val readClipboard: Boolean = false,
     val tokens: List<Detected> = listOfNotNull(token),
+    val issue: InputIssue? = null,
 ) {
     /** Bound to the original launch, including after process death. A new search may only
      * narrow privileges. A Sandbox history row must never count as a new sighting. */
@@ -32,6 +33,7 @@ data class SheetRequest(
     val listing: Boolean get() = token == null && tokens.size > 1
 
     companion object {
+        internal const val EXTRA_ISSUE = "inputIssue"
         const val EXTRA_QUERY = "query"
         const val EXTRA_QUERIES = "queries"
         const val EXTRA_SOURCE = "source"
@@ -65,7 +67,8 @@ data class SheetRequest(
                     listOfNotNull(firstToken(intent.getStringExtra(EXTRA_QUERY)))
                 }
                 val readClipboard = source == SOURCE_CLIPBOARD && tokens.isEmpty() && consumeClipboardArm()
-                of(tokens, source, readClipboard)
+                val issue = intent.getStringExtra(EXTRA_ISSUE)?.let { name -> InputIssue.entries.find { it.name == name } }
+                of(tokens, source, readClipboard).copy(issue = issue)
             }
 
         /** One token opens straight away; several open the list. */

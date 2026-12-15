@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.lab.LabLog
-import trade.scouter.app.scanner.query
 
 /**
  * Thin exported `ACTION_SEND` entry point. Keeping [SheetActivity] non-exported ensures external
@@ -30,7 +29,7 @@ class ShareActivity : Activity() {
                 .setAction(Intent.ACTION_SEND)
                 .putExtra(Intent.EXTRA_TEXT, text?.take(MAX_SCOUT_TEXT))
         } else {
-            SheetActivity.tokensIntent(this, selectedTokens(text).map { it.query }, SheetRequest.SOURCE_SHARE)
+            SheetActivity.textIntent(this, text, SheetRequest.SOURCE_SHARE)
         }
         startActivity(forward.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
         finish()

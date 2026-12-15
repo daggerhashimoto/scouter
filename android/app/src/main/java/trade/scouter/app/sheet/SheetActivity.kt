@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
+import trade.scouter.app.scanner.query
 import trade.scouter.app.swap.SwapReceipt
 import trade.scouter.app.ui.theme.ScouterTheme
 
@@ -247,6 +248,14 @@ open class SheetActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Forward only recognized tokens or a recovery hint. Never keep a whole post or clipboard. */
+        internal fun textIntent(context: Context, text: CharSequence?, source: String): Intent {
+            val tokens = selectedTokens(text)
+            return tokensIntent(context, tokens.map { it.query }, source).apply {
+                if (tokens.isEmpty()) putExtra(SheetRequest.EXTRA_ISSUE, inputIssue(text).name)
+            }
+        }
+
         /** One token. [hud] opens the compact card (Sandbox); false opens the trade sheet (search, Spotted). */
         fun intent(
             context: Context,

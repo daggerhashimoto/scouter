@@ -294,7 +294,9 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         if (!_request.value.readClipboard) return
         val tokens = if (BuildConfig.HAS_SCANNER) clipboardTokens(text) else selectedTokens(text)
         LabLog.log("Clipboard scout: ${if (tokens.isEmpty()) "nothing found" else "${tokens.size} token(s)"}")
-        val next = SheetRequest.of(tokens, _request.value.source)
+        val next = SheetRequest.of(tokens, _request.value.source).copy(
+            issue = if (!BuildConfig.HAS_SCANNER && tokens.isEmpty()) inputIssue(text) else null,
+        )
         _request.value = next
         next.token?.let(::open)
         if (next.listing) loadList(next.tokens)
@@ -454,13 +456,27 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     /** The sheet's own search box (clipboard mode with nothing found). */
     fun search(input: String) {
         if (_swap.value.busy) return
-        val token = TokenExtractor.extract(searchQuery(input)).firstOrNull() ?: return
+        val matches = if (BuildConfig.HAS_SCANNER) {
+            TokenExtractor.extract(searchQuery(input)).take(1)
+        } else selectedTokens(input)
+        if (matches.isEmpty()) return
         listJob?.cancel()
         comparisonJob?.cancel()
         _list.value = TokenListState()
         previousList = null
-        _request.value = _request.value.searching(token)
-        open(token)
+        val next = _request.value.searching(matches.first())
+        if (matches.size == 1) {
+            _request.value = next
+            open(matches.first())
+        } else {
+            intelJob?.cancel()
+            quoteJob?.cancel()
+            _swap.update(::freshSwap)
+            _intel.value = IntelState()
+            _request.value = SheetRequest.of(matches, next.source)
+            _expanded.value = false
+            loadList(matches)
+        }
     }
 
     /** Resolves [token] from scratch, e.g. "See the verified token" from a copycat. */

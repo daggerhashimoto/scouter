@@ -6,6 +6,7 @@ import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.ScreenTokens
 import trade.scouter.app.sheet.MAX_SCOUT_TEXT
 import trade.scouter.app.sheet.selectedTokens
+import trade.scouter.app.sheet.searchQuery
 
 class ScoutInputTest {
     private val address = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
@@ -20,6 +21,19 @@ class ScoutInputTest {
         for (value in listOf(null, "", "secret words", "123456", "\$500", "https://x.com/a/status/1", "someone@example.com")) {
             assertTrue(selectedTokens(value).isEmpty())
         }
+    }
+
+    @Test fun searchDoesNotInventTokensFromUrlsOrProse() {
+        for (value in listOf("https://x.com/example/status/123", "just an example", "x.com/wif", "send \$5", "https://example.org/\$BONK", "https://example.org/$address")) {
+            assertEquals(value, "", searchQuery(value))
+            assertTrue(selectedTokens(value).isEmpty())
+        }
+        assertEquals("\$WIF", searchQuery("Watch \$WIF"))
+        assertEquals("\$WIF \$BONK", searchQuery("Watch \$WIF and \$BONK \$wif https://x.com/\$BAD"))
+        assertEquals("\$SKR", searchQuery("SKR"))
+        assertEquals(address, searchQuery("mint: $address"))
+        assertEquals("", searchQuery("…$address"))
+        assertEquals("", searchQuery("a".repeat(MAX_SCOUT_TEXT) + " \$BONK"))
     }
 
     @Test fun screenshotNeverGuessesAnAddressOrTreatsOrdinaryWordsAsTickers() {

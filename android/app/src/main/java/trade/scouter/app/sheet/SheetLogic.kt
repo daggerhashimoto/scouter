@@ -1,5 +1,7 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
+import trade.scouter.app.scanner.query
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.SpottedEntry
@@ -141,19 +143,40 @@ fun narrowedRequest(request: SheetRequest, kept: List<Detected>): SheetRequest =
     else -> request.copy(tokens = kept)
 }
 
-/** Search box input as a sheet query: a bare word is treated as a ticker. */
+/** Legacy scanner search keeps its original grammar. Standard returns only explicit matches. */
 fun searchQuery(input: String): String {
+    if (!BuildConfig.HAS_SCANNER) return selectedTokens(input).joinToString(" ") { it.query }
     val trimmed = input.trim()
     return if (trimmed.startsWith("$") || TokenExtractor.isAddress(trimmed)) trimmed else "$$trimmed"
 }
 
 private val bareTicker = Regex("[A-Za-z][A-Za-z0-9]{1,11}")
 
-/** Accept a bare symbol only for a deliberate selection or a Quick Scout tap. */
+// A shared link is a reference to the post, not the post body. Never look up its path or query.
+private val webLink = Regex("""(?i)(?<![a-z0-9.-])(?:[a-z][a-z0-9+.-]*://|www\.|(?:[a-z0-9-]+\.)+[a-z]{2,}/)\S+""")
+private val addressFragment = Regex("""[a-zA-Z0-9]{20,}|[a-zA-Z0-9]{4,}(?:…|\.\.)[a-zA-Z0-9]{3,}""")
+
+/** Only this classification crosses the activity boundary for a failed share. */
+enum class InputIssue(val title: String, val detail: String) {
+    LINK("Only the link came through", "Choose a screenshot of the post or enter its ticker here."),
+    ADDRESS("Check the full address", "Copy the complete Solana mint. Shortened or broken addresses can’t be checked."),
+    TOO_LONG("Too much text", "Select just the token or a shorter part of the post."),
+    TEXT("No ticker or mint found", "Enter one ticker, a full Solana address, or text with a cashtag like \$WIF."),
+}
+
+internal fun inputIssue(text: CharSequence?): InputIssue = when {
+    text == null -> InputIssue.TEXT
+    text.length > MAX_SCOUT_TEXT -> InputIssue.TOO_LONG
+    webLink.containsMatchIn(text) -> InputIssue.LINK
+    addressFragment.containsMatchIn(text) -> InputIssue.ADDRESS
+    else -> InputIssue.TEXT
+}
+
+/** Accept a bare symbol only as the entire input of a deliberate action. */
 internal fun selectedTokens(raw: CharSequence?): List<Detected> {
     if (raw == null || raw.length > MAX_SCOUT_TEXT) return emptyList()
     val text = raw.toString().trim()
-    val query = if (bareTicker.matches(text)) "$" + text else text
+    val query = if (bareTicker.matches(text)) "$" + text else webLink.replace(text, " ")
     return TokenExtractor.extract(query).take(ScreenTokens.MAX_TOKENS)
 }
 
