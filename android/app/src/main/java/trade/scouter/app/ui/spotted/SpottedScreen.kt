@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.abs
 import trade.scouter.app.BuildConfig
+import trade.scouter.app.alerts.LocalWatches
+import trade.scouter.app.alerts.PriceAlert
+import trade.scouter.app.alerts.WatchControls
+import trade.scouter.app.ui.components.DisclosureGlyph
+import trade.scouter.app.ui.components.GlassPanel
 import trade.scouter.app.R
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
@@ -119,6 +126,8 @@ internal fun SpottedBody(
         val ordered = if (byMove) byLargestMove(entries, prices.usd) else entries
         ordered.partition { it.isSandbox }
     }
+    val controls = LocalWatches.current
+    var showWatches by rememberSaveable { mutableStateOf(false) }
     val initialLoading = prices.fetchedAtMillis == 0L && prices.refreshing && prices.usd.isEmpty()
     PullToRefreshBox(isRefreshing = prices.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -126,19 +135,40 @@ internal fun SpottedBody(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "header") { Header(prices, watchedMints.size) }
+            item(key = "header") { Header(prices, if (controls == null) watchedMints.size else 0) }
+            if (controls != null && controls.alerts.isNotEmpty()) {
+                val expanded = real.isEmpty() || showWatches
+                item(key = "watches") {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(enabled = real.isNotEmpty(), role = Role.Button) { showWatches = !showWatches },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Watches · ${controls.alerts.size}", Modifier.weight(1f), style = AppType.CardTitle, color = TextPrimary)
+                        if (!controls.enabled) QuietAction("Enable alerts", controls.enable, color = Amber)
+                        if (real.isNotEmpty()) DisclosureGlyph(IrisMint, up = expanded)
+                    }
+                }
+                if (expanded) items(controls.alerts, key = { "watch-" + it.mint }) { watch ->
+                    WatchRow(watch, controls)
+                }
+            }
             if (real.size > 1 || sandbox.size > 1) {
                 item(key = "sort") {
                     ScreenTabs(listOf(false, true), byMove, { if (it) "Biggest moves" else "Recent" }) { byMove = it }
                 }
             }
             if (entries.isEmpty()) {
-                item(key = "empty") { EmptyState(onOpenSandbox) }
+                item(key = "empty") {
+                    if (controls != null && controls.alerts.isNotEmpty()) {
+                        Text("History is empty. Saved watches are still available above.", style = AppType.Body, color = TextSecondary)
+                    } else EmptyState(onOpenSandbox)
+                }
             }
             items(real, key = { it.mint }) { entry ->
                 SpottedRow(
                     entry = entry,
-                    nowPrice = prices.usd[entry.mint],
+                    nowPrice = prices.usd[entry.mint]?.takeUnless { controls != null && (prices.stale || prices.failed) },
                     nowMillis = nowMillis,
                     onOpen = onOpen,
                     loadingPrices = initialLoading,
@@ -165,6 +195,22 @@ internal fun SpottedBody(
 /** Missing quotes sort last. Kotlin's stable sort preserves recency for ties. */
 internal fun byLargestMove(entries: List<SpottedEntry>, usd: Map<String, Double?>): List<SpottedEntry> =
     entries.sortedByDescending { percentSince(it.firstPriceUsd, usd[it.mint])?.let { change -> abs(change) } }
+
+@Composable
+private fun WatchRow(watch: PriceAlert, controls: WatchControls) {
+    GlassPanel(padding = PaddingValues(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(watch.symbol ?: "Token", style = AppType.CardTitle, color = TextPrimary)
+                Text(watch.mint.shortAddress(), style = HudType.Label, color = TextSecondary)
+            }
+            QuietAction("Manage", { controls.manage(watch) }, Modifier.heightIn(min = 48.dp), color = IrisMint)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(controls.label(watch.mint), style = HudType.ValueStrong, color = if (controls.enabled) IrisMint else Amber)
+        Text("Reference  ${hudPriceText(watch.anchorPriceUsd).text}", style = HudType.Label, color = TextSecondary)
+    }
+}
 
 @Composable
 private fun Header(prices: SpottedPrices, watchedCount: Int = 0) {
@@ -314,19 +360,43 @@ private fun SpottedRow(
                 Prices(Modifier.weight(1f))
             }
         }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SourceChip(if (BuildConfig.HAS_SCANNER) sourceLabel(entry.source) else entry.method?.label ?: sourceLabel(entry.source))
-            Spacer(Modifier.width(8.dp))
-            Text(spottedLine(entry, nowMillis), Modifier.weight(1f), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (onToggleAlert != null && (nowPrice != null || entry.firstPriceUsd != null)) {
-                QuietAction(
-                    if (watching) "Alert on (±10%)" else "Alert ±10%",
-                    onToggleAlert,
-                    color = if (watching) IrisMint else TextSecondary,
-                )
+        val controls = LocalWatches.current
+        if (controls != null) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                SourceChip(entry.method?.label ?: sourceLabel(entry.source))
+                Text(spottedLine(entry, nowMillis), style = HudType.Label, color = TextSecondary)
             }
-            if (onRemove != null) {
-                QuietAction("Remove", onRemove, color = TextMuted)
+            if (!quiet) FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                val price = nowPrice?.takeIf { it.isFinite() && it > 0.0 }
+                if (watching || price != null) {
+                    QuietAction(controls.label(entry.mint), {
+                        controls.open(entry.mint, entry.symbol, price)
+                    }, Modifier.heightIn(min = 48.dp), color = if (watching && !controls.enabled) Amber else IrisMint)
+                }
+                if (onRemove != null) QuietAction("Remove check", onRemove, Modifier.heightIn(min = 48.dp), color = TextMuted)
+            }
+        } else {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SourceChip(sourceLabel(entry.source))
+                Spacer(Modifier.width(8.dp))
+                Text(spottedLine(entry, nowMillis), Modifier.weight(1f), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (onToggleAlert != null && (nowPrice != null || entry.firstPriceUsd != null)) {
+                    QuietAction(
+                        if (watching) "Alert on (±10%)" else "Alert ±10%",
+                        onToggleAlert,
+                        color = if (watching) IrisMint else TextSecondary,
+                    )
+                }
+                if (onRemove != null) {
+                    QuietAction("Remove", onRemove, color = TextMuted)
+                }
             }
         }
         val (label, tint) = verdictTag(entry)

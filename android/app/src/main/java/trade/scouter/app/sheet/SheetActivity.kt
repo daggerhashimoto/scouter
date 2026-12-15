@@ -35,7 +35,7 @@ import trade.scouter.app.lab.LabLog
 import trade.scouter.app.scouterApp
 import trade.scouter.app.scanner.query
 import trade.scouter.app.swap.SwapReceipt
-import trade.scouter.app.ui.theme.ScouterTheme
+import trade.scouter.app.alerts.ScouterSession
 
 /**
  * Translucent half-sheet over whatever app is in front (Telegram, X, or Scouter itself).
@@ -108,7 +108,7 @@ open class SheetActivity : ComponentActivity() {
             onSolscan = ::openSolscan,
         )
         setContent {
-            ScouterTheme {
+            ScouterSession {
                 val request by vm.request.collectAsStateWithLifecycle()
                 val intel by vm.intel.collectAsStateWithLifecycle()
                 val swap by vm.swap.collectAsStateWithLifecycle()

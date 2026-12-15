@@ -62,7 +62,7 @@ import trade.scouter.app.ui.home.firstIncompleteWalkthroughStep
 import trade.scouter.app.ui.sandbox.SandboxScreen
 import trade.scouter.app.ui.settings.SettingsScreen
 import trade.scouter.app.ui.spotted.SpottedScreen
-import trade.scouter.app.ui.theme.ScouterTheme
+import trade.scouter.app.alerts.ScouterSession
 
 internal enum class Tab(val label: String, val glyph: NavGlyph) {
     Home("Home", NavGlyph.Home),
@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
         val app = scouterApp
 
         setContent {
-            ScouterTheme {
+            ScouterSession {
                 val viewModel: MainViewModel = viewModel()
                 val wallet by viewModel.uiState.collectAsStateWithLifecycle()
                 val setupState by setup.state.collectAsStateWithLifecycle()

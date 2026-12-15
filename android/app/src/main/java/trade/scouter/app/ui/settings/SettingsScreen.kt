@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import trade.scouter.app.BuildConfig
+import trade.scouter.app.alerts.LocalWatches
+import trade.scouter.app.alerts.WatchSettings
 import trade.scouter.app.ui.components.ChevronGlyph
 import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.ControlGlyph
@@ -128,7 +130,8 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(14.dp))
-        GlassPanel {
+        val watches = LocalWatches.current
+        if (watches != null) WatchSettings(watches) else GlassPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!compactLayout()) {
                     ControlIcon(ControlGlyph.Notification)
@@ -179,7 +182,7 @@ fun SettingsScreen(
                 style = HudType.Label,
                 color = TextMuted,
             )
-            if (onClearSpotted != null || onCheckAlertsNow != null) {
+            if (watches == null && (onClearSpotted != null || onCheckAlertsNow != null)) {
                 GlassDivider()
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onCheckAlertsNow != null) {

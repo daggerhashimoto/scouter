@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import trade.scouter.app.ScouterApp
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.data.PricesResponse
 import trade.scouter.app.data.SpottedEntry
@@ -76,6 +77,8 @@ class SpottedViewModel(application: Application) : AndroidViewModel(application)
     fun remove(mint: String) {
         viewModelScope.launch {
             store.remove(mint)
+            // Standard manages saved watches separately from individual history records.
+            if (!BuildConfig.HAS_SCANNER) return@launch
             app.alerts.remove(mint)
             PriceAlertJobService.syncSchedule(app, app.alerts.alerts.value.size)
         }

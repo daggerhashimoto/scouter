@@ -135,6 +135,7 @@ import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
 import trade.scouter.app.BuildConfig
+import trade.scouter.app.alerts.LocalWatches
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.ui.theme.VioletText
@@ -929,7 +930,9 @@ private fun Details(
         hud.topPool?.let { pool ->
             Text(listOfNotNull(pool.name, pool.dex).joinToString(" · "), Modifier.padding(top = 8.dp), style = HudType.Caption, color = TextMuted)
         }
-        val canAlert = !request.practice && hud.priceUsd?.isFinite() == true && hud.priceUsd > 0.0
+        val watches = LocalWatches.current
+        val canAlert = !request.practice && (watches?.saved(hud.mint) != null ||
+            ((BuildConfig.HAS_SCANNER || !hud.stale) && hud.priceUsd?.isFinite() == true && hud.priceUsd > 0.0))
         val cgUrl = hud.coingeckoCoinId?.takeIf { it.isNotBlank() }?.let { "https://www.coingecko.com/en/coins/$it" }
         val gtUrl = hud.topPool?.address?.takeIf { it.isNotBlank() }?.let { "https://www.geckoterminal.com/solana/pools/$it" }
         if (canAlert || cgUrl != null || gtUrl != null) {
@@ -941,10 +944,11 @@ private fun Details(
             ) {
                 if (canAlert) {
                     QuietAction(
-                        if (watchingAlert) "Watching ±10%" else "Watch ±10%",
+                        watches?.label(hud.mint) ?: if (watchingAlert) "Watching ±10%" else "Watch ±10%",
                         {
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            actions.onToggleAlert()
+                            if (watches != null) watches.open(hud.mint, displaySymbol(hud.symbol), hud.priceUsd)
+                            else actions.onToggleAlert()
                         },
                         color = if (watchingAlert) IrisMint else Mint,
                     )
