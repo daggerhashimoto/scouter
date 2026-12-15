@@ -67,6 +67,7 @@ import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
 import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.GlassChip
+import trade.scouter.app.scout.rememberScreenshotPicker
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.MetricStrip
 import trade.scouter.app.ui.components.PrimaryCta
@@ -168,7 +169,7 @@ fun HudStates(request: SheetRequest, intel: IntelState, list: TokenListState, ac
                     if (list.nested) BackButton(actions.onBack)
                     CompareTokens(list.comparison, request, list, actions)
                 } else TokenList(request, list, actions)
-                HudPhase.NOTHING -> NothingToScout(request.source, actions.onSearch)
+                HudPhase.NOTHING -> NothingToScout(request, actions.onSearch)
                 HudPhase.LOADING -> HudSkeleton(queryLabel(request.token), showBack = request.tokens.size > 1, onBack = actions.onBack)
                 HudPhase.PICKING -> intel.resolve?.let { CandidatePicker(it, request.tokens.size > 1, actions) }
                 HudPhase.ERROR -> HudError(queryLabel(request.token), intel.error.orEmpty(), request.tokens.size > 1, actions)
@@ -445,8 +446,23 @@ private fun HudError(title: String, message: String, showBack: Boolean, actions:
 
 /** Empty clipboard, search or share with nothing in it: explain why, and offer a search. */
 @Composable
-private fun NothingToScout(source: String, onSearch: (String) -> Unit) {
+private fun NothingToScout(request: SheetRequest, onSearch: (String) -> Unit) {
+    val source = request.source
     val isClipboard = source == SheetRequest.SOURCE_CLIPBOARD
+    if (!BuildConfig.HAS_SCANNER) {
+        val issue = request.issue ?: InputIssue.TEXT
+        Text(issue.title, style = HudType.Symbol, color = TextPrimary)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (isClipboard && issue == InputIssue.TEXT) "Copy a ticker or full mint and try again. Sensitive clips are skipped."
+            else issue.detail,
+            style = HudType.Body, color = TextSecondary,
+        )
+        Spacer(Modifier.height(14.dp))
+        SearchField(onSearch)
+        QuietAction("Choose screenshot", rememberScreenshotPicker(), color = Mint)
+        return
+    }
     val isSearch = source == SheetRequest.SOURCE_SEARCH
     Text(
         when {
@@ -475,15 +491,18 @@ private fun NothingToScout(source: String, onSearch: (String) -> Unit) {
 }
 
 @Composable
-fun SearchField(onSearch: (String) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
+fun SearchField(onSearch: (String) -> Unit, initial: String = "") {
+    var input by if (BuildConfig.HAS_SCANNER) rememberSaveable { mutableStateOf("") } else remember(initial) { mutableStateOf(initial) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var invalid by remember { mutableStateOf(false) }
     val submit = {
         val trimmed = input.trim()
         if (trimmed.isNotEmpty()) {
-            val valid = trade.scouter.app.scanner.TokenExtractor.extract(searchQuery(trimmed)).isNotEmpty()
+            val valid = if (BuildConfig.HAS_SCANNER) trade.scouter.app.scanner.TokenExtractor.extract(searchQuery(trimmed)).isNotEmpty()
+            else selectedTokens(input).isNotEmpty()
             if (valid) {
                 invalid = false
+                if (!BuildConfig.HAS_SCANNER) focus.clearFocus()
                 onSearch(trimmed)
             } else {
                 invalid = true
@@ -500,7 +519,7 @@ fun SearchField(onSearch: (String) -> Unit) {
                 BasicTextField(
                     value = input,
                     onValueChange = {
-                        input = it.take(64)
+                        input = if (BuildConfig.HAS_SCANNER) it.take(64) else it
                         invalid = false
                     },
                     singleLine = true,
@@ -515,7 +534,7 @@ fun SearchField(onSearch: (String) -> Unit) {
         }
         if (invalid) {
             Text(
-                "Enter a 2–12 character ticker or a valid Solana mint address.",
+                if (BuildConfig.HAS_SCANNER) "Enter a 2–12 character ticker or a valid Solana mint address." else inputIssue(input).detail,
                 Modifier.padding(top = 6.dp, start = 4.dp),
                 style = HudType.Caption,
                 color = Amber,
@@ -641,6 +660,10 @@ private val RoundedRow = RoundedCornerShape(10.dp)
 /** An ambiguous ticker: the real candidates first, copycats behind a toggle. */
 @Composable
 fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, actions: HudActions) {
+    if (!BuildConfig.HAS_SCANNER) {
+        StandardCandidates(resolve, showBack, actions)
+        return
+    }
     var showClones by remember { mutableStateOf(false) }
     val (clones, others) = resolve.candidates.partition { it.scouterCheck == Verification.COPYCAT }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -676,6 +699,54 @@ fun ColumnScope.CandidatePicker(resolve: ResolveResponse, showBack: Boolean, act
         Spacer(Modifier.height(8.dp))
         Text("Liquidity by Jupiter", Modifier.align(Alignment.CenterHorizontally), style = HudType.Caption, color = TextMuted)
     }
+}
+
+@Composable
+private fun ColumnScope.StandardCandidates(resolve: ResolveResponse, showBack: Boolean, actions: HudActions) {
+    val symbol = resolve.query.value.removePrefix("$")
+    var showClones by remember(resolve.query) { mutableStateOf(false) }
+    val (clones, visible) = resolve.candidates.partition { it.scouterCheck == Verification.COPYCAT }
+    val (exact, similar) = visible.partition { normalizedSymbol(it.symbol) == normalizedSymbol(symbol) }
+    val missing = exact.isEmpty()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showBack) BackButton(actions.onBack)
+        Text(
+            when {
+                resolve.partial && missing -> "Verification unavailable"
+                resolve.candidates.isEmpty() -> "No matches for \$$symbol"
+                missing -> "No exact match for \$$symbol"
+                else -> "Which \$$symbol?"
+            },
+            style = HudType.Symbol, color = TextPrimary,
+        )
+    }
+    if (resolve.partial) {
+        Text("Only Scouter’s reference list is available.", style = HudType.Body, color = TextSecondary)
+        QuietAction("Retry verification", actions.onRetry, color = Mint)
+    }
+    if (missing) {
+        Spacer(Modifier.height(12.dp))
+        SearchField(actions.onSearch, symbol)
+        if (resolve.candidates.isEmpty()) QuietAction("Choose screenshot", rememberScreenshotPicker(), color = Mint)
+    } else {
+        Text("Check the mint before choosing.", style = HudType.Caption, color = TextSecondary)
+    }
+    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        exact.forEach { CandidateRow(it, actions.onPickCandidate) }
+        if (similar.isNotEmpty()) {
+            Text("Similar names", Modifier.padding(top = 12.dp), style = HudType.Label, color = Amber)
+            Text("These symbols differ from \$$symbol.", style = HudType.Caption, color = TextSecondary)
+            similar.forEach { CandidateRow(it, actions.onPickCandidate) }
+        }
+        if (clones.isNotEmpty()) {
+            QuietAction(
+                if (showClones) "Hide possible copycats" else "Show ${clones.size} possible copycats",
+                { showClones = !showClones }, color = Amber,
+            )
+            if (showClones) clones.forEach { CandidateRow(it, actions.onPickCandidate) }
+        }
+    }
+    if (resolve.candidates.isNotEmpty()) Text("Liquidity by Jupiter", style = HudType.Caption, color = TextMuted)
 }
 
 @Composable

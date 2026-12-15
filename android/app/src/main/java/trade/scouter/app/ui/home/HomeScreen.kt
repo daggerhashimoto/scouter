@@ -77,6 +77,9 @@ import trade.scouter.app.ui.components.glassInset
 import trade.scouter.app.ui.components.horizon
 import trade.scouter.app.ui.components.rememberReducedMotion
 import trade.scouter.app.ui.components.shortAddress
+import trade.scouter.app.sheet.InputIssue
+import trade.scouter.app.sheet.inputIssue
+import trade.scouter.app.sheet.selectedTokens
 import trade.scouter.app.sheet.formatBagAmount
 import trade.scouter.app.sheet.formatBagUsd
 import trade.scouter.app.ui.theme.AppType
@@ -345,7 +348,8 @@ private fun AddressMark(address: String, skrDomain: String? = null, hasSgt: Bool
 
 @Composable
 private fun SearchCard(onSearch: (String) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by if (BuildConfig.HAS_SCANNER) rememberSaveable { mutableStateOf("") } else remember { mutableStateOf("") }
+    var issue by remember { mutableStateOf<InputIssue?>(null) }
     val ready = input.isNotBlank()
     var focused by remember { mutableStateOf(false) }
     val duration = if (rememberReducedMotion()) 0 else 180
@@ -363,7 +367,11 @@ private fun SearchCard(onSearch: (String) -> Unit) {
     val submit = {
         if (ready) {
             focus.clearFocus()
-            onSearch(input.trim())
+            if (!BuildConfig.HAS_SCANNER && selectedTokens(input).isEmpty()) {
+                issue = inputIssue(input)
+            } else {
+                onSearch(input.trim())
+            }
         }
     }
     Column {
@@ -396,7 +404,7 @@ private fun SearchCard(onSearch: (String) -> Unit) {
                 }
                 BasicTextField(
                     value = input,
-                    onValueChange = { input = it },
+                    onValueChange = { input = it; issue = null },
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = "Token ticker or address" }
@@ -411,7 +419,7 @@ private fun SearchCard(onSearch: (String) -> Unit) {
             if (input.isNotEmpty()) {
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
-                        .clickable(role = Role.Button) { input = "" }
+                        .clickable(role = Role.Button) { input = ""; issue = null }
                         .semantics { contentDescription = "Clear search" },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -430,6 +438,11 @@ private fun SearchCard(onSearch: (String) -> Unit) {
             ) {
                 ArrowGlyph(if (ready) OnMint else TextSecondary, Modifier.size(width = 15.dp, height = 12.dp))
             }
+        }
+        issue?.let {
+            Spacer(Modifier.height(14.dp))
+            Text(it.title, style = AppType.BodyStrong, color = TextPrimary)
+            Text(it.detail, style = AppType.Body, color = TextSecondary)
         }
     }
 }
