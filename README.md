@@ -12,16 +12,14 @@
 
 ## Install
 
-**Standard 0.6.0 on this branch** adds [Screenshot to Scout, Quick Scout and Select to Scout](docs/INSTALL.md#standard-060). You choose an image, copy a token or highlight text. Full Scanner keeps the floating pill and automatic detection shown in the demo.
+Both editions support wallet signing, mainnet swaps, Sandbox, interactive charts and price alerts. They share one Android package. Installing one replaces the other.
 
-The published downloads below are `0.5.9`. Both support wallet signing, mainnet swaps, Sandbox, interactive charts, Quick Settings, and price alerts.
-
-| Download | How to try Scouter 0.5.9 |
+| Download | How to try Scouter 0.6.0 |
 | --- | --- |
-| [**Standard (dApp Store)**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-0.5.9.apk) | Open on your phone (no Accessibility service). Search, share text, tap the clipboard pill, or toggle from Quick Settings. |
-| [**Full scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.5.9/scouter-scanner-0.5.9.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for automatic token detection in X and Telegram, as shown in the demo. |
+| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) | [Install on your phone](docs/INSTALL.md#standard-install-on-your-phone) and try [Screenshot to Scout, Quick Scout or Select to Scout](docs/INSTALL.md#standard-060). No overlay or Accessibility service required. |
+| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-scanner-0.6.0.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update) for the floating pill and automatic token detection in X and Telegram, as shown in the demo. |
 
-[Install guide](docs/INSTALL.md) · [Release and checksums](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.9)
+[Install guide](docs/INSTALL.md) · [Release notes](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.0) · [SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/SHA256SUMS)
 
 ## Why this only works on Seeker
 
@@ -35,7 +33,7 @@ The published downloads below are `0.5.9`. Both support wallet signing, mainnet 
 The first two checks work on either APK. No SOL, API keys, or scanner permissions needed.
 
 1. **Compare a copycat & explore CoinGecko Analyst intelligence.**
-   - On **Home**, tap **Try the pill** (or open **Sandbox**) and tap the red `$SKR` pill to compare the verified mint against the copycat side by side, then tap **Preview verified SKR** → **Practice swap**.
+   - In Standard, tap **Sandbox → Compare SKR mints**. In Full Scanner, tap **Try the pill** on Home and tap the red `$SKR` pill. Compare the verified mint with the lookalike, then tap **Preview verified SKR** → **Practice swap**.
    - For **Token-2022 extensions** (`Permanent delegate: Issuer`), search `$TSLAx` on **Home** or tap **TSLAx** in Sandbox.
    - Drag across the interactive OHLCV chart to inspect candles, then open **Details** to view the **24h flow** bar, **GT Score**, and tap to expand **Largest holders** and **Top traders · Smart money**.
    - Pick an amount (`$10`), check **Scouter fair-price check** (`$10.00 → $… at CoinGecko spot`), and tap **Simulate swap** (or **Paper fill**).
