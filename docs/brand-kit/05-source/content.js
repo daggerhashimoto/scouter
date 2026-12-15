@@ -5,6 +5,17 @@ const topTenShare = '100%'
 const scouter = {
   topTenShare,
   name: 'Scouter',
+  standard: [
+    ['01-screenshot','Screenshot review','WIF and BONK selected from the four tickers in a screenshot'],
+    ['02-comparison','Compare mints','Two SKR results with different mint addresses, liquidity and holder counts'],
+    ['03-token','Token details','WIF price, mint address, top pool and share held by the ten largest holders'],
+    ['04-checks','Holder distribution','Mint and freeze authorities, top pool liquidity and the share held by the largest wallets'],
+    ['05-chart','Chart and quote','SKR candlestick chart and a Jupiter quote for a SOL to SKR swap'],
+    ['06-quick','Quick Scout','Home screen with the Quick Scout tile instructions expanded'],
+    ['07-spotted','Price history','Spotted shows the price change since the first check of SKR and WIF'],
+    ['08-practice','Practice swap','Sandbox receipt for a simulated SOL to SKR swap']
+  ],
+  // The unversioned listing and Seeker artwork below are the 0.5.9 archive.
   subtitle: 'Check Solana tokens in Telegram and your X feed',
   description: [
     'Spot a ticker in your X feed or a Telegram chat? Tap the floating Scouter pill — or toggle it from Android Quick Settings — to check the token without switching apps. When several tokens appear together, pick the one you want by address.',

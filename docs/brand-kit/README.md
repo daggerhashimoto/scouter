@@ -1,44 +1,45 @@
 # Scouter brand kit
 
-[![Scouter store banner](01-store/banner.png)](01-store/banner.png)
+[![Find and trade Solana tokens](01-store/standard-0.6.1/banner.png)](01-store/standard-0.6.1/)
 
 [App icon](01-store/icon.png) · [Logo SVG](03-brand/scouter.svg) · [Iris SVG](03-brand/scouter-mark.svg) · [Twitter assets](#twitter-assets) · [Telegram assets](#telegram-assets) · [Campaign artwork](04-campaign/)
 
-Open [index.html](index.html) locally to preview the store listing, browse the [original Seeker screenshots](02-seeker/) and download individual images. The store preview shows how the back button and icon overlap the banner.
+Open [index.html](index.html) locally to preview the store listing, browse the [original Seeker screenshots](02-seeker/) and download individual images. Select **Preview the store back button** to check where it could cover the headline. Confirm the actual crop on a phone before submitting.
 
 ## Solana dApp Store
 
-**Standard 0.6.0** · [Listing copy](01-store/standard-0.6.0/listing.txt) · [Eight previews](01-store/standard-0.6.0/previews/) · [Review instructions](01-store/standard-0.6.0/reviewer-notes.md)
+[**Standard 0.6.1**](01-store/standard-0.6.1/) · [Listing text](01-store/standard-0.6.1/listing.txt) · [Banner](01-store/standard-0.6.1/banner.png) · [All eight previews](01-store/standard-0.6.1/previews/) · [Review instructions](01-store/standard-0.6.1/reviewer-notes.md)
 
-<p>
-  <a href="01-store/standard-0.6.0/previews/02-screenshot.png"><img src="01-store/standard-0.6.0/previews/02-screenshot.png" width="24%" alt="Reviewing three tickers in a shared screenshot"></a>
-  <a href="01-store/standard-0.6.0/previews/03-quick.png"><img src="01-store/standard-0.6.0/previews/03-quick.png" width="24%" alt="Adding Quick Scout from Home"></a>
-  <a href="01-store/standard-0.6.0/previews/04-selection.png"><img src="01-store/standard-0.6.0/previews/04-selection.png" width="24%" alt="Select to Scout in the Android text menu"></a>
-  <a href="01-store/standard-0.6.0/previews/08-comparison.png"><img src="01-store/standard-0.6.0/previews/08-comparison.png" width="24%" alt="Comparing SKR mints in Sandbox"></a>
+<p align="center">
+  <a href="01-store/standard-0.6.1/previews/01-screenshot.png"><img src="01-store/standard-0.6.1/previews/01-screenshot.png" width="23%" alt="WIF and BONK selected from the four tickers in a screenshot"></a>
+  <a href="01-store/standard-0.6.1/previews/02-comparison.png"><img src="01-store/standard-0.6.1/previews/02-comparison.png" width="23%" alt="Two SKR results with different mint addresses, liquidity and holder counts"></a>
+  <a href="01-store/standard-0.6.1/previews/05-chart.png"><img src="01-store/standard-0.6.1/previews/05-chart.png" width="23%" alt="SKR candlestick chart and a Jupiter quote for a SOL to SKR swap"></a>
+  <a href="01-store/standard-0.6.1/previews/08-practice.png"><img src="01-store/standard-0.6.1/previews/08-practice.png" width="23%" alt="Sandbox receipt for a simulated SOL to SKR swap"></a>
 </p>
 
-For the dApp Store update, use the numbered PNGs in `01-store/standard-0.6.0/previews` in order. They show the signed Standard build on an Android 16 emulator with sample content. Check the banner and public privacy page for outdated references to the pill before submitting.
+The [Standard walkthrough (50s MP4)](../readme/standard-0.6.1.mp4?raw=1) and numbered previews show the [signed Standard APK](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/scouter-0.6.1.apk) on Solana Seeker. Use the [512 px app icon](01-store/icon.png) with this set. The [Editor’s Choice image](01-store/standard-0.6.1/editors-choice.png) has a separate [headline and tag](01-store/standard-0.6.1/editors-choice.txt).
 
-### Previous gallery · 0.5.9
+The [Standard 0.6.0 archive](01-store/standard-0.6.0/) shows the previous screenshot and text menus.
 
-[Store files](01-store/) · [Listing copy](01-store/listing.txt) · [Eight previews](01-store/previews/)
+### Full Scanner archive · 0.5.9
+
+[Archived banner](01-store/banner.png) · [Archived listing](01-store/listing.txt) · [Eight previews](01-store/previews/)
 
 <p>
-  <a href="01-store/previews/01-scan.png"><img src="01-store/previews/01-scan.png" width="24%" alt="Token overlay on X"></a>
-  <a href="01-store/previews/04-quote.png"><img src="01-store/previews/04-quote.png" width="24%" alt="Jupiter quote and CoinGecko fair-price check"></a>
-  <a href="01-store/previews/05-details.png"><img src="01-store/previews/05-details.png" width="24%" alt="CoinGecko Analyst details and Smart Money top traders"></a>
-  <a href="01-store/previews/06-receipt.png"><img src="01-store/previews/06-receipt.png" width="24%" alt="TSLAx mainnet swap receipt"></a>
+  <a href="01-store/previews/01-scan.png"><img src="01-store/previews/01-scan.png" width="23%" alt="Token overlay on X"></a>
+  <a href="01-store/previews/04-quote.png"><img src="01-store/previews/04-quote.png" width="23%" alt="Jupiter quote and CoinGecko fair-price check"></a>
+  <a href="01-store/previews/05-details.png"><img src="01-store/previews/05-details.png" width="23%" alt="CoinGecko Analyst details and Smart Money top traders"></a>
+  <a href="01-store/previews/06-receipt.png"><img src="01-store/previews/06-receipt.png" width="23%" alt="TSLAx mainnet swap receipt"></a>
 </p>
 
-These images show Full Scanner and the previous pill setup. Both editions use the application ID `trade.scouter.app`.
-
-The [official listing guidelines](https://docs.solanamobile.com/dapp-store/listing-page-guidelines) specify an opaque 512 × 512 icon, a 1200 × 600 banner and four to eight previews of equal size. The previews here are 1080 × 1920 portrait PNGs. Each is under the 3 MB limit. The app name fits 25 characters and the subtitle fits 50. Only use the campaign artwork outside the preview gallery.
+These materials show the floating pill and automatic detection. Keep them out of the Standard listing. The two APKs share the package name `trade.scouter.app`.
 
 ## Before submitting
 
-- Compare the signed APK with the listing. Check the launcher icon and test the three actions in the review instructions.
-- Review the release notes and support and contact emails. Confirm that the public website, terms of use and privacy policy each open over HTTPS. The kit includes no signed APK, account credentials or legal documents.
-- Follow [Submit a New App](https://docs.solanamobile.com/dapp-store/submit-new-app) in the [Publisher Portal](https://publish.solanamobile.com/). The portal handles publisher verification, wallet approval and the final listing preview.
+- Check the [listing guidelines](https://docs.solanamobile.com/dapp-store/listing-page-guidelines). This set includes a 512 × 512 icon, a 1200 × 600 banner and eight 1080 × 1920 previews under 3 MB each.
+- Compare the signed Standard APK with the listing. Follow the [0.6.1 review instructions](01-store/standard-0.6.1/reviewer-notes.md) to check Sandbox, screenshots, selected text and Quick Scout.
+- Review the release notes and contact details. Check the [website](https://scouter.trade/), [support page](https://scouter.trade/support/), [terms](https://scouter.trade/terms/) and [privacy policy](https://scouter.trade/privacy/).
+- In the [Publisher Portal](https://publish.solanamobile.com/), verify the selected APK, banner, screenshots and description against the Standard release.
 
 ## Brand artwork
 
@@ -69,7 +70,7 @@ Use Inter SemiBold for headlines, Medium for labels and Regular for body text. T
 [Profile picture](06-twitter/twitter-profile.png) · [X feed banner](06-twitter/twitter-banner.png) · [Logo banner](06-twitter/twitter-banner-logo.png) · [All seven PNGs](06-twitter/)
 
 <p>
-  <a href="06-twitter/twitter-profile.png"><img src="06-twitter/twitter-profile.png" width="24%" alt="Scouter iris profile picture"></a>
+  <a href="06-twitter/twitter-profile.png"><img src="06-twitter/twitter-profile.png" width="23%" alt="Scouter iris profile picture"></a>
   <a href="06-twitter/twitter-banner.png"><img src="06-twitter/twitter-banner.png" width="72%" alt="Trade from your X feed. Scouter shows a TSLAx check over an X post."></a>
 </p>
 
@@ -107,23 +108,14 @@ Use the 1024 × 1024 iris for the channel picture. Send the 1280 × 720 welcome 
 
 The three 1200 × 1200 posts show how to compare token matches, check pool liquidity and revisit tokens in Spotted. Prices and risk labels reflect the original captures.
 
-## What the captures show
+## What the Seeker captures show
 
 All twelve [original Seeker captures](02-seeker/) retain their native 1200 × 2670 dimensions from Scouter 0.5.9 on Solana Seeker. The [X pill](02-seeker/x-pill.png) and [X token picker](02-seeker/x-picker.png) show how the TSLAx check starts, flowing through [TSLAx quote](02-seeker/x-quote.png), [CoinGecko Analyst details](02-seeker/x-details.png), [dimmed swap confirmation](02-seeker/confirm-swap.png), and the completed mainnet [TSLAx swap receipt](02-seeker/tslax-receipt.png). Android demo mode sets the status bar to 9:41. Captions, lighting and device frames sit outside the app UI. Some compositions extend the phone past the lower edge to keep details readable. The copycat comparison in Sandbox is a simulation. Risk labels reflect Scouter’s assessment of the displayed mint at capture time. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Edit and reproduce
 
-The PNG files and local gallery are ready to use without installing software. Editable vector masters are in `03-brand`. The native captures are in `02-seeker` and the layouts and copy are in `05-source`. Edit `content.js` for captions, order and listing text, `design.css` for typography and placement, and `artboard.js` for the light curves.
+Open [index.html](index.html) locally to browse the images. The Standard 0.6.1 files in `01-store/standard-0.6.1/` include finished artwork and previews made from Seeker captures. Edit the listing and reviewer notes there. Change preview labels and alternative text in `05-source/content.js`.
 
-For a fresh export, use Node.js with Playwright and Chromium installed. This kit was rendered with Node 22 and Playwright 1.65.2. From the kit folder run the following commands.
+From the kit folder, run `node 05-source/verify.cjs` to check the current banner, eight previews, Editor’s Choice image and text, and gallery subtitle. It also checks the social assets and rebuilds the archived Full Scanner listing at `01-store/listing.txt`.
 
-```sh
-node 05-source/export.cjs
-node 05-source/verify.cjs
-```
-
-Run `node 05-source/export.cjs twitter` or `node 05-source/export.cjs telegram` to render a single set. A Telegram export also updates `07-telegram/captions.txt`. Edit descriptions and captions in `content.js`, the social artwork in `social.js` and the layout in `social.css`. The X feed banner and Telegram welcome image use the same layout code as the link preview in `artboard.js`.
-
-For the website bundle, we losslessly compressed the rendered PNGs with `oxipng -o 3 --nx`. The original captures are unchanged.
-
-Verification rewrites the listing text and checks preview counts, order, PNG type, dimensions, opacity, byte limits and text lengths. Archive files are distributed separately. Each upload uses individual images.
+The editable logo masters are in `03-brand`. The older artboards use Node.js, Playwright and Chromium. Run `node 05-source/export.cjs twitter` or `node 05-source/export.cjs telegram` for the social images. A Telegram export also updates `07-telegram/captions.txt`. Edit descriptions and captions in `content.js`, social artwork in `social.js` and layout in `social.css`. The `standard-banner` export targets the archived 0.6.0 banner. The current Standard artwork is independent of these exports.

@@ -25,9 +25,10 @@ function light(w,h,variant=0){
 if(shot){
   main.className='preview'
   main.innerHTML=light(1080,1920,shot.light)+'<h1>'+shot.line1+'<span>'+shot.line2+'</span></h1>'+phone(shot.src,shot.width,shot.top)
-}else if(key==='banner'||key==='profile-header'){
+}else if(key==='standard-banner'||key==='banner'||key==='profile-header'){
   main.className='banner '+key
-  main.innerHTML=light(innerWidth,innerHeight,4)+app('scouter','name')+'<p>Trade without switching apps.</p>'
+  const line=key==='standard-banner'?'Check the mint before you swap.':'Trade without switching apps.'
+  main.innerHTML=light(innerWidth,innerHeight,4)+app('scouter','name')+'<p>'+line+'</p>'
 }else if(key in scouter.campaign||key==='twitter-banner'||key==='telegram-welcome'){
   const cover=scouter.telegram[key]||{line1:'Trade from',line2:'your X feed.',src:'x-verified'}
   main.className='campaign '+key
