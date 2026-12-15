@@ -21,6 +21,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.R
 import trade.scouter.app.data.priceBatches
 import trade.scouter.app.lab.LabLog
@@ -34,7 +38,7 @@ import trade.scouter.app.ui.components.shortAddress
 /**
  * Periodic phone-native background job that polls CoinGecko batch prices (`/v1/prices`) for tokens
  * the user is watching and posts one-tap notifications that open [SheetActivity] directly to trade.
- * Works identically in both `store` (Solana dApp Store) and `scanner` APKs with zero extra permissions.
+ * Standard verifies delivery eligibility before consuming a move.
  */
 class PriceAlertJobService : JobService() {
 
@@ -66,7 +70,42 @@ class PriceAlertJobService : JobService() {
     companion object {
         private const val JOB_ID = 4207
         private const val INTERVAL_MS = 15 * 60 * 1000L
-        private const val CHANNEL_ID = "price_alerts"
+        internal const val CHANNEL_ID = "price_alerts"
+        private val checking = Mutex()
+
+        internal fun notificationsAllowed(context: Context): Boolean {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+            if (Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return false
+            if (!manager.areNotificationsEnabled()) return false
+            val channel = manager.getNotificationChannel(CHANNEL_ID) ?: return true
+            if (channel.importance == NotificationManager.IMPORTANCE_NONE) return false
+            return Build.VERSION.SDK_INT < 28 || channel.group?.let { manager.getNotificationChannelGroup(it)?.isBlocked } != true
+        }
+
+        internal fun lastCheck(context: Context): Long =
+            context.getSharedPreferences(CHANNEL_ID, Context.MODE_PRIVATE).getLong("checked", 0L)
+
+        internal suspend fun checkStandard(context: Context): WatchCheck = withContext(Dispatchers.IO) {
+            val app = context.scouterApp
+            checking.withLock {
+                val result = checkWatches(app.alerts, { notificationsAllowed(app) }, app.api::prices) { hit ->
+                    try {
+                        postNotification(app, hit)
+                    } catch (error: RuntimeException) {
+                        LabLog.error("Price notification", error)
+                        false
+                    }
+                }
+                if (result.complete) {
+                    app.getSharedPreferences(CHANNEL_ID, Context.MODE_PRIVATE).edit()
+                        .putLong("checked", System.currentTimeMillis()).apply()
+                }
+                syncSchedule(app, app.alerts.alerts.value.size)
+                result
+            }
+        }
 
         /** Schedules or cancels the periodic 15-minute CoinGecko price-alert job. */
         fun syncSchedule(context: Context, activeCount: Int) {
@@ -85,6 +124,7 @@ class PriceAlertJobService : JobService() {
 
         /** Runs an immediate alert check; returns the number of triggered alerts posted. */
         suspend fun checkAlerts(context: Context): Int {
+            if (!BuildConfig.HAS_SCANNER) return checkStandard(context).posted
             val app = context.scouterApp
             val alerts = app.alerts.load()
             if (alerts.isEmpty()) {
@@ -113,13 +153,13 @@ class PriceAlertJobService : JobService() {
             return hits.size
         }
 
-        private fun postNotification(context: Context, hit: TriggeredAlert) {
+        private fun postNotification(context: Context, hit: TriggeredAlert): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
-                return
+                return false
             }
-            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Price alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Alerts when a watched Solana token moves past your threshold"
@@ -129,7 +169,8 @@ class PriceAlertJobService : JobService() {
             val move = signedPercent(hit.movePct)
             val from = hudPriceText(hit.alert.anchorPriceUsd).text
             val to = hudPriceText(hit.currentPriceUsd).text
-            val open = SheetActivity.intent(context, hit.alert.mint, SheetRequest.SOURCE_SPOTTED, hud = false)
+            val open = SheetActivity.intent(context, hit.alert.mint, SheetRequest.SOURCE_SPOTTED, hud = !BuildConfig.HAS_SCANNER)
+                .apply { if (!BuildConfig.HAS_SCANNER) data = android.net.Uri.fromParts("scouter-watch", hit.alert.mint, null) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val pending = PendingIntent.getActivity(
                 context,
@@ -145,7 +186,13 @@ class PriceAlertJobService : JobService() {
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            nm.notify(hit.alert.mint.hashCode(), notification)
+            if (BuildConfig.HAS_SCANNER) {
+                nm.notify(hit.alert.mint.hashCode(), notification)
+            } else {
+                if (!notificationsAllowed(context)) return false
+                nm.notify(hit.alert.mint, JOB_ID, notification)
+            }
+            return true
         }
     }
 }

@@ -2,6 +2,7 @@ package trade.scouter.app.alerts
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,44 @@ class PriceAlertStore(
     val alerts: StateFlow<List<PriceAlert>> = _alerts.asStateFlow()
 
     suspend fun load(): List<PriceAlert> = mutex.withLock { ensureLoaded() }
+
+    /** Standard asks before adding a watch. Never toggle an existing watch off or silently evict one. */
+    internal suspend fun save(alert: PriceAlert): Boolean = mutex.withLock {
+        val current = ensureLoaded()
+        if (current.any { it.mint == alert.mint }) return@withLock true
+        if (current.size >= MAX_ALERTS) return@withLock false
+        require(alert.anchorPriceUsd.isFinite() && alert.anchorPriceUsd > 0 && alert.mint.isNotBlank())
+        write(listOf(alert) + current)
+        true
+    }
+
+    internal suspend fun clear() = mutex.withLock {
+        ensureLoaded()
+        write(emptyList())
+    }
+
+    // Revalidate under the same lock as save/remove. A concurrent job, a stopped watch or a
+    // changed reference must not consume a move twice. No network work happens under this lock.
+    internal suspend fun deliver(
+        hits: List<TriggeredAlert>,
+        now: Long,
+        post: (TriggeredAlert) -> Boolean,
+    ): Int = mutex.withLock {
+        if (hits.isEmpty()) return@withLock 0
+        val current = ensureLoaded()
+        val relevant = hits.associateBy { it.alert }
+        var posted = 0
+        withContext(io + NonCancellable) {
+            val next = current.map { alert ->
+                val hit = relevant[alert] ?: return@map alert
+                if (!post(hit)) return@map alert
+                posted++
+                alert.copy(anchorPriceUsd = hit.currentPriceUsd, lastNotifiedMillis = now)
+            }
+            if (posted > 0) write(next)
+        }
+        posted
+    }
 
     /** Toggles a watch alert for [mint]. Returns true when an alert is now active, false when removed. */
     suspend fun toggle(

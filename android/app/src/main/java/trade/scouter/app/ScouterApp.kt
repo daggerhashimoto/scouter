@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import trade.scouter.app.alerts.PriceAlertStore
+import trade.scouter.app.alerts.PriceAlertJobService
 import trade.scouter.app.data.ScouterApi
 import trade.scouter.app.data.SettingsStore
 import trade.scouter.app.data.SpottedStore
@@ -92,6 +93,19 @@ class ScouterApp : Application() {
             // The failure kind only: a client exception's message can carry the request URL, and so the queries.
             onError = { LabLog.log("Resolve batch failed: ${(it as? WorkerException)?.code ?: it.javaClass.simpleName}") },
         )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Android drops non-persisted jobs on reboot. Restore saved Standard watches on the next launch.
+        if (!BuildConfig.HAS_SCANNER) scope.launch {
+            try {
+                alerts.load()
+                PriceAlertJobService.syncSchedule(this@ScouterApp, alerts.alerts.value.size)
+            } catch (error: java.io.IOException) {
+                LabLog.error("Restore watches", error)
+            }
+        }
     }
 
     /** Simulated fills from the sheet's default Paper executor. */
