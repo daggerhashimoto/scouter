@@ -1,4 +1,4 @@
-// Usage: node export.cjs [banner|scan|twitter|telegram|twitter-profile|...]. Requires Playwright and Chromium.
+// Usage: node export.cjs [standard-banner|banner|scan|twitter|telegram|twitter-profile|...]. Requires Playwright and Chromium.
 const {chromium}=require('playwright')
 const fs=require('node:fs'), path=require('node:path'), {pathToFileURL}=require('node:url')
 const d=require('./content.js')
@@ -10,6 +10,7 @@ d.order.forEach((key,i)=>{
   const filename=String(i+1).padStart(2,'0')+'-'+key+'.png'
   add(key,1080,1920,['01-store/previews/'+filename])
 })
+add('standard-banner',1200,600,['01-store/standard-0.6.0/banner.png'])
 add('banner',1200,600,['01-store/banner.png'])
 add('icon',512,512,['01-store/icon.png'])
 for(const [key,[w,h]] of Object.entries(d.campaign))add(key,w,h,['04-campaign/'+key+'.png'])

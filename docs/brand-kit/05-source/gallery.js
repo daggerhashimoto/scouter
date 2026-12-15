@@ -19,7 +19,11 @@ function copyButton(text,label,show){
   })
   return b
 }
-function renderListing(){
+byId('standard-shots').innerHTML=scouter.standard.map(([id,label,alt])=>
+  art('01-store/standard-0.6.0/previews/'+id+'.png',id.slice(0,2)+'  '+label,alt)
+).join('')
+
+function renderArchive(){
  const {order}=scouter
  byId('subtitle').textContent=scouter.subtitle
  byId('count').textContent=order.length+' images · 1080 × 1920 · PNG'
@@ -38,7 +42,7 @@ function renderListing(){
    copy.append(h,p)
  }
 }
-renderListing()
+renderArchive()
 byId('originals').innerHTML=scouter.originals.map(({src,label,alt})=>
   art('02-seeker/'+src+'.png',label,alt)
 ).join('')

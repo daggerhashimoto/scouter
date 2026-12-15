@@ -18,15 +18,31 @@ if(fs.existsSync(android)){
   }
   for(const [,d] of brand('scouter').matchAll(/ d="([^"]+)"/g))assert(drawable('scouter_lockup').includes(d),'Wrong Android logo path')
 }
-const checkImage=(file,w,h)=>{
+const checkImage=(file,w,h,colorType=2)=>{
   const png=fs.readFileSync(path.join(root,file))
   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a',file)
   assert.equal(png.readUInt32BE(16),w,file)
   assert.equal(png.readUInt32BE(20),h,file)
-  assert.equal(png[25],2,'Expected opaque RGB PNG '+file)
+  assert.equal(png[25],colorType,'Unexpected PNG color type '+file)
   assert(!png.includes(Buffer.from('tRNS')),'Unexpected transparency '+file)
   assert(png.byteLength<=3000000,file)
   return png.byteLength
+}
+{
+  const folder='01-store/standard-0.6.0'
+  checkImage(folder+'/banner.png',1200,600)
+  const dir=path.join(root,folder,'previews')
+  const files=d.standard.map(([id])=>id+'.png')
+  assert.equal(files.length,8)
+  assert.deepEqual(fs.readdirSync(dir).filter(f=>!f.startsWith('.')).sort(),files)
+  // Android captures have a fourth channel, unlike Chromium's RGB artboard exports.
+  for(const file of files)checkImage(folder+'/previews/'+file,1080,1920,6)
+  const listing=fs.readFileSync(path.join(root,folder,'listing.txt'),'utf8')
+  const subtitle=listing.match(/^Short description\n(.+)$/m)?.[1]
+  assert(subtitle && subtitle.length<=50,'Check the Standard subtitle')
+  const gallery=fs.readFileSync(path.join(root,'index.html'),'utf8')
+  assert(gallery.includes('<p>'+subtitle+'</p>'),'Stale Standard subtitle in gallery')
+  console.log(folder,files.length+' Standard previews and banner verified')
 }
 {
   const folder='01-store'

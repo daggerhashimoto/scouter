@@ -1,6 +1,8 @@
-# Scouter on Solana Seeker
+# Scouter on Solana Seeker · 0.5.2 archive
 
-Scouter 0.5.2 captures from Telegram, X and the Sandbox. Tap a screen to view the 800 × 1780 WebP. Market data reflects the moment of capture.
+For newer captures, see [Standard 0.6.0](../../brand-kit/01-store/standard-0.6.0/) and [Full Scanner 0.5.9 on Seeker](../../brand-kit/02-seeker/).
+
+These captures show Telegram, X and the Sandbox in 0.5.2. Tap a screen to view the 800 × 1780 WebP. Market data reflects the moment of capture.
 
 ## From a ticker to a quote
 
