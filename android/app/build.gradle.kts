@@ -33,8 +33,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Editions share a package and version code so switching never requires a downgrade.
-        versionCode = 16
-        versionName = "0.6.0"
+        versionCode = 17
+        versionName = "0.6.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SCOUTER_API_BASE_URL", "\"${scouterApiBaseUrl.trimEnd('/')}\"")
