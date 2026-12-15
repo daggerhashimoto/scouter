@@ -196,6 +196,13 @@ fun needsRefresh(preparedAtMillis: Long?, nowMillis: Long): Boolean =
 fun refreshedIsNoWorse(confirmed: trade.scouter.app.swap.SwapTicket, refreshed: trade.scouter.app.swap.SwapTicket): Boolean {
     val before = confirmed.minOutAmount ?: return false
     val after = refreshed.minOutAmount ?: return false
+    if (!BuildConfig.HAS_SCANNER) {
+        if (confirmed.pausedForImpact || refreshed.pausedForImpact) return false
+        val prior = confirmed.impactLevel
+        val next = refreshed.impactLevel
+        if (prior != ImpactLevel.UNKNOWN && next == ImpactLevel.UNKNOWN) return false
+        if (next >= ImpactLevel.HIGH && (next > prior || confirmed.order.priceImpact != refreshed.order.priceImpact)) return false
+    }
     val previous = spotCheck(confirmed.order.fairPrice)
     val current = spotCheck(refreshed.order.fairPrice)
     if ((previous.available && !current.available) || (!previous.warning && current.warning)) return false

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.swap.SwapTicket
 import trade.scouter.app.ui.components.ArrowGlyph
 import trade.scouter.app.ui.components.GlassDivider
@@ -55,7 +56,20 @@ internal fun QuoteSummary(ticket: SwapTicket?, max: Boolean = false) {
                 order.minOutAmount?.let { orderAmountText(it, order.output) } ?: "Unavailable"
             })
             Spacer(Modifier.height(6.dp))
-            QuoteDetail("Price impact", ticket?.let { it.order.priceImpact?.takeIf(Double::isFinite)?.let(::impactText) ?: "Unavailable" })
+            val impact = ticket?.impactLevel.takeUnless { BuildConfig.HAS_SCANNER }
+            val label = when (impact) {
+                ImpactLevel.HIGH -> "High price impact"
+                ImpactLevel.EXTREME -> "Extreme price impact"
+                else -> "Price impact"
+            }
+            QuoteDetail(
+                label, ticket?.let { it.order.priceImpact?.takeIf(Double::isFinite)?.let(::impactText) ?: "Unavailable" },
+                when (impact) {
+                    ImpactLevel.EXTREME -> Coral
+                    ImpactLevel.HIGH -> Amber
+                    else -> TextPrimary
+                },
+            )
         }
         if (ticket == null) {
             Text(
@@ -65,6 +79,15 @@ internal fun QuoteSummary(ticket: SwapTicket?, max: Boolean = false) {
             )
         } else {
             SpotComparison(spotCheck(ticket.order.fairPrice))
+            if (ticket.pausedForImpact) {
+                Column(Modifier.fillMaxWidth().background(Coral.copy(alpha = 0.10f)).padding(14.dp)) {
+                    Text("Quote paused", style = HudType.BodyStrong, color = Coral)
+                    Text(
+                        "Jupiter reports ${impactText(ticket.order.priceImpact)} impact. No current CoinGecko price is available to check the quote.",
+                        Modifier.padding(top = 4.dp), style = HudType.Body, color = TextPrimary,
+                    )
+                }
+            }
         }
     }
 }
@@ -131,7 +154,7 @@ private data object OrderAmountSize : TextAutoSize {
 }
 
 @Composable
-internal fun QuoteDetail(label: String, value: String?) {
+internal fun QuoteDetail(label: String, value: String?, valueColor: Color = TextPrimary) {
     FlowRow(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -141,13 +164,15 @@ internal fun QuoteDetail(label: String, value: String?) {
         Text(label, Modifier.padding(end = 12.dp), style = HudType.Value, color = TextSecondary)
         if (value == null) {
             Skeleton(Modifier.size(width = 72.dp, height = 12.dp))
-        } else Text(value, style = HudType.ValueStrong, color = TextPrimary)
+        } else Text(value, style = HudType.ValueStrong, color = valueColor)
     }
 }
 
 @Composable
 private fun SpotComparison(check: SpotCheck) {
     val color = when {
+        !BuildConfig.HAS_SCANNER && check.warning -> Amber
+        !BuildConfig.HAS_SCANNER && check.subCent -> TextSecondary
         check.position == SpotPosition.BELOW -> Coral
         check.warning -> Amber
         check.position == SpotPosition.ABOVE -> Color(0xFF7DDFB3)

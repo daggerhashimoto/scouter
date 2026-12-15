@@ -115,7 +115,7 @@ data class SwapUiState(
 ) {
     val busy: Boolean get() = filling || confirming != null
     val actionableTicket: SwapTicket?
-        get() = ticket?.takeUnless { busy || quoting || receipt != null }
+        get() = ticket?.takeUnless { busy || quoting || receipt != null || it.pausedForImpact }
 
     /** Typing immediately retires the previous order, even before submitting the new value. */
     fun editingAmount(text: String) = if (busy || receipt != null) this else copy(
@@ -858,9 +858,22 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** A taker-specific or refreshed order can be worse than the displayed preview.
+     * Keep only the figures for review and discard the executable transaction. */
+    private fun pauseIfNeeded(ticket: SwapTicket): Boolean {
+        if (!ticket.pausedForImpact) return false
+        val preview = ticket.copy(
+            order = ticket.order.copy(transaction = null, requestId = null),
+            preparedFor = null, preparedAtMillis = null,
+        )
+        _swap.update { it.copy(filling = false, confirming = null, ticket = preview) }
+        return true
+    }
+
     /** Connect a Seeker / MWA wallet directly inside the sheet without leaving X or Telegram. */
     fun connectWallet(host: ComponentActivity) {
         if (!started || practice || _swap.value.busy) return
+        if (!BuildConfig.HAS_SCANNER && (_swap.value.quoting || _swap.value.ticket?.pausedForImpact == true)) return
         host.lifecycleScope.launch {
             _swap.update { it.copy(filling = true, walletNote = null) }
             try {
@@ -896,6 +909,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                     _swap.update { it.copy(filling = false, problem = SwapProblem.CHECK_WALLET) }
                     return@launch
                 }
+                if (pauseIfNeeded(prepared)) return@launch
                 _swap.update { it.copy(filling = false, confirming = prepared) }
             } catch (e: CancellationException) {
                 _swap.update { it.copy(filling = false) }
@@ -910,6 +924,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmSeedVault(host: ComponentActivity) {
         if (!started || practice) return
         val confirmed = _swap.value.confirming ?: return
+        if (pauseIfNeeded(confirmed)) return
         if (confirmed.practice || confirmed.token.mint != _intel.value.mint ||
             confirmed.preparedFor == null || confirmed.preparedFor != walletAddress.value
         ) {
@@ -937,6 +952,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
                     _swap.update { it.copy(filling = false, problem = SwapProblem.CHECK_WALLET, ticket = null) }
                     return@launch
                 }
+                if (pauseIfNeeded(refreshed)) return@launch
                 if (!refreshedIsNoWorse(confirmed, refreshed)) {
                     LabLog.log("Re-prepared order is worse than confirmed: asking again")
                     _swap.update { it.copy(filling = false, confirming = refreshed) }
@@ -975,6 +991,7 @@ class SheetViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun fill(executor: SwapExecutor, ticket: SwapTicket) {
+        if (pauseIfNeeded(ticket)) return
         if (ticket.token.mint != _intel.value.mint || ((practice || ticket.practice) && !executor.isPaper)) return
         _swap.update { it.copy(filling = true, problem = null, walletNote = null) }
         try {

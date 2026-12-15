@@ -134,6 +134,7 @@ import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.ui.theme.Mint
 import trade.scouter.app.ui.theme.TextFaint
 import trade.scouter.app.ui.theme.TextMuted
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
 import trade.scouter.app.ui.theme.VioletText
@@ -375,7 +376,7 @@ private fun ColumnScope.Trade(
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, token, pay, badge, initialDetails)
+                TradeForm(request, intel, hud, lastForm[0] ?: swap, walletAddress, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, token, pay, badge, initialDetails, comparing)
             }
         }
     }
@@ -398,6 +399,7 @@ private fun TradeForm(
     pay: QuoteAsset,
     badge: BadgeKind?,
     initialDetails: Boolean,
+    comparing: Boolean,
 ) {
     // Side and pay-with
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -481,7 +483,15 @@ private fun TradeForm(
         requiresHold(badge) -> "Hold to swap anyway"
         else -> ctaText(swap, token, pay, walletKind)
     }
-    if (request.practice) {
+    val paused = !swap.quoting && swap.ticket?.pausedForImpact == true
+    if (paused) {
+        if (comparing) {
+            PrimaryCta(text = "Compare mints", onClick = intelActions.onBack, accent = IrisMint)
+            QuietAction("Refresh quote", swapActions.onRequote, color = Mint)
+        } else {
+            PrimaryCta(text = "Refresh quote", onClick = swapActions.onRequote, accent = IrisMint)
+        }
+    } else if (request.practice) {
         PrimaryCta(
             text = if (swap.filling) "Simulating…" else "Simulate swap",
             onClick = swapActions.onPaperFill,
@@ -492,7 +502,7 @@ private fun TradeForm(
         PrimaryCta(
             text = if (swap.filling) "Connecting…" else if (walletKind == WalletKind.SEED_VAULT) "Connect Seed Vault" else "Connect wallet",
             onClick = swapActions.onConnectWallet,
-            enabled = !swap.filling,
+            enabled = !swap.filling && (BuildConfig.HAS_SCANNER || !swap.quoting),
             accent = IrisMint,
             leading = { FingerprintGlyph(IrisMint, Modifier.size(22.dp).clearAndSetSemantics {}) },
         )
@@ -517,12 +527,14 @@ private fun TradeForm(
     var details by rememberSaveable { mutableStateOf(initialDetails) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // Paper fill stays available whatever the wallet holds.
-        if (request.practice) {
+        if (paused) {
+            Spacer(Modifier.weight(1f))
+        } else if (request.practice) {
             Text("No funds move", style = HudType.Label, color = TextSecondary, modifier = Modifier.weight(1f))
         } else {
             QuietAction("Paper fill", swapActions.onPaperFill, enabled = ready, color = VioletText, modifier = Modifier.heightIn(min = 48.dp))
         }
-        if (!request.practice) Spacer(Modifier.weight(1f))
+        if (!request.practice && !paused) Spacer(Modifier.weight(1f))
         QuietAction("Details", { details = !details }, color = TextSecondary) {
             DisclosureGlyph(TextSecondary, up = details, modifier = Modifier.size(width = 10.dp, height = 8.dp))
         }

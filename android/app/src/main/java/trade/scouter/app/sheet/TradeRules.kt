@@ -1,6 +1,9 @@
 package trade.scouter.app.sheet
 
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.data.SpottedSource
+import trade.scouter.app.swap.SwapTicket
+import kotlin.math.abs
 import trade.scouter.app.data.TopHolder
 import trade.scouter.app.swap.Asset
 import trade.scouter.app.swap.PRESETS_USD
@@ -135,6 +138,22 @@ fun swapShortfall(
 }
 
 private fun BigDecimal.cents(): BigDecimal = setScale(2, RoundingMode.DOWN)
+
+internal enum class ImpactLevel { UNKNOWN, NORMAL, HIGH, EXTREME }
+
+// Jupiter supplies percent units. These are presentation and review thresholds, never quote math.
+internal val SwapTicket.impactLevel: ImpactLevel
+    get() {
+        val percent = order.priceImpact?.takeIf(Double::isFinite)?.let(::abs) ?: return ImpactLevel.UNKNOWN
+        return when {
+            percent >= 10.0 -> ImpactLevel.EXTREME
+            percent > 3.0 -> ImpactLevel.HIGH
+            else -> ImpactLevel.NORMAL
+        }
+    }
+
+internal val SwapTicket.pausedForImpact: Boolean
+    get() = !BuildConfig.HAS_SCANNER && impactLevel == ImpactLevel.EXTREME && !spotCheck(order.fairPrice).available
 
 /** A real swap of a token with this badge needs the deliberate hold. Paper fill never does. */
 fun requiresHold(badge: BadgeKind?): Boolean =

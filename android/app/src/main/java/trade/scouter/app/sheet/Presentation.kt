@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.FairPrice
 import trade.scouter.app.data.TokenHud
@@ -50,6 +51,7 @@ internal data class SpotCheck(
     val warning: Boolean,
     val usdSummary: String? = null,
     val label: String = "Scouter fair-price check",
+    val subCent: Boolean = false,
 ) {
     val available: Boolean get() = position != SpotPosition.UNAVAILABLE
     val text: String get() {
@@ -75,11 +77,12 @@ internal fun spotCheck(fair: FairPrice?): SpotCheck {
     } else {
         null
     }
+    val subCent = usdIn != null && usdOut != null && abs(usdIn - usdOut) < 0.01
     return when {
-        percent.signum() == 0 -> SpotCheck(SpotPosition.NEAR, "Near spot", warning, usdSummary, label)
+        percent.signum() == 0 -> SpotCheck(SpotPosition.NEAR, "Near spot", warning, usdSummary, label, subCent)
         // The API reports the shortfall (input minus output). Negative means more value received.
-        spread < 0 -> SpotCheck(SpotPosition.ABOVE, "$percent% above", warning, usdSummary, label)
-        else -> SpotCheck(SpotPosition.BELOW, "$percent% below", warning, usdSummary, label)
+        spread < 0 -> SpotCheck(SpotPosition.ABOVE, "$percent% above", warning, usdSummary, label, subCent)
+        else -> SpotCheck(SpotPosition.BELOW, "$percent% below", warning, usdSummary, label, subCent)
     }
 }
 
@@ -315,8 +318,12 @@ internal fun orderAmountText(amount: BigInteger?, asset: Asset): String {
 }
 
 /** Price impact as `−0.17%` (two decimals, true minus); `—` when missing. */
-fun impactText(percent: Double?): String =
-    if (percent == null || !percent.isFinite()) "\u2014" else String.format(Locale.US, "%.2f%%", percent).replace('-', '\u2212')
+fun impactText(percent: Double?): String {
+    if (percent == null || !percent.isFinite()) return "\u2014"
+    val formatted = String.format(Locale.US, "%.2f%%", percent)
+    if (!BuildConfig.HAS_SCANNER && formatted == "-0.00%") return "0.00%"
+    return formatted.replace('-', '\u2212')
+}
 
 /**
  * Bag dollars, never long: cents from $0.01 (`$0.49`, `$1,234.56`; a value that rounds to a

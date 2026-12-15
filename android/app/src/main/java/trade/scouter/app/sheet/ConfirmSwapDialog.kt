@@ -70,6 +70,7 @@ import trade.scouter.app.ui.theme.GlassTone
 import trade.scouter.app.ui.theme.HudType
 import trade.scouter.app.ui.theme.TextPrimary
 import trade.scouter.app.ui.theme.TextSecondary
+import trade.scouter.app.BuildConfig
 import trade.scouter.app.wallet.LocalWalletKind
 
 /** Review the wallet's prepared order. Only the matching token's risk information comes from the sheet. */
@@ -157,6 +158,10 @@ internal fun ConfirmSwapDialog(
                     } else if (badge != null && tone == GlassTone.Neutral) {
                         Text("Scouter check · ${badge.label}", Modifier.padding(bottom = 10.dp), style = HudType.Label, color = TextSecondary)
                     }
+                    if (!BuildConfig.HAS_SCANNER && (tone == GlassTone.Danger || tone == GlassTone.Caution)) {
+                        ReasonLine(listOfNotNull("Scouter check", badge?.label, token?.let(::reasonLine)).joinToString(" · "), accent)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     QuoteSummary(ticket)
                     Spacer(Modifier.height(16.dp))
                     QuoteDetail("Jupiter route", ticket.order.router?.takeIf { it.isNotBlank() } ?: "Unavailable")
@@ -164,28 +169,30 @@ internal fun ConfirmSwapDialog(
                         Spacer(Modifier.height(8.dp))
                         QuoteDetail("Wallet", walletDisplayName(it, walletSkrDomain))
                     }
-                    if (tone == GlassTone.Danger || tone == GlassTone.Caution) {
+                    if (BuildConfig.HAS_SCANNER && (tone == GlassTone.Danger || tone == GlassTone.Caution)) {
                         Spacer(Modifier.height(12.dp))
                         ReasonLine(listOfNotNull("Scouter check", badge?.label, token?.let(::reasonLine)).joinToString(" · "), accent)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(color = TextPrimary, fontWeight = HudType.BodyStrong.fontWeight)) {
-                                append("This swap uses real funds.\n")
-                            }
-                            append("Your wallet will ask for approval.")
-                        },
-                        style = HudType.Body,
-                        color = TextSecondary,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    PrimaryCta(
-                        text = LocalWalletKind.current.signWith,
-                        onClick = onConfirm,
-                        accent = accent,
-                        leading = { FingerprintGlyph(accent, Modifier.size(22.dp).clearAndSetSemantics {}) },
-                    )
+                    if (!ticket.pausedForImpact) {
+                        Text(
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(color = TextPrimary, fontWeight = HudType.BodyStrong.fontWeight)) {
+                                    append("This swap uses real funds.\n")
+                                }
+                                append("Your wallet will ask for approval.")
+                            },
+                            style = HudType.Body,
+                            color = TextSecondary,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        PrimaryCta(
+                            text = LocalWalletKind.current.signWith,
+                            onClick = onConfirm,
+                            accent = accent,
+                            leading = { FingerprintGlyph(accent, Modifier.size(22.dp).clearAndSetSemantics {}) },
+                        )
+                    }
                     QuietAction("Cancel", onCancel, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp), color = TextSecondary)
                     CoinGeckoAttribution(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
                 }
