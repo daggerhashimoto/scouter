@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.core.content.edit
 import trade.scouter.app.R
 import trade.scouter.app.scouterApp
 import trade.scouter.app.sheet.SheetActivity
@@ -17,7 +18,8 @@ internal object QuickTile {
     private const val PINNED = "pinned"
     fun prefs(context: Context) = context.getSharedPreferences("quick_scout", Context.MODE_PRIVATE)
     fun confirmed(context: Context, pinned: Boolean) {
-        prefs(context).edit().putBoolean(PINNED, pinned).apply()
+        val state = prefs(context)
+        if (status(state) != pinned) state.edit { putBoolean(PINNED, pinned) }
     }
     fun status(prefs: SharedPreferences): Boolean? =
         if (prefs.contains(PINNED)) prefs.getBoolean(PINNED, false) else null

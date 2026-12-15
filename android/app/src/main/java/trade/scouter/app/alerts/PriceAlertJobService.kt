@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,8 +100,9 @@ class PriceAlertJobService : JobService() {
                     }
                 }
                 if (result.complete) {
-                    app.getSharedPreferences(CHANNEL_ID, Context.MODE_PRIVATE).edit()
-                        .putLong("checked", System.currentTimeMillis()).apply()
+                    app.getSharedPreferences(CHANNEL_ID, Context.MODE_PRIVATE).edit {
+                        putLong("checked", System.currentTimeMillis())
+                    }
                 }
                 syncSchedule(app, app.alerts.alerts.value.size)
                 result

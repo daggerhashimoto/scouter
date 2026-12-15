@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,7 +80,7 @@ private fun ComponentActivity.StandardWatchHost(content: @Composable () -> Unit)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notification) != PackageManager.PERMISSION_GRANTED &&
             (!prefs.getBoolean("asked", false) || shouldShowRequestPermissionRationale(notification))
         ) {
-            prefs.edit().putBoolean("asked", true).apply()
+            prefs.edit { putBoolean("asked", true) }
             request.launch(notification)
             return
         }
