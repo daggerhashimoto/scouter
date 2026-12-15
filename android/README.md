@@ -34,6 +34,22 @@ Run the same compiled manifest check as the release script from the Android dire
   app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
 
+### Keep Standard alongside Full Scanner on a Seeker
+
+For a private install of Standard, run the following from `android/` with the phone connected. Use the Android SDK build tools on your PATH and the same signing setup as the release build. Set `ANDROID_SERIAL` to the intended Seeker if more than one device is connected.
+
+```sh
+./gradlew -PscouterInstall=standard :app:assembleStoreRelease
+apk=app/build/outputs/apk/store/release/app-store-release.apk
+test "$(aapt2 dump packagename "$apk")" = trade.scouter.app.standard &&
+  apksigner verify "$apk" &&
+  adb install -r "$apk"
+```
+
+The mint icon is **Scouter Standard**. It has its own wallet connection, Spotted history, notification permission and Quick Scout tile. It can be removed independently. Both apps can handle text shares, so pick Scouter Standard to test this build. The optional ID applies only to `store`. The next build writes to the same APK path, so check the package before every install.
+
+For hardware tests, use `./gradlew -PscouterInstall=testbed :app:connectedStoreDebugAndroidTest` with only the test phone connected. The temporary app `trade.scouter.app.standard.testbed` keeps test data separate from both personal installations. A normal store build and the release script use the published ID `trade.scouter.app` and would replace Full Scanner on that device.
+
 ### Worker URL
 
 The app reaches every API through the Scouter Cloudflare Worker. Its base URL becomes `BuildConfig.SCOUTER_API_BASE_URL`, resolved in this order:

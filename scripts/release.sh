@@ -23,12 +23,18 @@ if [[ ! -f "$ANDROID/keystore.properties" ]]; then
   exit 1
 fi
 
-(cd "$ANDROID" && ./gradlew --console=plain :app:assembleStoreRelease :app:assembleScannerRelease)
+(cd "$ANDROID" && ./gradlew --console=plain -PscouterInstall=store :app:assembleStoreRelease :app:assembleScannerRelease)
 
 OUT="$ANDROID/app/build/outputs/apk"
 STORE_APK="$OUT/store/release/app-store-release.apk"
 SCANNER_APK="$OUT/scanner/release/app-scanner-release.apk"
 "$ROOT/scripts/check-editions.sh" "$STORE_APK" "$SCANNER_APK"
+# Side-by-side previews have a different app identity and must stay out of dist/.
+AAPT2="${AAPT2:-$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)}"
+if [[ "$("$AAPT2" dump packagename "$STORE_APK")" != "trade.scouter.app" ]]; then
+  echo "Unexpected Standard application ID. Refusing to package a private installation." >&2
+  exit 1
+fi
 
 # Both builds instantiate the bundled ML Kit registrars reflectively. Debug tests do not run R8.
 for flavor in store scanner; do

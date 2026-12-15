@@ -22,6 +22,8 @@ if (keystoreProperties == null) {
     logger.warn("w: keystore.properties not found: release builds fall back to the DEBUG signing key. Not for distribution.")
 }
 
+val scouterInstall = providers.gradleProperty("scouterInstall").getOrElse("store")
+
 android {
     namespace = "trade.scouter.app"
     compileSdk = 37
@@ -47,8 +49,7 @@ android {
 
             // Keep the published identity by default. A Seeker can also host a private
             // Standard install and a disposable instrumentation target beside Full Scanner.
-            val install = providers.gradleProperty("scouterInstall").getOrElse("store")
-            manifestPlaceholders["standardLabel"] = when (install) {
+            manifestPlaceholders["standardLabel"] = when (scouterInstall) {
                 "store" -> "@string/app_name"
                 "standard" -> {
                     applicationIdSuffix = ".standard"
@@ -67,6 +68,10 @@ android {
             versionNameSuffix = "-scanner"
             buildConfigField("boolean", "HAS_SCANNER", "true")
         }
+    }
+
+    if (scouterInstall != "store") {
+        sourceSets.getByName("store").res.srcDir("src/standardInstall/res")
     }
 
     signingConfigs {
