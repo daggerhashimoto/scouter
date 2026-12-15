@@ -195,7 +195,7 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
         xStock = showsXStockTag(intel),
         onBack = actions.onBack.takeIf { request.tokens.size > 1 },
     )
-    MintDisclosure(hud.mint)
+    if (BuildConfig.HAS_SCANNER) MintDisclosure(hud.mint) else ResultMint(intel)
     IdentityNote(intel, actions.onRetry, actions.onSearch, actions.onBack.takeIf { comparing })
     if (hud.stale) Text("Delayed market data", style = HudType.Label, color = Amber)
     val compact = compactLayout()
@@ -248,12 +248,12 @@ private fun ColumnScope.HudDetails(request: SheetRequest, intel: IntelState, act
         Spacer(Modifier.height(10.dp))
         ReasonLine(reason, if (badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION) Amber else Coral)
     }
-    Spacer(Modifier.height(18.dp))
+    if (BuildConfig.HAS_SCANNER) Spacer(Modifier.height(18.dp)) else ResultChecks(intel, request.practice)
     val loud = badge == BadgeKind.DANGER || badge == BadgeKind.COPYCAT_DANGER || badge == BadgeKind.COPYCAT || badge == BadgeKind.CAUTION
     if (request.practice) {
         PrimaryCta("Practice swap", actions.onExpand)
     } else SwipeToTrade(
-        label = if (loud) "Swipe to review" else "Swipe to trade",
+        label = if (!BuildConfig.HAS_SCANNER) "View chart & quote" else if (loud) "Swipe to review" else "Swipe to trade",
         tone = if (loud) badge.tone() else GlassTone.Verified,
         onComplete = actions.onExpand,
     )
