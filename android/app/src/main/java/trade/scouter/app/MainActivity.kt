@@ -171,7 +171,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Tab.Spotted -> SpottedScreen(
                                         onOpen = { entry ->
-                                            openSheet(entry.mint, if (entry.isSandbox) SheetRequest.SOURCE_SANDBOX_HISTORY else SheetRequest.SOURCE_SPOTTED)
+                                            openSheet(
+                                                entry.mint,
+                                                if (entry.isSandbox) SheetRequest.SOURCE_SANDBOX_HISTORY else SheetRequest.SOURCE_SPOTTED,
+                                                hud = !BuildConfig.HAS_SCANNER,
+                                            )
                                         },
                                         modifier = modifier,
                                         onOpenSandbox = { tab = Tab.Sandbox },

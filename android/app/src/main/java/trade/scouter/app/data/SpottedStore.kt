@@ -56,6 +56,17 @@ enum class SpottedSource {
     }
 }
 
+/** Optional detail for new Standard sightings. The original source field stays compatible
+ * with older releases and never acquires an app name, URL, or raw post. */
+@Serializable
+enum class CheckMethod(val label: String) {
+    @SerialName("image") SCREENSHOT("Screenshot"),
+    @SerialName("selection") SELECTION("Selected text"),
+    @SerialName("shared_text") SHARED_TEXT("Shared text"),
+    @SerialName("quick") QUICK("Quick Scout"),
+    @SerialName("search") SEARCH("Search"),
+}
+
 /**
  * One spotted token. [firstPriceUsd], [verdict] and [source] are from the first sighting and never
  * change on a re-spot; [lastSeenMillis] and [count] do.
@@ -77,6 +88,7 @@ data class SpottedEntry(
     /** Optional so older history still decodes. No screen text or wallet state is stored. */
     val firstIdentity: Verification? = null,
     val firstChecksComplete: Boolean = false,
+    val method: CheckMethod? = null,
 ) {
     /** Sandbox entries are demo taps: labelled "Sandbox" and listed below real sightings. */
     val isSandbox: Boolean get() = source == SpottedSource.SANDBOX

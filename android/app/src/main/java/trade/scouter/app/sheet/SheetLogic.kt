@@ -3,6 +3,7 @@ package trade.scouter.app.sheet
 import trade.scouter.app.BuildConfig
 import trade.scouter.app.scanner.query
 import trade.scouter.app.data.Candidate
+import trade.scouter.app.data.CheckMethod
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.SpottedEntry
 import trade.scouter.app.data.SpottedSource
@@ -234,6 +235,14 @@ fun spottedSighting(
             hud.liquidityUsd != null && hud.holders?.top10Pct != null &&
             (hud.isTrusted || (hud.mintAuthority != null && hud.freezeAuthority != null && hud.isVerified != null)),
         source = SpottedSource.fromRequestSource(source),
+        method = if (BuildConfig.HAS_SCANNER) null else when (source) {
+            SheetRequest.SOURCE_SCREENSHOT -> CheckMethod.SCREENSHOT
+            SheetRequest.SOURCE_SELECTION -> CheckMethod.SELECTION
+            SheetRequest.SOURCE_SHARE -> CheckMethod.SHARED_TEXT
+            SheetRequest.SOURCE_CLIPBOARD -> CheckMethod.QUICK
+            SheetRequest.SOURCE_SEARCH -> CheckMethod.SEARCH
+            else -> null
+        },
         lastSeenMillis = nowMillis,
     )
 }

@@ -315,7 +315,7 @@ private fun SpottedRow(
             }
         }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SourceChip(sourceLabel(entry.source))
+            SourceChip(if (BuildConfig.HAS_SCANNER) sourceLabel(entry.source) else entry.method?.label ?: sourceLabel(entry.source))
             Spacer(Modifier.width(8.dp))
             Text(spottedLine(entry, nowMillis), Modifier.weight(1f), style = HudType.Label, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (onToggleAlert != null && (nowPrice != null || entry.firstPriceUsd != null)) {
@@ -344,7 +344,7 @@ internal fun verdictTag(entry: SpottedEntry): Pair<String, Color> = when {
 }
 
 private fun spottedLine(entry: SpottedEntry, nowMillis: Long): String {
-    val ago = formatTimeAgo(entry.firstSeenMillis, nowMillis)
+    val ago = (if (BuildConfig.HAS_SCANNER) "" else "First checked ") + formatTimeAgo(entry.firstSeenMillis, nowMillis)
     return if (entry.count > 1) "$ago · ${entry.count}×" else ago
 }
 
