@@ -44,6 +44,22 @@ android {
         create("store") {
             dimension = "distribution"
             buildConfigField("boolean", "HAS_SCANNER", "false")
+
+            // Keep the published identity by default. A Seeker can also host a private
+            // Standard install and a disposable instrumentation target beside Full Scanner.
+            val install = providers.gradleProperty("scouterInstall").getOrElse("store")
+            manifestPlaceholders["standardLabel"] = when (install) {
+                "store" -> "@string/app_name"
+                "standard" -> {
+                    applicationIdSuffix = ".standard"
+                    "Scouter Standard"
+                }
+                "testbed" -> {
+                    applicationIdSuffix = ".standard.testbed"
+                    "Scouter Test"
+                }
+                else -> error("scouterInstall must be store, standard or testbed")
+            }
         }
         create("scanner") {
             dimension = "distribution"

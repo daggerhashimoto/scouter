@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="${standardLabel}" tools:replace="android:label">
+        <activity
+            android:name=".sheet.SheetActivity"
+            android:taskAffinity="${applicationId}.sheet"
+            tools:replace="android:taskAffinity" />
+        <activity
+            android:name=".sheet.ShareActivity"
+            android:taskAffinity="${applicationId}.sheet"
+            tools:replace="android:taskAffinity" />
         <!-- The sender grants temporary read access to one image. No photo library permission. -->
         <activity
             android:name=".scout.ScreenshotActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:taskAffinity="trade.scouter.screenshot">
+            android:taskAffinity="${applicationId}.screenshot">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
