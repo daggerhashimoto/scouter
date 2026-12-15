@@ -19,10 +19,13 @@ import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Only a single content URI is accepted. In particular, ignore any caption and internal sheet extras. */
 internal fun singleSharedImage(intent: Intent): Uri? {
@@ -76,6 +79,7 @@ internal fun recognizeTokens(bitmap: Bitmap): CaptureState.Review {
         val lines = result.textBlocks.flatMap { it.lines }.sortedBy { it.boundingBox?.top ?: 0 }
         val matches = scanLines(lines.map { it.text })
         // Keep only the first matching geometry. A whole line is a better fallback than an invented box.
+        val exactWords = mutableMapOf<String, Rect>()
         val bounds = buildMap {
             for (token in matches.tokens) {
                 val line = lines[matches.lines.getValue(token.key)]
@@ -88,11 +92,47 @@ internal fun recognizeTokens(bitmap: Bitmap): CaptureState.Review {
                 }
                 val box = element?.boundingBox ?: line.boundingBox ?: continue
                 val clipped = Rect(box)
-                if (clipped.intersect(0, 0, bitmap.width, bitmap.height)) put(token.key, clipped)
+                if (!clipped.intersect(0, 0, bitmap.width, bitmap.height)) continue
+                put(token.key, clipped)
+                if (element?.boundingBox != null && token is Detected.Cashtag) exactWords[token.key] = clipped
             }
         }
-        CaptureState.Review(bitmap, matches.tokens, bounds, matches.unreadableAddress, matches.limited)
+        val corrections = rereadXStocks(matches.tokens) { token, padding ->
+            exactWords[token.key]?.let { recognizer.readWord(bitmap, it, padding) }
+        }
+        val review = CaptureState.Review(
+            bitmap, matches.tokens, bounds, matches.unreadableAddress, matches.limited,
+            otherReadings = corrections,
+        )
+        corrections.keys.fold(review) { state, key -> state.swapReading(key) }
     } finally {
         recognizer.close()
+    }
+}
+
+/** A failed optional close-up leaves the initial read available. Never reuse a whole line. */
+private fun TextRecognizer.readWord(source: Bitmap, word: Rect, padding: Float): String? {
+    val gap = (word.height() * padding).toInt().coerceAtLeast(1)
+    val region = Rect(word).apply { inset(-gap, -gap) }
+    if (!region.intersect(0, 0, source.width, source.height)) return null
+    if (region.width() == source.width && region.height() == source.height) return null
+    // ML Kit needs both axes >= 32 px. Cap enlargement and avoid allocating full-size copies.
+    val scale = minOf(3f, maxOf(1f, 80f / word.height()), 960f / maxOf(region.width(), region.height()))
+    if (minOf(region.width(), region.height()) * scale < 32f) return null
+    val crop = Bitmap.createBitmap(
+        source, region.left, region.top, region.width(), region.height(),
+        Matrix().apply { setScale(scale, scale) }, true,
+    )
+    return try {
+        val result = Tasks.await(process(InputImage.fromBitmap(crop, 0)), 1500, TimeUnit.MILLISECONDS)
+        // A padded crop can include a heading or an adjacent ticker. Only read this word.
+        val x = ((word.exactCenterX() - region.left) * scale).toInt()
+        val y = ((word.exactCenterY() - region.top) * scale).toInt()
+        result.textBlocks.flatMap { it.lines }.flatMap { it.elements }
+            .singleOrNull { it.boundingBox?.contains(x, y) == true }?.text
+    } catch (_: ExecutionException) {
+        null
+    } catch (_: TimeoutException) {
+        null
     }
 }

@@ -61,6 +61,7 @@ class ScreenshotActivity : ComponentActivity() {
                         ScreenshotReview(
                             state = review.state,
                             onToggle = review::toggle,
+                            onSwapReading = review::swapReading,
                             onFocus = review::focus,
                             onSwitchMode = review::switchMode,
                             onManual = { text ->
@@ -97,7 +98,22 @@ internal sealed interface CaptureState {
         val checked: Set<String> = initialSelection(tokens),
         val focused: String? = checked.firstOrNull() ?: tokens.firstOrNull()?.key,
         val batch: Boolean = false,
+        val otherReadings: Map<String, Detected.Cashtag> = emptyMap(),
     ) : CaptureState {
+        /** Keep the highlight and selection attached to the word when its reading changes. */
+        fun swapReading(key: String): Review {
+            val replacement = otherReadings[key] ?: return this
+            val current = tokens.firstOrNull { it.key == key } as? Detected.Cashtag ?: return this
+            if (tokens.any { it.key == replacement.key }) return this
+            return copy(
+                tokens = tokens.map { if (it.key == key) replacement else it },
+                otherReadings = otherReadings - key + (replacement.key to current),
+                bounds = bounds[key]?.let { bounds - key + (replacement.key to it) } ?: bounds,
+                checked = if (key in checked) checked - key + replacement.key else checked,
+                focused = if (focused == key) replacement.key else focused,
+            )
+        }
+
         /** Looking at the source in batch mode never changes what will be sent. */
         fun focus(key: String): Review {
             val token = tokens.firstOrNull { it.key == key } ?: return this
@@ -167,6 +183,11 @@ internal class ScreenshotViewModel(app: Application) : AndroidViewModel(app) {
         return decodeScreenshot(bytes)
     }
 
+    fun swapReading(key: String) {
+        val ready = state as? CaptureState.Review ?: return
+        val replacement = ready.otherReadings[key] ?: return
+        state = ready.swapReading(key).focus(replacement.key)
+    }
     fun toggle(key: String) { (state as? CaptureState.Review)?.let { state = it.toggle(key) } }
     fun focus(key: String) { (state as? CaptureState.Review)?.let { state = it.focus(key) } }
     fun switchMode() { (state as? CaptureState.Review)?.let { state = it.switchMode() } }

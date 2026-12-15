@@ -63,3 +63,25 @@ internal fun initialSelection(tokens: List<Detected>): Set<String> =
 
 internal fun approvedQueries(tokens: List<Detected>, selected: Set<String>): List<String> =
     tokens.filter { it.key in selected }.map { it.query }
+
+// Same xStocks as worker/src/canonical.ts. This list only gates a closer look at the
+// screenshot. Never infer a symbol from the list, clipboard, sender, or nearby prose.
+private val xStockBases = setOf("NVDA", "TSLA", "AAPL", "SPY", "MSTR", "COIN")
+
+/** A low-resolution pass can confuse a lowercase x with y. Require both crops to agree. */
+internal fun rereadXStocks(
+    tokens: List<Detected>,
+    read: (Detected.Cashtag, padding: Float) -> String?,
+): Map<String, Detected.Cashtag> = buildMap {
+    var remaining = 2 // At most four short, local OCR jobs per screenshot.
+    for (token in tokens) {
+        if (token !is Detected.Cashtag || !token.symbol.endsWith('y', ignoreCase = true)) continue
+        val base = token.symbol.dropLast(1).uppercase()
+        if (base !in xStockBases) continue
+        val candidate = Detected.Cashtag(base + "x")
+        if (tokens.any { it.key == candidate.key }) continue
+        if (remaining-- <= 0) break
+        fun confirmed(padding: Float) = read(token, padding)?.trim().equals(candidate.query, ignoreCase = true)
+        if (confirmed(.15f) && confirmed(.55f)) put(token.key, candidate)
+    }
+}

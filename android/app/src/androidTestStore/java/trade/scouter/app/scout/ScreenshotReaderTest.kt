@@ -62,4 +62,23 @@ class ScreenshotReaderTest {
         assertEquals(batch, batch.focus("injected"))
         assertEquals(batch, batch.toggle("injected"))
     }
+
+    @Test fun readsAnXStockCardAndKeepsALiteralYDistinct() {
+        for (symbol in listOf("NVDAx", "NVDAY")) {
+            val bitmap = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(16, 19, 25))
+            val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 28f }
+            canvas.drawText("WATCHLIST  •  NVIDIA xStock", 260f, 260f, ink)
+            ink.textSize = 92f
+            ink.isFakeBoldText = true
+            canvas.drawText("$" + symbol, 260f, 362f, ink)
+            ink.textSize = 44f
+            canvas.drawText("Also following \$WIF", 104f, 540f, ink)
+            val result = recognizeTokens(bitmap)
+            assertEquals(listOf("$" + symbol.uppercase(), "\$WIF"), result.tokens.map { it.key })
+            assertEquals(setOf(result.tokens.first().key), result.checked)
+            assertTrue(result.bounds.getValue(result.tokens.first().key).contains(380, 320))
+        }
+    }
 }

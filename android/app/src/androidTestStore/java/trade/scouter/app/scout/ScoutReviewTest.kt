@@ -48,7 +48,7 @@ class ScoutReviewTest {
         compose.setContent {
             ScouterTheme {
                 ScreenshotReview(current, { current = current.toggle(it) }, { opened++ }, {}, {},
-                    { current = current.focus(it) }, { current = current.switchMode() }, {})
+                    { current = current.focus(it) }, { current = current.switchMode() }, {}, { current = current.swapReading(it) })
             }
         }
         compose.onNodeWithText("Check \$WIF").assertIsDisplayed()
@@ -71,6 +71,45 @@ class ScoutReviewTest {
         }
     }
 
+    @Test fun closeReadIsVisibleReversibleAndRequiresApproval() {
+        val original = Detected.Cashtag("NVDAy")
+        val corrected = Detected.Cashtag("NVDAx")
+        val box = android.graphics.Rect(10, 10, 55, 40)
+        val raw = CaptureState.Review(
+            Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888),
+            listOf(original, Detected.Cashtag("WIF")),
+            bounds = mapOf(original.key to box),
+            otherReadings = mapOf(original.key to corrected),
+        )
+        val reviewed = raw.swapReading(original.key)
+        assertEquals(raw, reviewed.swapReading(corrected.key))
+        assertEquals(reviewed, reviewed.swapReading("unrecognized"))
+        assertEquals(box, reviewed.bounds.getValue(corrected.key))
+        assertEquals(corrected.key, reviewed.focused)
+        assertEquals(setOf(corrected.key), reviewed.checked)
+        val batch = reviewed.switchMode().toggle("\$WIF").swapReading(corrected.key)
+        assertEquals(listOf("\$NVDAy", "\$WIF"), approvedQueries(batch.tokens, batch.checked))
+        assertEquals("\$WIF", batch.focused)
+
+        var sent = emptyList<String>()
+        var current by androidx.compose.runtime.mutableStateOf(reviewed)
+        compose.setContent {
+            ScouterTheme {
+                ScreenshotReview(current, { current = current.toggle(it) },
+                    { sent = approvedQueries(current.tokens, current.checked) }, {}, {},
+                    { current = current.focus(it) }, { current = current.switchMode() }, {},
+                    { current = current.swapReading(it) })
+            }
+        }
+        compose.onNodeWithText("Check \$NVDAx").assertIsDisplayed()
+        compose.onNodeWithText("Use \$NVDAy").performScrollTo().performClick()
+        compose.onNodeWithText("Check \$NVDAy").assertIsDisplayed()
+        compose.onNodeWithText("Use \$NVDAx").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(sent.isEmpty()) }
+        compose.onNodeWithText("Check \$NVDAx").performClick()
+        compose.runOnIdle { assertEquals(listOf("\$NVDAx"), sent) }
+    }
+
     @Test fun expiredReviewNeedsAFreshImageOrManualEntry() {
         var manual = ""
         val vm = ScreenshotViewModel(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as android.app.Application)
@@ -78,7 +117,7 @@ class ScoutReviewTest {
         assertEquals(CaptureState.Expired, vm.state)
         assertTrue(vm.queries().isEmpty())
         compose.setContent {
-            ScouterTheme { ScreenshotReview(vm.state, {}, {}, {}, {}, {}, {}, { manual = it }) }
+            ScouterTheme { ScreenshotReview(vm.state, {}, {}, {}, {}, {}, {}, { manual = it }, {}) }
         }
         compose.onNodeWithText("Review closed").assertIsDisplayed()
         compose.onNodeWithText("Choose another image").assertIsDisplayed()

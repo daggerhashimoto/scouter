@@ -93,6 +93,7 @@ internal fun ScreenshotReview(
     onFocus: (String) -> Unit,
     onSwitchMode: () -> Unit,
     onManual: (String) -> Unit,
+    onSwapReading: (String) -> Unit,
 ) {
     var inspecting by remember { mutableStateOf(false) }
     val ready = state as? CaptureState.Review
@@ -102,7 +103,7 @@ internal fun ScreenshotReview(
         return
     }
     if (ready != null && image != null && ready.tokens.isNotEmpty()) {
-        Picks(ready, image, onClose, onFocus, onToggle, onSwitchMode, onScout, onPick) { inspecting = true }
+        Picks(ready, image, onClose, onFocus, onToggle, onSwitchMode, onScout, onPick, onSwapReading) { inspecting = true }
         return
     }
     GlassScreen(Modifier.obsidianBackdrop().safeDrawingPadding()) {
@@ -179,6 +180,7 @@ private fun Picks(
     switch: () -> Unit,
     scout: () -> Unit,
     pick: () -> Unit,
+    swapReading: (String) -> Unit,
     inspect: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().obsidianBackdrop().safeDrawingPadding().padding(horizontal = 20.dp)) {
@@ -205,6 +207,16 @@ private fun Picks(
                     ready.tokens.forEachIndexed { index, token ->
                         if (index > 0) GlassDivider(Modifier.padding(horizontal = 16.dp))
                         PickRow(token, ready, focus, toggle)
+                        ready.otherReadings[token.key]?.let { other ->
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Check the last letter", style = HudType.Label, color = TextSecondary)
+                                QuietAction("Use ${other.query}", { swapReading(token.key) }, color = IrisMint)
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))

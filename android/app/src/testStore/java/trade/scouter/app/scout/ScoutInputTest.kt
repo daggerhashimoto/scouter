@@ -107,4 +107,34 @@ class ScoutInputTest {
         assertEquals(listOf("\$TSLAx"), approvedQueries(matches.tokens, initialSelection(matches.tokens)))
         assertFalse(address in initialSelection(matches.tokens))
     }
+
+    @Test fun aTickerNeedsTwoMatchingCloseReadsBeforeChangingTheLastLetter() {
+        val input = screenshotTokens(listOf("\$NVDAy"))
+        val readings = mutableListOf("\$NVDAX", "\$NVDAx")
+        val confirmed = rereadXStocks(input) { _, _ -> readings.removeAt(0) }
+        assertEquals(mapOf("\$NVDAY" to Detected.Cashtag("NVDAx")), confirmed)
+        assertTrue(readings.isEmpty())
+        assertEquals(listOf(Detected.Cashtag("NVDAy")), input)
+        assertEquals(input, selectedTokens("\$NVDAy"))
+        assertEquals("\$NVDAy", searchQuery("\$NVDAy"))
+        for (uncertain in listOf(null, "", "\$NVDAy", "\$OTHER", "NVDAx", "\$NVDAx \$JUP", "\$NVDAxx")) {
+            var first = true
+            assertTrue(rereadXStocks(input) { _, _ ->
+                if (first) { first = false; "\$NVDAx" } else uncertain
+            }.isEmpty())
+        }
+    }
+
+    @Test fun rereadsStayBoundedAndNeverMergeTwoTickersOrTouchMints() {
+        val untouched = screenshotTokens(listOf("\$NVDAx \$NVDAY \$WIF \$HONEY \$AAPLx $address"))
+        assertTrue(rereadXStocks(untouched) { _, _ -> error("No extra read expected") }.isEmpty())
+        val candidates = screenshotTokens(listOf("\$tslay \$AAPLy \$SPYY \$COINy \$MSTRY"))
+        var reads = 0
+        val confirmed = rereadXStocks(candidates) { token, _ ->
+            reads++
+            token.key.dropLast(1) + "X"
+        }
+        assertEquals(4, reads)
+        assertEquals(listOf("TSLAx", "AAPLx"), confirmed.values.map { it.symbol })
+    }
 }
