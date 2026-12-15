@@ -241,7 +241,10 @@ fun SheetHost(
         }
 
         layout(w, h) {
-            scrim.placeWithLayer(0, 0) { alpha = e * lerp(0.24f, 0.46f, p) }
+            scrim.placeWithLayer(0, 0) {
+                val dim = if (trade.scouter.app.BuildConfig.HAS_SCANNER) lerp(0.24f, 0.46f, p) else lerp(0.53f, 0.62f, p)
+                alpha = e * dim
+            }
             tab?.placeWithLayer(w - tab.width, anchor - tab.height / 2) { alpha = e * hudness }
             glass.placeWithLayer(x, y, layerBlock = layer)
             hudPlaceable?.placeWithLayer(x, y) {

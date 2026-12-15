@@ -146,7 +146,7 @@ internal fun SpottedBody(
                     ) {
                         Text("Watches · ${controls.alerts.size}", Modifier.weight(1f), style = AppType.CardTitle, color = TextPrimary)
                         if (!controls.enabled) QuietAction("Enable alerts", controls.enable, color = Amber)
-                        if (real.isNotEmpty()) DisclosureGlyph(IrisMint, up = expanded)
+                        if (real.isNotEmpty()) DisclosureGlyph(IrisMint, up = expanded, modifier = Modifier.size(14.dp, 10.dp))
                     }
                 }
                 if (expanded) items(controls.alerts, key = { "watch-" + it.mint }) { watch ->

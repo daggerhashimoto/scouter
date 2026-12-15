@@ -47,9 +47,14 @@ import trade.scouter.app.ui.theme.TextSecondary
 
 /** A null ticket reserves the quote layout while fetching, without keeping old amounts on screen. */
 @Composable
-internal fun QuoteSummary(ticket: SwapTicket?, max: Boolean = false) {
+internal fun QuoteSummary(ticket: SwapTicket?, max: Boolean = false, showProvider: Boolean = true) {
     Column(Modifier.fillMaxWidth().glassInset(RoundedCornerShape(16.dp))) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            if (showProvider && !BuildConfig.HAS_SCANNER && ticket != null) {
+                val router = ticket.order.router?.trim()?.takeIf { it.isNotBlank() }
+                Text(listOfNotNull("Jupiter quote", router).joinToString(" · "),
+                    Modifier.padding(bottom = 8.dp), style = HudType.Label, color = TextSecondary)
+            }
             QuoteAmounts(ticket, max)
             GlassDivider(Modifier.padding(vertical = 10.dp))
             QuoteDetail("Minimum received", ticket?.let { order ->
@@ -170,9 +175,11 @@ internal fun QuoteDetail(label: String, value: String?, valueColor: Color = Text
 
 @Composable
 private fun SpotComparison(check: SpotCheck) {
+    val neutral = !BuildConfig.HAS_SCANNER && check.subCent && !check.warning
+    val value = if (neutral) "Under $0.01 apart" else check.value
     val color = when {
         !BuildConfig.HAS_SCANNER && check.warning -> Amber
-        !BuildConfig.HAS_SCANNER && check.subCent -> TextSecondary
+        neutral -> TextSecondary
         check.position == SpotPosition.BELOW -> Coral
         check.warning -> Amber
         check.position == SpotPosition.ABOVE -> Color(0xFF7DDFB3)
@@ -181,7 +188,7 @@ private fun SpotComparison(check: SpotCheck) {
     Column(
         Modifier.fillMaxWidth().background(color.copy(alpha = 0.055f))
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .clearAndSetSemantics { contentDescription = "Value received. ${check.text}" },
+            .clearAndSetSemantics { contentDescription = if (neutral) "$value at CoinGecko spot" else "Value received. ${check.text}" },
     ) {
         FlowRow(
             Modifier.fillMaxWidth(),
@@ -191,7 +198,7 @@ private fun SpotComparison(check: SpotCheck) {
         ) {
             Text(check.label, Modifier.padding(end = 10.dp), style = HudType.Value, color = TextSecondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (check.position == SpotPosition.ABOVE || check.position == SpotPosition.BELOW) {
+                if (!neutral && (check.position == SpotPosition.ABOVE || check.position == SpotPosition.BELOW)) {
                     ArrowGlyph(
                         color,
                         Modifier.size(12.dp, 10.dp).graphicsLayer {
@@ -200,7 +207,7 @@ private fun SpotComparison(check: SpotCheck) {
                         stroke = 1.6.dp,
                     )
                 }
-                Text(check.value, style = HudType.ValueStrong, color = color)
+                Text(value, style = HudType.ValueStrong, color = color)
             }
         }
         check.usdSummary?.let { summary ->

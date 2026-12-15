@@ -162,7 +162,7 @@ internal fun ConfirmSwapDialog(
                         ReasonLine(listOfNotNull("Scouter check", badge?.label, token?.let(::reasonLine)).joinToString(" · "), accent)
                         Spacer(Modifier.height(12.dp))
                     }
-                    QuoteSummary(ticket)
+                    QuoteSummary(ticket, showProvider = false)
                     Spacer(Modifier.height(16.dp))
                     QuoteDetail("Jupiter route", ticket.order.router?.takeIf { it.isNotBlank() } ?: "Unavailable")
                     ticket.preparedFor?.let {

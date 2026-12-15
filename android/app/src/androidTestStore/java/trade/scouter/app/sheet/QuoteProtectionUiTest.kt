@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import trade.scouter.app.data.FairPrice
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -54,6 +56,16 @@ class QuoteProtectionUiTest {
         compose.onNodeWithText("Refresh quote").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, refreshed) }
         compose.onNodeWithText("−100.00%").assertDoesNotExist()
+    }
+
+    @Test fun tinyDifferencesUseNeutralLanguageAndKeepTheProvider() {
+        val fair = FairPrice(quoteValueInUsd = 5.0, quoteValueOutUsd = 5.004, spreadBps = -8.0)
+        val quote = ticket.copy(order = ticket.order.copy(priceImpact = -.001, fairPrice = fair, router = "Iris"))
+        compose.setContent { ScouterTheme { QuoteSummary(quote) } }
+        compose.onNodeWithText("Jupiter quote · Iris").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Under $0.01 apart", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("0.00%").assertIsDisplayed()
+        compose.onNodeWithText("Quote paused").assertDoesNotExist()
     }
 
     @Test fun aBlockedPreparedOrderOnlyAllowsCancellation() {

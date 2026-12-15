@@ -481,7 +481,9 @@ private fun TradeForm(
     if (!BuildConfig.HAS_SCANNER && custom) {
         if (swap.usd != null) {
             val quote = remember { BringIntoViewRequester() }
-            LaunchedEffect(swap.quoting, swap.ticket, swap.unavailable) { quote.bringIntoView() }
+            LaunchedEffect(swap.quoting, swap.ticket, swap.unavailable) {
+                if (swap.ticket == null) quote.bringIntoView()
+            }
             Box(Modifier.bringIntoViewRequester(quote)) { QuoteStrip(swap, pay) }
         }
     } else QuoteStrip(swap, pay)
@@ -558,6 +560,13 @@ private fun TradeForm(
             accent = ctaAccent,
             leading = { FingerprintGlyph(ctaAccent, Modifier.size(22.dp).clearAndSetSemantics {}) },
         )
+    }
+    if (!BuildConfig.HAS_SCANNER && swap.ticket != null && !swap.quoting && !initialDetails) {
+        // The estimate may be taller than its placeholder. Reveal the whole decision, including
+        // refresh/compare on a paused quote, without moving focus onto a wallet action.
+        val end = remember { BringIntoViewRequester() }
+        Spacer(Modifier.height(8.dp).fillMaxWidth().bringIntoViewRequester(end))
+        LaunchedEffect(swap.ticket) { end.bringIntoView() }
     }
     var details by rememberSaveable { mutableStateOf(initialDetails) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
