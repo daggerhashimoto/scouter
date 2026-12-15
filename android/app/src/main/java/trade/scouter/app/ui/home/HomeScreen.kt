@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -420,7 +421,10 @@ private fun SearchCard(onSearch: (String) -> Unit) {
                     onValueChange = { input = it; issue = null },
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = "Token ticker or address" }
+                        .semantics {
+                            contentDescription = "Token ticker or address"
+                            issue?.let { error(it.detail) }
+                        }
                         .padding(vertical = 14.dp),
                     singleLine = true,
                     textStyle = AppType.Body.copy(fontSize = HudType.Cta.fontSize, color = TextPrimary),

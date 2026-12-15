@@ -231,8 +231,10 @@ private fun requestQuickTile(context: Context, onResult: (Boolean) -> Unit) {
 /** A native selectable TextView exposes the same Android text-action menu as other apps. */
 @Composable
 private fun SelectionHelp() {
+    val context = LocalContext.current
+    val label = remember(context) { context.applicationInfo.loadLabel(context.packageManager) }
     Text(
-        "Long-press SKR below. In the text menu, choose Select to Scout. Look under ⋮ or use Share → Scouter if needed.",
+        "Long-press SKR, then tap ⋮ and Select to Scout. If it’s missing, use Share → $label.",
         style = AppType.Body, color = TextSecondary,
     )
     Spacer(Modifier.height(12.dp))

@@ -120,6 +120,7 @@ import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.EmphasizedDecelerate
 import trade.scouter.app.ui.components.FingerprintGlyph
 import trade.scouter.app.ui.components.GlassChip
+import trade.scouter.app.ui.components.InputTouchArea
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.HoldToConfirm
 import trade.scouter.app.ui.components.PrimaryCta
@@ -756,7 +757,10 @@ private fun StandardAmount(swap: SwapUiState, actions: SwapActions, focusRequest
         CustomAmount(
             swap.customText, actions,
             Modifier.focusRequester(field).onFocusChanged { editing = it.isFocused }
-                .semantics { if (issue != null) error(issue) },
+                .semantics {
+                    contentDescription = "Amount in USD"
+                    if (issue != null) error(issue)
+                },
         ) {
             if (parseUsd(swap.customText) != null && !swap.busy) {
                 keyboard?.hide()
@@ -777,7 +781,7 @@ private fun StandardAmount(swap: SwapUiState, actions: SwapActions, focusRequest
 private fun CustomAmount(
     text: String,
     actions: SwapActions,
-    field: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     submit: () -> Unit = actions.onSubmitCustom,
 ) {
     Row(
@@ -786,7 +790,7 @@ private fun CustomAmount(
     ) {
         Text("$", style = HudType.ValueStrong, color = TextMuted)
         Spacer(Modifier.width(4.dp))
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text("Amount in USD", style = HudType.Value, color = TextFaint)
             BasicTextField(
                 value = text,
@@ -796,10 +800,15 @@ private fun CustomAmount(
                 cursorBrush = SolidColor(Mint),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = field.fillMaxWidth(),
+                decorationBox = { InputTouchArea(it) },
+                modifier = modifier.fillMaxWidth(),
             )
         }
-        GlassChip("Quote", selected = text.isNotBlank(), onClick = submit, modifier = Modifier.width(if (!BuildConfig.HAS_SCANNER && compactLayout()) 94.dp else 78.dp))
+        GlassChip(
+            "Quote", selected = text.isNotBlank(), onClick = submit,
+            modifier = Modifier.width(if (!BuildConfig.HAS_SCANNER && compactLayout()) 94.dp else 78.dp),
+            role = if (BuildConfig.HAS_SCANNER) Role.RadioButton else Role.Button,
+        )
     }
 }
 

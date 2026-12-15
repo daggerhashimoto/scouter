@@ -100,6 +100,9 @@ class ScoutReviewTest {
         }
         compose.onNodeWithText("Select to Scout").performClick()
         compose.waitForIdle()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val label = context.applicationInfo.loadLabel(context.packageManager)
+        compose.onNodeWithText("Share → $label.", substring = true).assertExists()
         onView(withText("SKR")).check(matches(withId(R.id.scout_selection_sample)))
     }
 

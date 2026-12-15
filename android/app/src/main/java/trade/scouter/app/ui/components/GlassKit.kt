@@ -164,9 +164,24 @@ fun StatusBadge(kind: BadgeKind, modifier: Modifier = Modifier) {
     )
 }
 
+/** Keep the touch target inside the text field so tapping above or below the text also edits it. */
+@Composable
+internal fun InputTouchArea(content: @Composable () -> Unit) {
+    if (trade.scouter.app.BuildConfig.HAS_SCANNER) content()
+    else Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        content()
+    }
+}
+
 /** Amount or action chip. A solid mint fill marks the active amount. */
 @Composable
-fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GlassChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
+) {
     val shape = RoundedCornerShape(14.dp)
     val fill by animateColorAsState(if (selected) IrisMint else Color.White.copy(alpha = 0.045f), label = "chip")
     Box(
@@ -175,8 +190,8 @@ fun GlassChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
             .clip(shape)
             .background(fill)
             .border(1.dp, if (selected) IrisMint else Color.White.copy(alpha = 0.12f), shape)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { if (role == Role.RadioButton) this.selected = selected }
+            .clickable(role = role, onClick = onClick)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {

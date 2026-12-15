@@ -8,9 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -63,13 +68,20 @@ class AmountEntryTest {
             input.performTextReplacement(value)
             if (useIme) input.performImeAction() else compose.onNodeWithText("Quote").assertIsDisplayed().performClick()
         }
-        submit(if (useIme) "0" else "10001")
-        input.assertIsDisplayed().assertIsFocused()
-        compose.onNodeWithText(error).assertIsDisplayed()
-        submit(if (useIme) "5" else "0.01")
-        input.assertIsNotFocused()
-        compose.onNodeWithText(error).assertDoesNotExist()
-        compose.onNodeWithText("Updated quote").assertIsDisplayed()
+        for ((invalid, valid) in listOf("0" to "5", "10001" to "0.01")) {
+            input.performScrollTo().performClick()
+            submit(invalid)
+            input.assertIsDisplayed().assertIsFocused()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, error))
+                .assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithText("Quote").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            compose.onNodeWithText(error).assertIsDisplayed()
+            submit(valid)
+            input.assertIsNotFocused()
+            compose.onNodeWithText(error).assertDoesNotExist()
+            compose.onNodeWithText("Updated quote").assertIsDisplayed()
+        }
         compose.onNodeWithText("Details").performScrollTo().performClick()
         compose.onNodeWithText("Safety", ignoreCase = true).assertIsDisplayed()
     }

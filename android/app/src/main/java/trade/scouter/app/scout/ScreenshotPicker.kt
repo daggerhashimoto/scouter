@@ -32,7 +32,8 @@ internal fun rememberScreenshotPicker(onPicked: () -> Unit = {}): () -> Unit {
         try {
             picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Share a screenshot to Scouter from your gallery.", Toast.LENGTH_LONG).show()
+            val label = context.applicationInfo.loadLabel(context.packageManager)
+            Toast.makeText(context, "In your gallery, select the screenshot and tap Share → $label.", Toast.LENGTH_LONG).show()
         }
     }
 }

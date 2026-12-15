@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +69,7 @@ import trade.scouter.app.ui.components.CoinGeckoAttribution
 import trade.scouter.app.ui.components.CoinLogo
 import trade.scouter.app.ui.components.Emphasized
 import trade.scouter.app.ui.components.GlassChip
+import trade.scouter.app.ui.components.InputTouchArea
 import trade.scouter.app.scout.rememberScreenshotPicker
 import trade.scouter.app.ui.components.GlassDivider
 import trade.scouter.app.ui.components.MetricStrip
@@ -445,7 +447,7 @@ private fun HudError(title: String, message: String, showBack: Boolean, actions:
     Spacer(Modifier.height(10.dp))
     Text(message, style = HudType.Body, color = TextSecondary)
     Spacer(Modifier.height(14.dp))
-    GlassChip("Retry", selected = false, onClick = actions.onRetry)
+    GlassChip("Retry", selected = false, onClick = actions.onRetry, role = if (BuildConfig.HAS_SCANNER) Role.RadioButton else Role.Button)
 }
 
 /** Empty clipboard, search or share with nothing in it: explain why, and offer a search. */
@@ -518,7 +520,7 @@ fun SearchField(onSearch: (String) -> Unit, initial: String = "") {
             Modifier.fillMaxWidth().glassInset(CircleShape).padding(start = 16.dp, end = 5.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (input.isEmpty()) Text("\$TICKER or contract address", style = HudType.Body, color = TextMuted)
                 BasicTextField(
                     value = input,
@@ -531,10 +533,17 @@ fun SearchField(onSearch: (String) -> Unit, initial: String = "") {
                     cursorBrush = SolidColor(Mint),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Token ticker or contract address" },
+                    decorationBox = { InputTouchArea(it) },
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = "Token ticker or contract address"
+                        if (!BuildConfig.HAS_SCANNER && invalid) error(inputIssue(input).detail)
+                    },
                 )
             }
-            GlassChip("Scout", selected = input.isNotBlank(), onClick = submit, modifier = Modifier.heightIn(min = 38.dp))
+            GlassChip(
+                "Scout", selected = input.isNotBlank(), onClick = submit, modifier = Modifier.heightIn(min = 38.dp),
+                role = if (BuildConfig.HAS_SCANNER) Role.RadioButton else Role.Button,
+            )
         }
         if (invalid) {
             Text(
