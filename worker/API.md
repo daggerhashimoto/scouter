@@ -1,6 +1,6 @@
 # Scouter Worker API (v1)
 
-Both Android 0.6.0 editions use `https://api.scouter.trade` in **analyst** mode by default.
+Both Android editions use `https://api.scouter.trade` in **analyst** mode by default.
 The [health endpoint](https://api.scouter.trade/v1/health) reports the Worker version. The Worker and Android APKs are released independently.
 
 The examples below are real responses captured on 2026-12-10 from the same code running under

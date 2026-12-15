@@ -29,20 +29,25 @@ const checkImage=(file,w,h,colorType=2)=>{
   return png.byteLength
 }
 {
-  const folder='01-store/standard-0.6.0'
+  const folder='01-store/standard-0.6.1'
   checkImage(folder+'/banner.png',1200,600)
   const dir=path.join(root,folder,'previews')
   const files=d.standard.map(([id])=>id+'.png')
   assert.equal(files.length,8)
   assert.deepEqual(fs.readdirSync(dir).filter(f=>!f.startsWith('.')).sort(),files)
-  // Android captures have a fourth channel, unlike Chromium's RGB artboard exports.
-  for(const file of files)checkImage(folder+'/previews/'+file,1080,1920,6)
+  for(const file of files)checkImage(folder+'/previews/'+file,1080,1920)
+  checkImage(folder+'/editors-choice.png',1200,1200)
+  const editor=fs.readFileSync(path.join(root,folder,'editors-choice.txt'),'utf8')
+  const headline=editor.match(/^Headline\n(.+)$/m)?.[1]
+  const tag=editor.match(/^Tag\n(.+)$/m)?.[1]
+  assert(headline && headline.length<=50,'Check the Editor’s Choice headline')
+  assert(tag && tag.length<=12,'Check the Editor’s Choice tag')
   const listing=fs.readFileSync(path.join(root,folder,'listing.txt'),'utf8')
-  const subtitle=listing.match(/^Short description\n(.+)$/m)?.[1]
+  const subtitle=listing.match(/^Subtitle\n(.+)$/m)?.[1]
   assert(subtitle && subtitle.length<=50,'Check the Standard subtitle')
   const gallery=fs.readFileSync(path.join(root,'index.html'),'utf8')
   assert(gallery.includes('<p>'+subtitle+'</p>'),'Stale Standard subtitle in gallery')
-  console.log(folder,files.length+' Standard previews and banner verified')
+  console.log(folder,files.length+' Standard previews, banner and Editor’s Choice artwork verified')
 }
 {
   const folder='01-store'

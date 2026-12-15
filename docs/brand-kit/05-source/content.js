@@ -6,14 +6,14 @@ const scouter = {
   topTenShare,
   name: 'Scouter',
   standard: [
-    ['01-welcome','Welcome','Standard welcome guide with a sample SKR chart'],
-    ['02-screenshot','Screenshot','Review the tickers recognized in a screenshot before lookup'],
-    ['03-quick','Quick Scout','Add the Quick Scout tile or check the clipboard from Home'],
-    ['04-selection','Select to Scout','Select to Scout in the Android text toolbar for SKR'],
-    ['05-token','Token card','Token information with the mint, price and liquidity'],
-    ['06-chart','Chart','Interactive candlestick chart in the trade sheet'],
-    ['07-sandbox','Sandbox','Practice looking up tokens in a sample feed'],
-    ['08-comparison','Compare mints','Compare two SKR mints in Sandbox']
+    ['01-screenshot','Screenshot review','WIF and BONK selected from the four tickers in a screenshot'],
+    ['02-comparison','Compare mints','Two SKR results with different mint addresses, liquidity and holder counts'],
+    ['03-token','Token details','WIF price, mint address, top pool and share held by the ten largest holders'],
+    ['04-checks','Holder distribution','Mint and freeze authorities, top pool liquidity and the share held by the largest wallets'],
+    ['05-chart','Chart and quote','SKR candlestick chart and a Jupiter quote for a SOL to SKR swap'],
+    ['06-quick','Quick Scout','Home screen with the Quick Scout tile instructions expanded'],
+    ['07-spotted','Price history','Spotted shows the price change since the first check of SKR and WIF'],
+    ['08-practice','Practice swap','Sandbox receipt for a simulated SOL to SKR swap']
   ],
   // The unversioned listing and Seeker artwork below are the 0.5.9 archive.
   subtitle: 'Check Solana tokens in Telegram and your X feed',

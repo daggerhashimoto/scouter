@@ -1,51 +1,54 @@
 <a href="https://www.youtube.com/watch?v=T7Tt2ruNa4I"><img src="docs/readme/hero.png" width="100%" alt="Scouter. Trade from your feed on Solana Seeker. Watch the Full Scanner demo."></a>
 
 <p align="center">
-  <a href="#install"><strong>Install&nbsp;0.6.0</strong></a> ·
+  <a href="#install"><strong>Install&nbsp;0.6.1</strong></a> ·
+  <a href="#standard-on-android"><strong>Standard</strong></a> ·
   <a href="#for-judges"><strong>For&nbsp;judges</strong></a> ·
   <a href="#how-coingecko-api-is-used"><strong>CoinGecko</strong></a>
 </p>
 
-**Two tokens can share a ticker. Check the mint before you swap.** Scouter finds Solana tokens in screenshots, posts and chats on Android. Compare mints, inspect liquidity and check Jupiter quotes against CoinGecko prices.
+**Scouter is an Android app for looking up and trading Solana tokens.** Find a token in a screenshot, post or message. Check its mint address, liquidity and largest holders, then compare a Jupiter swap quote with the CoinGecko price.
 
 ## Install
 
-Choose one signed **0.6.0** APK for Android 8.0 or later (ARM64). Both include charts, alerts, Sandbox and wallet-approved swaps. Installing one replaces the other.
+Choose one signed APK for **Android 8.0 or later (ARM64)**. Both editions include charts, price alerts, practice swaps in Sandbox and live swaps with wallet approval.
 
-| Get APK | Setup and demo |
+| Download | How it works |
 | --- | --- |
-| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) | [Install on your phone](docs/INSTALL.md#standard-install-on-your-phone). Check a screenshot, copied text or a selection. No overlay or Accessibility service.<br>[Download MP4 (0:49)](docs/readme/standard-0.6.0.mp4?raw=1) |
-| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-scanner-0.6.0.apk) | [Install with ADB](docs/INSTALL.md#install-or-update). Enable the floating pill and automatic detection in X and Telegram.<br>[Watch demo (2:47)](https://www.youtube.com/watch?v=T7Tt2ruNa4I) |
+| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/scouter-0.6.1.apk) | [Install on your phone](docs/INSTALL.md#standard-install-on-your-phone). Pick a screenshot, select text or check a copied ticker. No overlay or Accessibility access needed.<br>[Standard demo · 0:50](docs/readme/standard-0.6.1.mp4?raw=1) |
+| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/scouter-scanner-0.6.1.apk) | [Install over USB with ADB](docs/INSTALL.md#install-or-update). Enable the floating pill and automatic token detection in X and Telegram.<br>[Full Scanner demo · 2:47](https://www.youtube.com/watch?v=T7Tt2ruNa4I) |
 
-[Install guide](docs/INSTALL.md) · [SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/SHA256SUMS) · [Release notes](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.0) · [0.6.0 source](https://github.com/daggerhashimoto/scouter/tree/v0.6.0)
+Both APKs use the same Android package. To switch editions and keep your history, install the other APK as an update.
+
+[Install guide](docs/INSTALL.md) · [SHA-256 checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/SHA256SUMS) · [Release notes](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.1) · [Source code](https://github.com/daggerhashimoto/scouter/tree/v0.6.1)
 
 ## Standard on Android
 
-- **Screenshot to Scout** — Share one image to Scouter or pick it on Home. Review the matches on your phone. Only checked tokens go to lookup. Mint addresses start unchecked.
-- **Quick Scout** — Copy a ticker or mint and tap the Quick Settings tile. Scouter reads the clipboard once and skips clips marked sensitive.
-- **Select to Scout** — Highlight text and choose **Select to Scout** in the Android text menu. In apps without that option, use **Share → Scouter**.
+- **Screenshot to Scout** — Share a screenshot with Scouter or tap **Choose screenshot** on Home. Tap a ticker to see where it appears in the image. Use **Choose several** to check more than one. You can change the selection with **Edit picks**.
+- **Quick Scout** — Copy a ticker or mint address and tap **Quick Scout** in Android Quick Settings. **Check clipboard** on Home does the same thing. Each tap reads the clipboard once and skips clips marked sensitive.
+- **Select to Scout** — Highlight a ticker in another app and choose **Select to Scout** from the text menu. If the app only offers **Share**, send the selected text to Scouter.
 
 <p align="center">
-  <a href="docs/brand-kit/01-store/standard-0.6.0/previews/02-screenshot.png"><img src="docs/brand-kit/01-store/standard-0.6.0/previews/02-screenshot.png" width="31%" alt="Review BONK, WIF and SKR from a screenshot before looking them up"></a>&nbsp;
-  <a href="docs/brand-kit/01-store/standard-0.6.0/previews/03-quick.png"><img src="docs/brand-kit/01-store/standard-0.6.0/previews/03-quick.png" width="31%" alt="Add Quick Scout to Android Quick Settings or check the clipboard from Home"></a>&nbsp;
-  <a href="docs/brand-kit/01-store/standard-0.6.0/previews/04-selection.png"><img src="docs/brand-kit/01-store/standard-0.6.0/previews/04-selection.png" width="31%" alt="Choose Select to Scout in the Android text menu with SKR highlighted"></a>
+  <a href="docs/brand-kit/01-store/standard-0.6.1/previews/01-screenshot.png"><img src="docs/brand-kit/01-store/standard-0.6.1/previews/01-screenshot.png" width="31%" alt="WIF and BONK selected from the four tickers in a screenshot"></a>&nbsp;
+  <a href="docs/brand-kit/01-store/standard-0.6.1/previews/03-token.png"><img src="docs/brand-kit/01-store/standard-0.6.1/previews/03-token.png" width="31%" alt="WIF price, mint address, top pool and share held by the ten largest holders"></a>&nbsp;
+  <a href="docs/brand-kit/01-store/standard-0.6.1/previews/05-chart.png"><img src="docs/brand-kit/01-store/standard-0.6.1/previews/05-chart.png" width="31%" alt="SKR candlestick chart and a Jupiter quote for a SOL to SKR swap"></a>
 </p>
 
-[See all eight Standard screens](docs/brand-kit/01-store/standard-0.6.0/#store-previews) · [Try the sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png)
+[All eight Standard screens on Seeker](docs/brand-kit/01-store/standard-0.6.1/#store-previews) · [Sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/v0.6.1/docs/readme/sample-feed.png)
 
 ## For judges
 
-**Start without a wallet.** The first two checks need no SOL or API keys. Screenshot recognition works offline. Token data and quotes need an internet connection.
+You can try these steps without a wallet, SOL or API keys. Screenshot recognition runs on the phone. Market data and quotes need an internet connection.
 
-1. **Check a screenshot in Standard.** Save [this Sandbox feed](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png) on your phone. Open **Home → Screenshot to Scout** and choose the image. Leave only WIF and BONK checked, then tap **Scout 2 tokens**. Pick one to see its price, mint and top pool.
-2. **Compare two SKR mints in either edition.** In Standard, open **Sandbox → Compare SKR mints**. In Full Scanner, tap **Try the pill** on Home and tap the red SKR pill. Compare the verified mint with the lookalike. Choose **Preview verified SKR → Practice swap**, pick an amount and review the fair-price check. **Simulate swap** moves no funds.
-3. **Try automatic detection in Full Scanner.** Enable [Floating pill and Token detection](docs/INSTALL.md#turn-on-token-detection). Open a post in X or a Telegram message containing `$TSLAx`. Tap the pill, scrub the chart and expand **Details** to see the permanent delegate, 24h flow, largest holders and top traders.
+1. **Look up two tokens in Standard.** Save the [sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/v0.6.1/docs/readme/sample-feed.png) and open **Home → Choose screenshot**. Tap **WIF → Choose several → BONK → Check 2 tokens**. Open WIF to inspect the mint and price. Tap **Edit picks** to return to the image.
+2. **Compare SKR mints and practice a swap.** In Standard, tap **Try a sample** on first launch or **Sandbox → Compare SKR mints** later. Tap **Show me why** to compare the addresses, liquidity and holders. Choose **Preview verified SKR → Practice swap**, pick an amount and review the quote. Tap **Practice swap** to see the simulated receipt.
+3. **Try automatic detection in Full Scanner.** [Set up the scanner](docs/INSTALL.md#turn-on-token-detection) and open a post in X or a Telegram message containing `$TSLAx`. Tap the pill, drag across the chart and expand **Details** to see the permanent delegate, trading activity and largest holders.
 
-For a wallet demo, open **Home → Connect with Seeker → Sign in with Solana**. After you approve the sign-in message, Home shows portfolio balances and, when available, your `.skr` name and Seeker Genesis Token badge. A live swap needs a separate transaction approval.
+**Optional wallet check.** In Standard, tap **Wallet** on Home. Connect your wallet and choose **Sign in with Solana**. After approval, you can see your portfolio and, when available, your `.skr` name and Seeker Genesis Token badge. Each live swap requires separate approval.
 
 ## On Solana Seeker
 
-**Full Scanner** opens a token card over X or Telegram. Check the mint, review the trade and return to the post. These Seeker captures show **Full Scanner 0.5.9**. The [Standard screens](#standard-on-android) show **0.6.0** on an Android 16 emulator.
+The [Full Scanner video](https://www.youtube.com/watch?v=T7Tt2ruNa4I) shows how the floating pill works in X and Telegram. These captures are from Full Scanner 0.5.9. The [Standard walkthrough](docs/readme/standard-0.6.1.mp4?raw=1) shows version 0.6.1 on Seeker.
 
 <p align="center">
   <a href="docs/brand-kit/02-seeker/home.png"><img src="docs/readme/home.png" width="31%" alt="Scouter 0.5.9 Home on Solana Seeker showing Seeker SGT badge, .skr domain, live CoinGecko Solana portfolio, and active scanner."></a>&nbsp;
@@ -70,7 +73,10 @@ For a wallet demo, open **Home → Connect with Seeker → Sign in with Solana**
 
 ## How CoinGecko API is used
 
-The [Scouter API](https://api.scouter.trade/v1/health) uses nine CoinGecko Analyst endpoints under `/onchain`.
+The [Scouter API](https://api.scouter.trade/v1/health) uses nine CoinGecko Analyst endpoints for prices, charts, holder data and wallet balances. The [fair-price check](worker/src/fairPrice.ts) compares a Jupiter quote with a recent CoinGecko spot price. It warns when the quoted output is more than 3% below that estimate.
+
+<details>
+<summary>See which endpoints power each feature</summary>
 
 | Feature | CoinGecko Analyst endpoints | How the data helps |
 | --- | --- | --- |
@@ -81,18 +87,20 @@ The [Scouter API](https://api.scouter.trade/v1/health) uses nine CoinGecko Analy
 | Wallet portfolio & Your bag | `wallets/{addr}/balances`, `wallets/{addr}/pnl` | Live Solana portfolio summary on Home (total USD, holdings count, SOL/USDC), plus per-token holdings, average buy price, unrealized P&L, and realized P&L inside the HUD and trade sheet. |
 | Spotted & ±10% alerts | `simple/networks/solana/token_price/{mints}` | Tracks `% since spotted` across your history and powers background Android `JobScheduler` ±10% price-move notifications. |
 
+</details>
+
 Scouter assigns the risk labels. Verification doesn’t guarantee safety. [Data sources and full API reference](worker/API.md).
 
 ## How Solana Mobile is used
 
-- [Seeker Connect](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/main/java/trade/scouter/app/ScouterApp.kt) uses Mobile Wallet Adapter (`https://scouter.trade`, verified via [`.well-known/assetlinks.json`](https://scouter.trade/.well-known/assetlinks.json)) for [Sign In With Solana](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/main/java/trade/scouter/app/MainViewModel.kt) and one-tap in-sheet wallet connect.
-- Seed Vault requests [separate approval](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/main/java/trade/scouter/app/sheet/SheetViewModel.kt) for each mainnet swap on Seeker after client-side [wire transaction verification](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/main/java/trade/scouter/app/swap/TxInspector.kt).
+- [Seeker Connect](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/main/java/trade/scouter/app/ScouterApp.kt) uses Mobile Wallet Adapter (`https://scouter.trade`, verified via [`.well-known/assetlinks.json`](https://scouter.trade/.well-known/assetlinks.json)) for [Sign In With Solana](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/main/java/trade/scouter/app/MainViewModel.kt) and one-tap in-sheet wallet connect.
+- Seed Vault requests [separate approval](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/main/java/trade/scouter/app/sheet/SheetViewModel.kt) for each mainnet swap on Seeker after client-side [wire transaction verification](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/main/java/trade/scouter/app/swap/TxInspector.kt).
 - Home and the swap confirmation dialog show your [Seeker Genesis Token badge and primary `.skr` name](worker/src/identity.ts) when available.
-- For price alerts, turn on **Watch ±10%** in Details or **Alert ±10%** in Spotted. Android checks watched tokens periodically and opens the trade sheet when you tap an alert.
+- In Standard, tap **Watch ±10%** on a token and manage alerts in **Spotted → Watches**. Android checks prices periodically. Tap a notification to reopen the token.
 
 ## Architecture and privacy
 
-**Standard** processes the image or text you choose on the phone. It sends selected token queries to the Worker. It never requests permission to draw over other apps.
+**Standard** opens a regular Android activity for the result. Its background is translucent, so the previous app can remain visible until you dismiss the card. Standard has no overlay permission or Accessibility service. For screenshots, it sends only the tickers and addresses you confirm for lookup.
 
 **Full Scanner** automatically looks up matches while the pill and token detection are on. On Android 14 and later, [Read open X posts](docs/INSTALL.md#optional-reading-for-open-x-posts) can use temporary captures of the X window. You can switch it off separately.
 
@@ -114,17 +122,17 @@ In either edition, a matched address can be a wallet address. Screenshots and su
 
 ## Build and verify
 
-Build both APKs from the [`v0.6.0` tag](https://github.com/daggerhashimoto/scouter/tree/v0.6.0). It contains the exact Android sources and manifest checks for this release. The Kotlin and Jetpack Compose app uses the hosted Worker by default. Provider keys stay on the server.
+Use the [`v0.6.1` tag](https://github.com/daggerhashimoto/scouter/tree/v0.6.1) to build the Android release. It includes both editions and the checks for their compiled manifests. The Kotlin and Jetpack Compose app uses the hosted Worker by default. Provider keys stay on the server.
 
 - [Android](android/README.md#build) · JDK 25 and Android SDK 37
 - [Worker](worker/README.md#setup) · Node.js 22 and npm 10 · [`.env.example`](.env.example)
 
 <details>
-<summary>Build 0.6.0 from a fresh checkout and run the tests</summary>
+<summary>Build 0.6.1 from a fresh checkout and run the tests</summary>
 
 ```sh
-git clone --depth 1 --branch v0.6.0 https://github.com/daggerhashimoto/scouter.git scouter-0.6.0
-cd scouter-0.6.0/android
+git clone --depth 1 --branch v0.6.1 https://github.com/daggerhashimoto/scouter.git scouter-0.6.1
+cd scouter-0.6.1/android
 ./gradlew \
   testStoreDebugUnitTest \
   testScannerDebugUnitTest \
@@ -155,6 +163,7 @@ Built for [Long Tail · Seeker Mobile Apps](https://superteam.fun/earn/listing/l
 | 13 | Published [v0.5.5](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.5), submitted `0.5.6` for dApp Store review and added guided SKR mint comparison in `0.5.7`. |
 | 14 | Shipped interactive charts, price alerts, portfolio balances and transaction checks in [v0.5.8](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.8). [v0.5.9](https://github.com/daggerhashimoto/scouter/releases/tag/v0.5.9) added the Seeker setup guide, improved swap confirmation and separated the Standard APK. |
 | 15 | Released [v0.6.0](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.0) with screenshot review, a Quick Settings clipboard action and Android text selection in Standard. Full Scanner retains the floating pill and automatic detection. |
+| 16 | [v0.6.1](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.1) adds highlighted screenshot matches, editable selections, a second check for misread xStock symbols and separate controls for price watches in Standard. |
 
 </details>
 
@@ -162,4 +171,4 @@ Built for [Long Tail · Seeker Mobile Apps](https://superteam.fun/earn/listing/l
 
 Powered by [CoinGecko API](https://www.coingecko.com/en/api) · [Jupiter](https://jup.ag/) · [Solana Mobile](https://solanamobile.com/) · [Inter](https://rsms.me/inter/)
 
-[Website](https://scouter.trade/) · [Support](https://scouter.trade/support/) · [Terms](https://scouter.trade/terms/) · [Brand kit](docs/brand-kit/) · [Standard store assets](docs/brand-kit/01-store/standard-0.6.0/) · [AGPL-3.0-only](LICENSE)
+[Website](https://scouter.trade/) · [Support](https://scouter.trade/support/) · [Terms](https://scouter.trade/terms/) · [Brand kit](docs/brand-kit/) · [Standard store assets](docs/brand-kit/01-store/standard-0.6.1/) · [AGPL-3.0-only](LICENSE)

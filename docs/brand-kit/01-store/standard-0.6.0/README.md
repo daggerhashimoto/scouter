@@ -1,10 +1,12 @@
-# Scouter Standard 0.6.0
+# Scouter Standard 0.6.0 archive
+
+For the current listing and Seeker captures, see [Standard 0.6.1](../standard-0.6.1/).
 
 [Listing text](listing.txt) · [Reviewer instructions](reviewer-notes.md) · [App icon](../icon.png) · [Banner](banner.png) · [All eight PNGs](previews/)
 
 Use [`scouter-0.6.0.apk`](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) for this listing. The package is `trade.scouter.app`, version code 16. Standard opens on request and has no overlay permission or Accessibility service.
 
-[Download the Standard demo (0:49 MP4)](../../../readme/standard-0.6.0.mp4?raw=1) · [Try the sample feed](../../../INSTALL.md#standard-060) · [Privacy policy](https://scouter.trade/privacy/)
+[Download the Standard demo (0:49 MP4)](../../../readme/standard-0.6.0.mp4?raw=1) · [Try the sample feed](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/docs/INSTALL.md#standard-060) · [Privacy policy](https://scouter.trade/privacy/)
 
 ## Store previews
 

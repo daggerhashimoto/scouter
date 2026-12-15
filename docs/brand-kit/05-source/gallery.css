@@ -26,6 +26,9 @@ nav{margin-left:auto;color:var(--muted);gap:26px}
 .sample{overflow:hidden;border:1px solid var(--line);border-radius:26px;background:#131721;box-shadow:0 20px 50px #0002;container-type:inline-size}
 .cover{position:relative;aspect-ratio:2.23;overflow:hidden}
 .cover a{display:block;height:100%}.cover img{width:100%;height:100%;object-fit:cover}
+.app label{display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer}
+.app input{accent-color:var(--mint)}
+.sample:not(:has(input:checked)) .back{display:none}
 .back{position:absolute;width:10.5%;top:31%;left:4.1%;pointer-events:none}
 .app{position:relative;margin:-8.6% 4.6% 5%;z-index:1}
 .app img{width:29%;border-radius:27%;border:1px solid #ffffff12}

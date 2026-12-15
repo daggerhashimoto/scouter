@@ -20,7 +20,7 @@ function copyButton(text,label,show){
   return b
 }
 byId('standard-shots').innerHTML=scouter.standard.map(([id,label,alt])=>
-  art('01-store/standard-0.6.0/previews/'+id+'.png',id.slice(0,2)+'  '+label,alt)
+  art('01-store/standard-0.6.1/previews/'+id+'.png',id.slice(0,2)+'  '+label,alt)
 ).join('')
 
 function renderArchive(){

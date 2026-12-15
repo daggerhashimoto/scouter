@@ -1,16 +1,16 @@
 # Scouter for Android
 
-Native Kotlin and Jetpack Compose app for Android and Solana Seeker. Both [signed APKs](../docs/INSTALL.md) use `trade.scouter.app`, version code 16, minSdk 26 and target SDK 37.
+Native Kotlin and Jetpack Compose app for Android and Solana Seeker. Both [signed APKs](../docs/INSTALL.md) use `trade.scouter.app`, version code 17, minSdk 26 and target SDK 37.
 
 ## Build
 
-The [v0.6.0 tag](https://github.com/daggerhashimoto/scouter/tree/v0.6.0/android) contains both editions and their manifest checks. The Android sources on `main` still target 0.5.9. Use the tagged checkout below to reproduce the release.
+The [v0.6.1 tag](https://github.com/daggerhashimoto/scouter/tree/v0.6.1/android) contains both editions and their manifest checks. Use the tagged checkout below to build this release. The default branch can have newer documentation than its Android sources.
 
 You need JDK 25, Android SDK 37 (`platforms;android-37.0`) and Android Build Tools with `aapt2`. Set `JAVA_HOME` and `ANDROID_HOME` to your local installations.
 
 ```sh
-git clone --depth 1 --branch v0.6.0 https://github.com/daggerhashimoto/scouter.git scouter-0.6.0
-cd scouter-0.6.0/android
+git clone --depth 1 --branch v0.6.1 https://github.com/daggerhashimoto/scouter.git scouter-0.6.1
+cd scouter-0.6.1/android
 ./gradlew :app:testStoreDebugUnitTest :app:testScannerDebugUnitTest \
   :app:assembleStoreDebug :app:assembleScannerDebug :app:lintStoreDebug :app:lintScannerDebug
 ../scripts/check-editions.sh \
@@ -18,7 +18,7 @@ cd scouter-0.6.0/android
   app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
 
-The [manifest check](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/scripts/check-editions.sh) inspects the compiled APKs, including permissions contributed by libraries. It fails if Standard declares the overlay permission, pill service, Accessibility service or broad image access.
+The [manifest check](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/scripts/check-editions.sh) inspects the compiled APKs, including permissions contributed by libraries. It fails if Standard declares the overlay permission, pill service, Accessibility service or broad image access.
 
 ### Android build variants
 
@@ -26,7 +26,7 @@ Both editions support search, text sharing, Sandbox, price alerts, wallet signin
 
 | Flavor | Entry points | Test on a phone |
 | --- | --- | --- |
-| `store` · Standard | Share or pick one screenshot, check the clipboard with Quick Scout, or use Select to Scout in the text menu. | [Try all three actions](../docs/INSTALL.md#standard-060) |
+| `store` · Standard | Share or pick one screenshot, check the clipboard with Quick Scout, or use Select to Scout in the text menu. | [Try all three actions](../docs/INSTALL.md#standard-061) |
 | `scanner` · Full Scanner (default) | The floating pill can use the clipboard or detect tokens automatically in X and Telegram. | [Enable the scanner](../docs/INSTALL.md#turn-on-token-detection) |
 
 For a debug install, use a clean emulator or test phone. Choose one of the commands below. The debug key differs from the published signing key, so a debug APK cannot update a signed release. Uninstalling clears local data.
@@ -38,6 +38,35 @@ adb install app/build/outputs/apk/store/debug/app-store-debug.apk
 # Or Full Scanner
 adb install app/build/outputs/apk/scanner/debug/app-scanner-debug.apk
 ```
+
+### Keep Standard alongside Full Scanner on a Seeker
+
+For a private install of Standard, run the following from `android/` with the phone connected. Use the Android SDK build tools on your PATH and the same signing setup as the release build. Set `ANDROID_SERIAL` to the intended Seeker if more than one device is connected.
+
+```sh
+./gradlew -PscouterInstall=standard :app:assembleStoreRelease
+apk=app/build/outputs/apk/store/release/app-store-release.apk
+test "$(aapt2 dump packagename "$apk")" = trade.scouter.app.standard &&
+  apksigner verify "$apk" &&
+  adb install -r "$apk"
+```
+
+Look for **Scouter Standard** with a mint-colored icon. It has its own wallet connection, Spotted history, notification permission and Quick Scout tile. It can be removed independently. Both apps can handle text shares, so pick Scouter Standard to test this build. The optional ID applies only to `store`. The next build writes to the same APK path, so check the package before every install.
+
+For hardware tests, use `./gradlew -PscouterInstall=testbed :app:connectedStoreDebugAndroidTest` with only the test phone connected. The temporary app `trade.scouter.app.standard.testbed` keeps test data separate from both personal installations. A normal store build and the release script use the published ID `trade.scouter.app` and would replace Full Scanner on that device.
+
+### Checking the Standard experience
+
+Start with a fresh private profile for the first-run checks. Update that same package to check that history and settings survive an upgrade.
+
+- **First run and shortcuts.** Try the SKR sample without a wallet, or use the system screenshot picker. Home keeps Wallet separate from search. Expand **How to scout** to add Quick Scout or practice Android’s text selection menu. The tile reads copied text only after a tap and unlock. Its help follows Android’s add and remove callbacks.
+- **Lookups.** Search, selected text, shared text and clipboard actions accept a single bare ticker or extract explicit cashtags and complete mints. A URL alone offers recovery. Several matches open a chooser. The screenshot review holds the image and highlighted matches in memory. Select one or choose several, check addresses explicitly, and use **Edit picks** to return from a result. Closing the review releases it.
+- **Ambiguous screenshot tickers.** If a supported xStock appears to end in `y`, the reader checks two crops of that word on the device. Both must agree on the complete cashtag before the review offers the `x` reading first. You can switch back before lookup. Check `$NVDAx`, a literal `$NVDAY`, and a screenshot containing both. Text and mint addresses bypass this correction.
+- **Results and quotes.** Inspect the full mint and its checks before opening the chart. Verify the keyboard and Quote button both reject 0 and 10001, then try 0.01 and 5. Standard warns above 3% absolute price impact. At 10% or more it pauses an order if the independent spot comparison is unavailable or stale. These thresholds also apply to refreshed orders and leave the quote arithmetic unchanged.
+- **History and watches.** Spotted records the first check method for new entries. Showing the last check on Home is off by default. Denying notifications keeps the watch paused. A blocked post leaves the reference price and cooldown alone. Clearing history offers a choice to keep or stop watches. Stopping the last watch cancels the periodic job.
+- **Practice.** Verify the violet simulation label from the amount entry through the shared receipt. Cancel the share sheet and try **Check my screenshot**. A practice run does not require a wallet.
+
+Use `src/testStore` for Standard business rules and `src/androidTestStore` for UI and Android integration. The debug build also contains a lab-only text receiver named **Scouter (default affinity)**. Check share routing on the signed build to see the actual release chooser.
 
 ### Worker URL
 
@@ -62,7 +91,7 @@ Release builds are shrunk with R8 (`proguard-rules.pro`), not debuggable, and sh
 
    Without `keystore.properties`, Gradle signs release builds with the debug key and prints a warning.
 2. **Build.** From the repo root, run `scripts/release.sh`. It requires `keystore.properties`, builds both flavors and prints the SHA-256 sums. Verify the signing certificate with `apksigner verify --print-certs` on both APKs.
-3. **Publish.** From `dist/`, generate `SHA256SUMS` for exactly the two signed APKs. For 0.6.0, run `shasum -a 256 scouter-0.6.0.apk scouter-scanner-0.6.0.apk > SHA256SUMS`. Attach the APKs and checksums to the matching release.
+3. **Publish.** From `dist/`, generate `SHA256SUMS` for exactly the two signed APKs. For 0.6.1, run `shasum -a 256 scouter-0.6.1.apk scouter-scanner-0.6.1.apk > SHA256SUMS`. Attach the APKs and checksums to the matching release.
 4. **Verify the public links.** Check the [README](../README.md#install) and [install guide](../docs/INSTALL.md) on GitHub’s default branch, the [website](https://scouter.trade/) and the [store assets](../docs/brand-kit/). Download both APKs from the public links and compare them to the signed files with `shasum -a 256 -c SHA256SUMS`.
 
 To decode a release stack trace, run `retrace` with `app/build/outputs/mapping/<variant>/mapping.txt` from the same build.
@@ -119,9 +148,9 @@ Android may restrict Accessibility for apps installed from a browser or file man
 
 ### Standard actions
 
-- [Screenshot to Scout](https://github.com/daggerhashimoto/scouter/tree/v0.6.0/android/app/src/store/java/trade/scouter/app/scout) receives one `image/*` share or a selection from the system picker. Bundled ML Kit recognizes text locally. The user reviews matches and submits only checked entries. Addresses start unchecked.
-- [Quick Scout](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/store/java/trade/scouter/app/overlay/ScouterTileService.kt) and **Check clipboard** launch a private sheet that reads once after gaining focus. It skips sensitive and non-text clips. The tile keeps its Android component name when switching editions. In Full Scanner the same tile toggles the pill.
-- [Select to Scout](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/store/java/trade/scouter/app/scout/SelectionActivity.kt) handles `ACTION_PROCESS_TEXT` for `text/plain` without modifying the selection. Apps that omit this action can still share text.
+- [Screenshot to Scout](https://github.com/daggerhashimoto/scouter/tree/v0.6.1/android/app/src/store/java/trade/scouter/app/scout) receives one `image/*` share or a selection from the system picker. Bundled ML Kit recognizes text locally. The review highlights matches in the image and lets the user choose several, then return with **Edit picks**. Addresses start unchecked. Only selected tickers and addresses go to the API.
+- [Quick Scout](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/store/java/trade/scouter/app/overlay/ScouterTileService.kt) and **Check clipboard** launch a regular Android activity with a translucent background. It reads once after gaining focus. It skips sensitive and non-text clips. The tile keeps its Android component name when switching editions. In Full Scanner the same tile toggles the pill.
+- [Select to Scout](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/store/java/trade/scouter/app/scout/SelectionActivity.kt) handles `ACTION_PROCESS_TEXT` for `text/plain` without modifying the selection. Apps that omit this action can still share text.
 
 ### The pill in Full Scanner
 
@@ -138,7 +167,7 @@ In Full Scanner, a pill tap with no matches opens clipboard mode. The private `S
 
 The accessibility service checks Telegram and X only while the screen is on, the pill is running and token detection is enabled. Stopping the pill clears current matches, cancels automatic lookups and discards pending recognition results. Only matched `$TICKER` symbols and Solana addresses go to Scouter for lookup. **Read open X posts** uses Android 14+ window capture and a bundled ML Kit model for cashtags. It turns on with token detection unless the user has switched it off. See the [scanner privacy guide](../docs/INSTALL.md#scanner-privacy) for data handling and metrics.
 
-Both builds show the full privacy policy and terms offline in Settings. The [common HTML](https://github.com/daggerhashimoto/scouter/tree/v0.6.0/android/app/src/main/res/raw/) covers both editions for the website. [Standard’s local policy](https://github.com/daggerhashimoto/scouter/blob/v0.6.0/android/app/src/store/res/raw/privacy.html) covers its manual actions. Keep the shared disclosures in sync. Use one block per line and absolute HTTPS links.
+Both builds show the full privacy policy and terms offline in Settings. The [common HTML](https://github.com/daggerhashimoto/scouter/tree/v0.6.1/android/app/src/main/res/raw/) covers both editions for the website. [Standard’s local policy](https://github.com/daggerhashimoto/scouter/blob/v0.6.1/android/app/src/store/res/raw/privacy.html) covers its manual actions. Keep the shared disclosures in sync. Use one block per line and absolute HTTPS links.
 
 ## Design harness (debug)
 

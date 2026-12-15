@@ -1,65 +1,80 @@
 # Install Scouter on Android
 
-[Scouter 0.6.0](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.0) has two signed APKs. Choose one for an ARM64 phone running Android 8.0 or later.
+[Scouter 0.6.1](https://github.com/daggerhashimoto/scouter/releases/tag/v0.6.1) runs on ARM64 phones with Android 8.0 or later, including Solana Seeker. Choose one APK.
 
-| Download | How it works |
+| Download | When to use it |
 | --- | --- |
-| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-0.6.0.apk) | [Install on your phone](#standard-install-on-your-phone). Choose a screenshot, share or select text, or check the clipboard with Quick Scout. |
-| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/scouter-scanner-0.6.0.apk) | [Install with USB and ADB](#install-or-update). Get automatic detection and the floating pill in X and Telegram, as shown in the demo. |
+| [**Standard**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/scouter-0.6.1.apk) | [Install on your phone](#standard-install-on-your-phone). Choose tokens from a screenshot, copy a ticker or select text in another app. |
+| [**Full Scanner**](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/scouter-scanner-0.6.1.apk) | [Install with USB and ADB](#install-or-update). Use the floating pill for automatic token detection in X and Telegram. |
 
-**Upgrading or switching editions?** Both use the same Android package and signing key. Installing one replaces the other. Update in place to keep your local data. Uninstalling first deletes local history and settings. If you used the clipboard pill in Standard 0.5.9, use **Quick Scout** in Standard 0.6.0. To keep the floating pill, choose Full Scanner. When switching back, you may need to re-enable **Display over other apps** and token detection.
+**Updating or switching editions.** Both public APKs use `trade.scouter.app`, version code 17 and the same signing key. Installing one replaces the other. Install the new APK over the current one to keep your history and settings. Uninstalling first deletes local data.
+
+If you used the clipboard pill in Standard 0.5.9, use **Quick Scout** instead. In Full Scanner the Quick Settings tile toggles the floating pill. After switching back to Full Scanner, check that Android still allows **Display over other apps** and **Scouter token scanner**.
 
 ## Checksums
 
-Compare the SHA-256 of your file with the [published checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.0/SHA256SUMS). On macOS, run `shasum -a 256 scouter-0.6.0.apk` in your download folder. For Full Scanner, use `shasum -a 256 scouter-scanner-0.6.0.apk`.
+Compare the file you downloaded with the [release checksums](https://github.com/daggerhashimoto/scouter/releases/download/v0.6.1/SHA256SUMS). On macOS, run `shasum -a 256 scouter-0.6.1.apk` or `shasum -a 256 scouter-scanner-0.6.1.apk` in your download folder. If the hash differs, delete that download and get a fresh copy from the release.
 
 ```text
-5a0d6f47724d35ccba06081c17b3fb6df2c49b0e7ba502eca91d3a87d5934e52  scouter-0.6.0.apk
-7f9c533c21f2b22726c430fa443bdb5a3b49671d17d7438b727cfeab38b2ff2e  scouter-scanner-0.6.0.apk
+cfdea482fe25671efe084cc4f9291e96e295a69db6f29e87ad9ff21d892734b2  scouter-0.6.1.apk
+7aaf7520ceeb077437348d6fcdd0cde5aa7a2e6d93a9ee2f8bd3dea6d464ae9a  scouter-scanner-0.6.1.apk
 ```
 
 ## Standard install on your phone
 
-1. Open `scouter-0.6.0.apk` from Downloads. Follow Android’s installation prompts and keep Play Protect enabled. If you temporarily allowed your browser to install apps, turn that permission off again afterward.
-2. Open Scouter and tap **Open Scouter** or **Try the Sandbox**. You can try the app without connecting a wallet.
+1. Open `scouter-0.6.1.apk` from Downloads and follow Android’s prompts. Keep Play Protect enabled. If you temporarily allowed your browser to install apps, turn that permission off afterward.
+2. On first launch, tap **Try a sample** on the SKR chart to compare two mints, **Choose my screenshot** to pick an image, or **Skip** to go to Home. You can try all three lookup methods without a wallet.
 
-## Standard 0.6.0
+## Standard 0.6.1
 
-[Download the walkthrough (0:49 MP4)](readme/standard-0.6.0.mp4?raw=1)
+[Watch the Seeker walkthrough (50s MP4)](readme/standard-0.6.1.mp4?raw=1) · [Sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/v0.6.1/docs/readme/sample-feed.png) · [Eight screens](brand-kit/01-store/standard-0.6.1/#store-previews)
 
-[Sample screenshot](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png) · [All eight screens](brand-kit/01-store/standard-0.6.0/#store-previews)
+### Screenshot to Scout
 
-- **Screenshot to Scout** — Share a screenshot to Scouter from Android or select one image on Home. Review the matches and tap the preview to zoom. Mint addresses start unchecked. Verify every character against the original before selecting an address. Tap **Scout** to look up the checked tokens. If an address is hard to read, copy it from the original post and use Quick Scout.
-- **Quick Scout** — On Home, expand **Quick Scout** and tap **Add tile**. If Android doesn’t offer the button, edit Quick Settings and add the tile manually. Copy `$WIF` and tap the tile. **Check clipboard** on Home works too. Clips marked sensitive are skipped.
-- **Select to Scout** — Highlight `SKR` in a supported app, open the text toolbar’s **⋮** menu and tap **Select to Scout**. Try the selectable example on Home. If the app only offers **Share**, send the selected text to Scouter.
-- **Practice** — Open **Sandbox → Compare SKR mints** to compare the verified token with a lookalike. Simulated swaps use no funds.
+Share one screenshot with Scouter or open **Home → Choose screenshot**. Recognition works offline. You need a connection to look up the tokens.
 
-**Try it with the sample feed.** Save the [image](https://raw.githubusercontent.com/daggerhashimoto/scouter/main/docs/readme/sample-feed.png), open **Home → Screenshot to Scout** and select it. You should see TSLAX, WIF, BONK and JUP. Leave only WIF and BONK checked and tap **Scout 2 tokens**. The feed is a Sandbox example. Picking its screenshot from Home opens an ordinary lookup. Use **Sandbox** for a simulated swap.
+1. Save the [sample feed](https://raw.githubusercontent.com/daggerhashimoto/scouter/v0.6.1/docs/readme/sample-feed.png) on your phone and select it. Scouter should find TSLAx, WIF, BONK and JUP.
+2. Tap **WIF** to see the match in the image. Tap **Choose several**, select **BONK**, then tap **Check 2 tokens**.
+3. Open either result to see the price, mint address and top pool. Tap **Edit picks** to return to the screenshot and change your selection.
 
-**If recognition misses a ticker**, try a closer crop with a visible dollar sign such as `$SKR`. Pick one image up to 12 MB. You can also take a screenshot of the welcome chart in **Settings → How to scout → Show guide** and share it to Scouter.
+**Check uncertain matches.** If an xStock ticker appears to end in `y`, Scouter checks two crops of that word on your phone. If both read `$NVDAx` instead of `$NVDAy`, for example, the review shows `$NVDAx` and offers **Use $NVDAy**. Compare it with the highlighted text. Mint addresses start unchecked. Verify every character against the original before selecting one.
 
-**Standard privacy.** Android grants access to the single image you pick or share. Recognition works offline. Google ML Kit reports usage and performance metrics that exclude the image, source text and results. Looking up market data sends the chosen tickers or addresses to the Scouter API. A matched address can be a wallet address.
+**If a match is missing**, crop closer to the text and keep the dollar sign visible. Pick a single image up to 12 MB. For an incomplete address, copy the full mint from the source and use Quick Scout.
 
-Standard has no overlay, Accessibility service or photo library permission. Notifications are optional for price alerts. [Read the privacy policy](https://scouter.trade/privacy/).
+### Quick Scout
+
+On Home, expand **Quick Scout** and tap **Add tile**. You can also add the tile by editing Android Quick Settings. Copy `$WIF`, open Quick Settings and tap **Quick Scout**. If the phone is locked, unlock it first. **Home → Check clipboard** works without the tile.
+
+Scouter reads the clipboard once when the result screen takes focus. It skips clips marked sensitive. You may still see the previous app behind the card because the background is translucent. Dismiss the card to return. Standard has no permission to draw over other apps.
+
+### Select to Scout
+
+On Home, expand **Select to Scout** and long-press the sample **SKR** text. Choose **Select to Scout** from Android’s text menu, sometimes under **⋮**. The same action works in other apps that support it. If it’s missing, use **Share → Scouter** or copy the ticker. A post link alone doesn’t include the post text.
+
+### Standard privacy
+
+Android grants access to the image you select or share. Scouter has no photo library permission or Accessibility service. For an image, only confirmed tickers and addresses go to the Scouter API. A matched Solana address can be a wallet address. [ML Kit](https://developers.google.com/ml-kit/terms) sends usage and performance metrics to Google, excluding the image, text and recognition results.
+
+Notifications are optional for price alerts. [Read the privacy policy](https://scouter.trade/privacy/).
 
 ## Install or update
 
-**Full Scanner only.** To install the [edition shown in the demo](https://www.youtube.com/watch?v=T7Tt2ruNa4I), connect the phone to a computer with [Android Debug Bridge (ADB)](https://developer.android.com/tools/releases/platform-tools) over USB. Enable USB debugging and authorize your computer on the phone. Run this command in the folder containing your verified APK.
+**Full Scanner only.** This is the [edition shown in the X and Telegram demo](https://www.youtube.com/watch?v=T7Tt2ruNa4I). Use [Android Debug Bridge (ADB)](https://developer.android.com/tools/releases/platform-tools) on a computer. Connect your phone by USB, enable USB debugging and authorize the computer on the phone. In the folder containing your verified APK, run the following command.
 
 ```sh
-adb install -r scouter-scanner-0.6.0.apk
+adb install -r scouter-scanner-0.6.1.apk
 ```
 
 Open Scouter after updating. If you enabled USB debugging just for installation, turn it off when finished. Follow the [Full Scanner setup instructions](#turn-on-token-detection) to start scanning.
 
 ## Try either build without spending funds
 
-1. **Compare mints.** In Standard, open **Sandbox → Compare SKR mints**. In Full Scanner, tap **Try the pill** on Home, then tap the red SKR pill. Compare the verified and unverified addresses, liquidity and holder concentration.
-2. **Inspect a token.** Choose **Preview verified SKR → Practice swap**. Drag across the candlestick chart. Open **Details** for trading activity, **Largest holders** and **Top traders · Smart money**.
-3. **Check a quote.** Pick an amount and compare what you pay with what you receive. The **Scouter fair-price check** compares the Jupiter quote with CoinGecko’s spot price. Tap **Simulate swap**. No funds move.
-4. **Revisit it.** Open **Spotted** for the source, time, price change and short mint. Use **Alert ±10%** to watch a token or **Remove** to delete the entry. Sandbox entries reopen in simulation mode.
+1. **Compare mints.** In Standard, open **Sandbox → Compare SKR mints**. In Full Scanner, tap **Try the pill** on Home, then tap the red SKR pill. Compare the addresses, liquidity and holder concentration.
+2. **Inspect a token.** Choose **Preview verified SKR → Practice swap**. Drag across the chart. Open **Details** for trading activity, **Largest holders** and **Top traders · Smart money**.
+3. **Simulate a swap.** Pick an amount and review the estimated output. The fair-price check compares the Jupiter quote with CoinGecko’s spot price. In Sandbox, tap **Practice swap** in Standard or **Simulate swap** in Full Scanner. No funds move. Opening a screenshot of the sample feed from Home starts an ordinary lookup. Use Sandbox for practice.
+4. **Track a token.** Open **Spotted** to see price changes since your first check. In Standard, tap **Watch ±10%** to set an alert. Use **Watches** to manage it. When you clear your history, you can keep or stop your watches. In Full Scanner, use **Alert ±10%** in Spotted.
 
-**Optional wallet sign-in.** On Seeker, tap **Home → Connect with Seeker → Sign in with Solana**. Other Android phones show **Connect wallet**. Review the sign-in message before approving it. The wallet card shows balances and, when held, a Seeker Genesis Token badge and primary `.skr` name. Live swaps require a separate wallet approval.
+**Optional wallet sign-in.** In Standard, tap **Wallet** on Home to open the wallet controls. Full Scanner shows these controls on Home. Connect with Seeker or a compatible wallet and choose **Sign in with Solana**. Review the sign-in message before approving it. Live swaps need separate approval in your wallet.
 
 ## Turn on token detection
 

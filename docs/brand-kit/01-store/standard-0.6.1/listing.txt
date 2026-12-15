@@ -1,0 +1,32 @@
+App name
+Scouter
+
+Subtitle
+Find Solana tokens in screenshots and text
+
+Description
+Share a screenshot of a post or message with Scouter to find Solana tokens. Tap a ticker to see where it appears in the image, then choose which tokens to look up. Your screenshot stays on your phone.
+
+To look up text, highlight a ticker in a supported app and tap Select to Scout. You can also copy a ticker or mint address and tap Quick Scout in Android Quick Settings.
+
+If several tokens use the same ticker, compare their mint addresses, liquidity and largest holders. View price charts from CoinGecko, track price changes since your first lookup and set price alerts.
+
+Use Sandbox to practice a swap without a wallet. For a real swap, review the Jupiter quote and approve the transaction in your wallet. Scouter supports Seed Vault on Seeker.
+
+What's New
+You can now select several tickers in a screenshot and look them up together. Scouter also checks for misread xStock tickers such as $NVDAx. Look up copied or selected text without giving Scouter permission to draw over other apps.
+
+Package name
+trade.scouter.app
+
+Website
+https://scouter.trade/
+
+Terms of use
+https://scouter.trade/terms/
+
+Privacy policy
+https://scouter.trade/privacy/
+
+Support page
+https://scouter.trade/support/
