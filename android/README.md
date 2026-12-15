@@ -50,6 +50,18 @@ The mint icon is **Scouter Standard**. It has its own wallet connection, Spotted
 
 For hardware tests, use `./gradlew -PscouterInstall=testbed :app:connectedStoreDebugAndroidTest` with only the test phone connected. The temporary app `trade.scouter.app.standard.testbed` keeps test data separate from both personal installations. A normal store build and the release script use the published ID `trade.scouter.app` and would replace Full Scanner on that device.
 
+### Checking the Standard experience
+
+The two download links above describe the published release. The following changes are on this branch. A private install keeps the version number from the checkout and starts with an empty profile.
+
+- **First run and shortcuts.** Try the SKR sample without a wallet, or use the system screenshot picker. Home keeps Wallet separate from search. Expand **How to scout** to add Quick Scout or practice Android’s text selection menu. The tile reads copied text only after a tap and unlock. Its help follows Android’s add and remove callbacks.
+- **Lookups.** Search, selected text, shared text and clipboard actions accept a single bare ticker or extract explicit cashtags and complete mints. A URL alone offers recovery. Several matches open a chooser. The screenshot review holds the image and highlighted matches in memory. Select one or choose several, check addresses explicitly, and use **Edit picks** to return from a result. Closing the review releases it.
+- **Results and quotes.** Inspect the full mint and its checks before opening the chart. Verify the keyboard and Quote button both reject 0 and 10001, then try 0.01 and 5. Standard warns above 3% absolute price impact. At 10% or more it pauses an order if the independent spot comparison is unavailable or stale. These thresholds also apply to refreshed orders and leave the quote arithmetic unchanged.
+- **History and watches.** Spotted records the first check method for new entries. Showing the last check on Home is off by default. Denying notifications keeps the watch paused. A blocked post leaves the reference price and cooldown alone. Clearing history offers a choice to keep or stop watches. Stopping the last watch cancels the periodic job.
+- **Practice.** Verify the violet simulation label from the amount entry through the shared receipt. Cancel the share sheet and try **Check my screenshot**. A practice run does not require a wallet.
+
+Use `src/testStore` for Standard business rules and `src/androidTestStore` for UI and Android integration. The debug build also contains a lab-only text receiver named **Scouter (default affinity)**. Check share routing on the signed build to see the actual release chooser.
+
 ### Worker URL
 
 The app reaches every API through the Scouter Cloudflare Worker. Its base URL becomes `BuildConfig.SCOUTER_API_BASE_URL`, resolved in this order:
