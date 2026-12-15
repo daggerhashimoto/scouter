@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +15,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
+import trade.scouter.app.ui.components.obsidianBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +41,10 @@ import trade.scouter.app.ui.theme.ScouterTheme
 class ScreenshotActivity : ComponentActivity() {
     private val review: ScreenshotViewModel by viewModels()
 
+    private val result = registerForActivityResult(StartActivityForResult()) {
+        if (it.resultCode != SheetActivity.EDIT_SCREENSHOT) finish() else review.showingResults = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -39,22 +52,33 @@ class ScreenshotActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        review.open(singleSharedImage(intent))
+        review.open(singleSharedImage(intent), restored = savedInstanceState != null)
         setContent {
             ScouterTheme {
-                ScreenshotReview(
-                    state = review.state,
-                    onToggle = review::toggle,
-                    onScout = {
-                        val queries = review.queries()
-                        if (queries.isNotEmpty() && !isFinishing) {
-                            startActivity(SheetActivity.tokensIntent(this, queries, SheetRequest.SOURCE_SCREENSHOT))
-                            finish()
-                        }
-                    },
-                    onPick = rememberScreenshotPicker { finish() },
-                    onClose = ::finish,
-                )
+                Box(Modifier.fillMaxSize().obsidianBackdrop()) {
+                    val backdrop = if (review.showingResults) Modifier.alpha(.32f).blur(18.dp) else Modifier
+                    Box(backdrop) {
+                        ScreenshotReview(
+                            state = review.state,
+                            onToggle = review::toggle,
+                            onFocus = review::focus,
+                            onSwitchMode = review::switchMode,
+                            onManual = { text ->
+                                review.showingResults = true
+                                result.launch(SheetActivity.textIntent(this@ScreenshotActivity, text, SheetRequest.SOURCE_SEARCH))
+                            },
+                            onScout = {
+                                val queries = review.queries()
+                                if (queries.isNotEmpty() && !isFinishing && !review.showingResults) {
+                                    review.showingResults = true
+                                    result.launch(SheetActivity.tokensIntent(this@ScreenshotActivity, queries, SheetRequest.SOURCE_SCREENSHOT))
+                                }
+                            },
+                            onPick = rememberScreenshotPicker { finish() },
+                            onClose = ::finish,
+                        )
+                    }
+                }
             }
         }
     }
@@ -63,14 +87,46 @@ class ScreenshotActivity : ComponentActivity() {
 internal sealed interface CaptureState {
     data object Reading : CaptureState
     data object Unreadable : CaptureState
+    data object Expired : CaptureState
     data class Review(
         val bitmap: Bitmap,
         val tokens: List<Detected>,
-        val focusY: Float,
+        val bounds: Map<String, Rect> = emptyMap(),
         val unreadableAddress: Boolean = false,
         val limited: Boolean = false,
         val checked: Set<String> = initialSelection(tokens),
-    ) : CaptureState
+        val focused: String? = checked.firstOrNull() ?: tokens.firstOrNull()?.key,
+        val batch: Boolean = false,
+    ) : CaptureState {
+        /** Looking at the source in batch mode never changes what will be sent. */
+        fun focus(key: String): Review {
+            val token = tokens.firstOrNull { it.key == key } ?: return this
+            val picks = when {
+                batch -> checked
+                token is Detected.Cashtag || key in checked -> setOf(key)
+                else -> emptySet()
+            }
+            return copy(focused = key, checked = picks)
+        }
+
+        fun toggle(key: String): Review {
+            val token = tokens.firstOrNull { it.key == key } ?: return this
+            if (!batch && token is Detected.Cashtag) return focus(key)
+            return copy(
+                focused = key,
+                checked = when {
+                    key in checked -> checked - key
+                    batch -> checked + key
+                    else -> setOf(key)
+                },
+            )
+        }
+
+        fun switchMode(): Review {
+            val next = copy(batch = !batch)
+            return focused?.let(next::focus) ?: next
+        }
+    }
 }
 
 /** Retain results through rotation, never in saved state, files or the network. */
@@ -78,10 +134,16 @@ internal class ScreenshotViewModel(app: Application) : AndroidViewModel(app) {
     var state by mutableStateOf<CaptureState>(CaptureState.Reading)
         private set
     private var started = false
+    var showingResults by mutableStateOf(false)
 
-    fun open(uri: Uri?) {
+    fun open(uri: Uri?, restored: Boolean = false) {
         if (started) return
         started = true
+        if (restored) {
+            // A new process must not reopen a previous screenshot from the activity intent.
+            state = CaptureState.Expired
+            return
+        }
         val context = getApplication<Application>()
         viewModelScope.launch {
             state = try {
@@ -105,11 +167,9 @@ internal class ScreenshotViewModel(app: Application) : AndroidViewModel(app) {
         return decodeScreenshot(bytes)
     }
 
-    fun toggle(key: String) {
-        val ready = state as? CaptureState.Review ?: return
-        val checked = ready.checked
-        state = ready.copy(checked = if (key in checked) checked - key else checked + key)
-    }
+    fun toggle(key: String) { (state as? CaptureState.Review)?.let { state = it.toggle(key) } }
+    fun focus(key: String) { (state as? CaptureState.Review)?.let { state = it.focus(key) } }
+    fun switchMode() { (state as? CaptureState.Review)?.let { state = it.switchMode() } }
 
     fun queries(): List<String> {
         val ready = state as? CaptureState.Review ?: return emptyList()

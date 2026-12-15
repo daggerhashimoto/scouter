@@ -166,6 +166,7 @@ class IntelActions(
     val onPickRow: (Detected) -> Unit = {},
     val onToggleAlert: () -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
+    val onEditPicks: (() -> Unit)? = null,
 )
 
 /** Callbacks from the swap form. Seed Vault ones need the host activity, so the activity supplies them. */
@@ -219,7 +220,14 @@ fun TradeSheetContent(
         Column(dragHandle.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.18f), CircleShape))
             Spacer(Modifier.height(10.dp))
-            if (request.practice) PracticeLabel() else ScouterLogo(Modifier.height(19.dp))
+            if (request.practice) PracticeLabel()
+            else if (intelActions.onEditPicks != null && !swap.busy && swap.receipt == null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ScouterLogo(Modifier.height(19.dp))
+                    Spacer(Modifier.weight(1f))
+                    QuietAction("Edit picks", intelActions.onEditPicks, color = IrisMint)
+                }
+            } else ScouterLogo(Modifier.height(19.dp))
         }
         TradeSheetBody(request, intel, list, swap, walletAddress.takeUnless { request.practice }, walletSkrDomain, watchingAlert, intelActions, swapActions, bag, exit, initialDetails)
     }

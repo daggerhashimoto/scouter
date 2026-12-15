@@ -8,7 +8,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso.onView
@@ -38,23 +42,49 @@ class ScoutReviewTest {
         var opened = 0
         val state = CaptureState.Review(
             Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888),
-            listOf(Detected.Cashtag("WIF"), Detected.Mint(address)), 0.5f,
+            listOf(Detected.Cashtag("WIF"), Detected.Mint(address), Detected.Cashtag("BONK")),
         )
+        var current by androidx.compose.runtime.mutableStateOf(state)
         compose.setContent {
             ScouterTheme {
-                var current by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(state) }
-                ScreenshotReview(current, { key ->
-                    val keys = current.checked
-                    current = current.copy(checked = if (key in keys) keys - key else keys + key)
-                }, { opened++ }, {}, {})
+                ScreenshotReview(current, { current = current.toggle(it) }, { opened++ }, {}, {},
+                    { current = current.focus(it) }, { current = current.switchMode() }, {})
             }
         }
-        compose.onNodeWithText("\$WIF").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithText("Select a token").assertIsNotEnabled()
-        compose.onNodeWithText(address).performScrollTo().assertIsOff().performClick()
+        compose.onNodeWithText("Check \$WIF").assertIsDisplayed()
+        compose.onNodeWithText(address).performScrollTo().performClick()
+        compose.onNodeWithText("Confirm the address").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Include $address").assertIsOff()
+        compose.onNodeWithText("\$BONK").performScrollTo().performClick()
+        compose.onNodeWithText("Check \$BONK").assertIsDisplayed()
+        compose.onNodeWithText("Choose several").performClick()
+        compose.onNodeWithText("\$WIF").performClick()
+        compose.onNodeWithContentDescription("Include \$BONK").assertIsOn()
+        compose.onNodeWithContentDescription("Include \$WIF").assertIsOff().performClick()
+        compose.onNodeWithText("View full image").performClick()
+        compose.onNodeWithText("Done").performClick()
         compose.runOnIdle { assertEquals(0, opened) }
-        compose.onNodeWithText("Scout 1 token").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, opened) }
+        compose.onNodeWithText("Check 2 tokens").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("\$WIF", "\$BONK"), approvedQueries(current.tokens, current.checked))
+            assertEquals(1, opened)
+        }
+    }
+
+    @Test fun expiredReviewNeedsAFreshImageOrManualEntry() {
+        var manual = ""
+        val vm = ScreenshotViewModel(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as android.app.Application)
+        vm.open(null, restored = true)
+        assertEquals(CaptureState.Expired, vm.state)
+        assertTrue(vm.queries().isEmpty())
+        compose.setContent {
+            ScouterTheme { ScreenshotReview(vm.state, {}, {}, {}, {}, {}, {}, { manual = it }) }
+        }
+        compose.onNodeWithText("Review closed").assertIsDisplayed()
+        compose.onNodeWithText("Choose another image").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("WIF")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.runOnIdle { assertEquals("WIF", manual) }
     }
 
     @Test fun shareSourcesHaveSpecificHeadingsAndRetainCompatibleHistory() {

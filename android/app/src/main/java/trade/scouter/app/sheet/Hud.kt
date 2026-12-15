@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import trade.scouter.app.BuildConfig
+import trade.scouter.app.ui.theme.IrisMint
 import trade.scouter.app.data.Candidate
 import trade.scouter.app.data.ResolveResponse
 import trade.scouter.app.data.Verification
@@ -102,6 +103,7 @@ class HudActions(
     val onPickCandidate: (Candidate) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onSearch: (String) -> Unit = {},
+    val onEditPicks: (() -> Unit)? = null,
 )
 
 /** The tone of the HUD's glass for the current state. */
@@ -123,6 +125,7 @@ fun HudContent(request: SheetRequest, intel: IntelState, list: TokenListState, a
             .padding(start = 18.dp, end = 18.dp, top = 16.dp),
     ) {
         if (request.practice) PracticeLabel()
+        actions.onEditPicks?.let { QuietAction("Edit picks", it, color = IrisMint) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             HudStates(request, intel, list, actions, bag)
         }

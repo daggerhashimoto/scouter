@@ -8,6 +8,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Rect
+import trade.scouter.app.scanner.Detected
+import trade.scouter.app.scanner.query
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -72,9 +75,23 @@ internal fun recognizeTokens(bitmap: Bitmap): CaptureState.Review {
         val result = Tasks.await(task, 20, TimeUnit.SECONDS)
         val lines = result.textBlocks.flatMap { it.lines }.sortedBy { it.boundingBox?.top ?: 0 }
         val matches = scanLines(lines.map { it.text })
-        val center = matches.firstMatch?.let { lines[it].boundingBox?.exactCenterY() }
-        val focus = if (center == null) 0.5f else (center / bitmap.height).coerceIn(0f, 1f)
-        CaptureState.Review(bitmap, matches.tokens, focus, matches.unreadableAddress, matches.limited)
+        // Keep only the first matching geometry. A whole line is a better fallback than an invented box.
+        val bounds = buildMap {
+            for (token in matches.tokens) {
+                val line = lines[matches.lines.getValue(token.key)]
+                val element = line.elements.firstOrNull {
+                    when (token) {
+                        is Detected.Mint -> it.text.contains(token.address)
+                        is Detected.Cashtag -> it.text.trim { c -> !c.isLetterOrDigit() && c != '$' }
+                            .equals(token.query, ignoreCase = true)
+                    }
+                }
+                val box = element?.boundingBox ?: line.boundingBox ?: continue
+                val clipped = Rect(box)
+                if (clipped.intersect(0, 0, bitmap.width, bitmap.height)) put(token.key, clipped)
+            }
+        }
+        CaptureState.Review(bitmap, matches.tokens, bounds, matches.unreadableAddress, matches.limited)
     } finally {
         recognizer.close()
     }

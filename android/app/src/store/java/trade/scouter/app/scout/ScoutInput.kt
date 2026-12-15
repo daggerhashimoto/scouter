@@ -12,16 +12,18 @@ private val longRun = Regex("[A-Za-z0-9]{20,}")
 
 internal data class ImageMatches(
     val tokens: List<Detected>,
-    val firstMatch: Int?,
+    val lines: Map<String, Int>,
     val unreadableAddress: Boolean,
     val limited: Boolean,
-)
+) {
+    val firstMatch: Int? get() = lines.values.firstOrNull()
+}
 
 /** ML Kit occasionally separates a dollar sign from its ticker. Never join or guess addresses. */
 internal fun scanLines(lines: List<String>): ImageMatches {
     val matches = linkedMapOf<String, Detected>()
     var remaining = MAX_SCOUT_TEXT
-    var first: Int? = null
+    val positions = linkedMapOf<String, Int>()
     var unreadable = false
     var limited = false
     for ((index, line) in lines.withIndex()) {
@@ -46,16 +48,16 @@ internal fun scanLines(lines: List<String>): ImageMatches {
                 limited = true
                 break
             }
-            if (first == null) first = index
+            positions[token.key] = index
             matches[token.key] = token
         }
         if (limited) break
     }
-    return ImageMatches(matches.values.toList(), first, unreadable, limited)
+    return ImageMatches(matches.values.toList(), positions, unreadable, limited)
 }
 
 internal fun initialSelection(tokens: List<Detected>): Set<String> =
-    tokens.filterIsInstance<Detected.Cashtag>().mapTo(mutableSetOf()) { it.key }
+    setOfNotNull(tokens.firstOrNull { it is Detected.Cashtag }?.key)
 
 internal fun approvedQueries(tokens: List<Detected>, selected: Set<String>): List<String> =
     tokens.filter { it.key in selected }.map { it.query }

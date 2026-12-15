@@ -81,4 +81,11 @@ class ScoutInputTest {
         assertTrue(approvedQueries(items, emptySet()).isEmpty())
         assertTrue(initialSelection(listOf(Detected.Mint(address))).isEmpty())
     }
+
+    @Test fun aFourTickerScreenshotNeverApprovesAllFourByDefault() {
+        val matches = scanLines(listOf("Intro", "\$ TSLAx", "\$WIF \$BONK \$JUP", "\$tslax", address))
+        assertEquals(listOf(1, 2, 2, 2, 4), matches.tokens.map { matches.lines[it.key] })
+        assertEquals(listOf("\$TSLAx"), approvedQueries(matches.tokens, initialSelection(matches.tokens)))
+        assertFalse(address in initialSelection(matches.tokens))
+    }
 }

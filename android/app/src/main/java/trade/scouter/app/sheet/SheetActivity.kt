@@ -70,7 +70,16 @@ open class SheetActivity : ComponentActivity() {
         val exit = receiptExit(request.source, ownTask = isTaskRoot)
         val app = scouterApp
         val vm = viewModel
+        val editPicks: (() -> Unit)? = if (!BuildConfig.HAS_SCANNER && request.source == SheetRequest.SOURCE_SCREENSHOT && callingActivity != null) {
+            {
+                if (!vm.swap.value.busy) {
+                    setResult(EDIT_SCREENSHOT)
+                    exitRequests.intValue++
+                }
+            }
+        } else null
         val intelActions = IntelActions(
+            onEditPicks = editPicks,
             onPick = vm::pick,
             onShowPicker = vm::showPicker,
             onTimeframe = vm::setTimeframe,
@@ -82,6 +91,7 @@ open class SheetActivity : ComponentActivity() {
             onOpenUrl = ::openUrl,
         )
         val hudActions = HudActions(
+            onEditPicks = editPicks,
             onExpand = vm::expand,
             onPickRow = vm::pickFromList,
             onBack = vm::backToList,
@@ -248,6 +258,8 @@ open class SheetActivity : ComponentActivity() {
     }
 
     companion object {
+        internal const val EDIT_SCREENSHOT = Activity.RESULT_FIRST_USER
+
         /** Forward only recognized tokens or a recovery hint. Never keep a whole post or clipboard. */
         internal fun textIntent(context: Context, text: CharSequence?, source: String): Intent {
             val tokens = selectedTokens(text)
