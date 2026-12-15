@@ -154,8 +154,13 @@ fun searchQuery(input: String): String {
 private val bareTicker = Regex("[A-Za-z][A-Za-z0-9]{1,11}")
 
 // A shared link is a reference to the post, not the post body. Never look up its path or query.
-private val webLink = Regex("""(?i)(?<![a-z0-9.-])(?:[a-z][a-z0-9+.-]*://|www\.|(?:[a-z0-9-]+\.)+[a-z]{2,}/)\S+""")
-private val addressFragment = Regex("""[a-zA-Z0-9]{20,}|[a-zA-Z0-9]{4,}(?:…|\.\.)[a-zA-Z0-9]{3,}""")
+// Keep the hostname flat. A repeated group per subdomain can exhaust the stack on pasted text.
+private val webLink = Regex(
+    """(?i)(?<![a-z0-9.@-])(?:[a-z][a-z0-9+.-]*://\S+|www\.\S+|[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?(?:[/?#]\S*|(?=\s|$)))""",
+)
+private val addressFragment = Regex("""[a-zA-Z0-9]{20,}|[a-zA-Z0-9]{4,}(?:…|\.{2,3})[a-zA-Z0-9]{3,}""")
+
+internal fun withoutWebLinks(text: String): String = webLink.replace(text, " ")
 
 /** Only this classification crosses the activity boundary for a failed share. */
 enum class InputIssue(val title: String, val detail: String) {
@@ -177,7 +182,7 @@ internal fun inputIssue(text: CharSequence?): InputIssue = when {
 internal fun selectedTokens(raw: CharSequence?): List<Detected> {
     if (raw == null || raw.length > MAX_SCOUT_TEXT) return emptyList()
     val text = raw.toString().trim()
-    val query = if (bareTicker.matches(text)) "$" + text else webLink.replace(text, " ")
+    val query = if (bareTicker.matches(text)) "$" + text else withoutWebLinks(text)
     return TokenExtractor.extract(query).take(ScreenTokens.MAX_TOKENS)
 }
 

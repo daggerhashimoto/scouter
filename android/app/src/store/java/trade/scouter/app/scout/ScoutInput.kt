@@ -5,6 +5,7 @@ import trade.scouter.app.scanner.ScreenTokens
 import trade.scouter.app.scanner.TokenExtractor
 import trade.scouter.app.scanner.query
 import trade.scouter.app.sheet.MAX_SCOUT_TEXT
+import trade.scouter.app.sheet.withoutWebLinks
 
 private val spacedDollar = Regex("""(?<![a-zA-Z0-9_$])\$[ \t]+(?=[a-zA-Z])""")
 
@@ -32,11 +33,12 @@ internal fun scanLines(lines: List<String>): ImageMatches {
             break
         }
         remaining -= line.length + 1
-        val tokens = TokenExtractor.extract(spacedDollar.replace(line) { "$" })
+        val content = withoutWebLinks(line)
+        val tokens = TokenExtractor.extract(spacedDollar.replace(content) { "$" })
         // A damaged or split mint can otherwise silently disappear beside a legible ticker.
         // This heuristic only displays a warning. It never manufactures a lookup.
         if (!unreadable) {
-            unreadable = longRun.findAll(line).any { match ->
+            unreadable = longRun.findAll(content).any { match ->
                 val run = match.value
                 run.length <= 50 && run.any(Char::isDigit) && run.any(Char::isUpperCase) &&
                     run.any(Char::isLowerCase) && tokens.none { it is Detected.Mint && it.address == run }

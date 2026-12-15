@@ -4,7 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import trade.scouter.app.scanner.Detected
 import trade.scouter.app.scanner.ScreenTokens
+import trade.scouter.app.sheet.InputIssue
 import trade.scouter.app.sheet.MAX_SCOUT_TEXT
+import trade.scouter.app.sheet.inputIssue
 import trade.scouter.app.sheet.selectedTokens
 import trade.scouter.app.sheet.searchQuery
 
@@ -34,6 +36,23 @@ class ScoutInputTest {
         assertEquals(address, searchQuery("mint: $address"))
         assertEquals("", searchQuery("…$address"))
         assertEquals("", searchQuery("a".repeat(MAX_SCOUT_TEXT) + " \$BONK"))
+    }
+
+    @Test fun urlsStayOutOfTextAndScreenshotMatchesIncludingQueriesAndFragments() {
+        for (link in listOf("x.com?q=\$SKR", "x.com#\$WIF", "example.org:8080/$address", "https://example.org/\$SOL")) {
+            assertEquals(link, InputIssue.LINK, inputIssue(link))
+            assertEquals("", searchQuery(link))
+            assertEquals("\$BONK", searchQuery("Look at \$BONK $link"))
+            assertEquals(listOf(Detected.Cashtag("BONK")), screenshotTokens(listOf("$link \$ BONK")))
+        }
+        assertEquals(InputIssue.LINK, inputIssue("example.org"))
+        assertEquals(InputIssue.ADDRESS, inputIssue("DezXAZ8z...B263"))
+    }
+
+    @Test fun manySubdomainsWithinTheShareLimitDoNotExhaustTheRegexStack() {
+        val link = "a.".repeat(4_980) + "co/\$WIF"
+        assertEquals("", searchQuery(link))
+        assertEquals(InputIssue.LINK, inputIssue(link))
     }
 
     @Test fun screenshotNeverGuessesAnAddressOrTreatsOrdinaryWordsAsTickers() {
